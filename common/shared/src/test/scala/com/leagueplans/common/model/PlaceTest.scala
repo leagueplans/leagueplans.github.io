@@ -2,6 +2,7 @@ package com.leagueplans.common.model
 
 import com.leagueplans.common.JsonSpec
 import io.circe.Json
+import io.circe.syntax.EncoderOps
 import org.scalatest.Assertion
 
 final class PlaceTest extends JsonSpec {
@@ -14,7 +15,7 @@ final class PlaceTest extends JsonSpec {
           "x" -> Json.fromInt(3222),
           "y" -> Json.fromInt(3218),
           "plane" -> Json.fromInt(0),
-          "kind" -> Json.fromString("Town")
+          "kind" -> Place.Kind.Town.asJson
         )
       )
 
