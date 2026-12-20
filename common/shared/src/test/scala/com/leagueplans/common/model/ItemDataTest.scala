@@ -3,6 +3,7 @@ package com.leagueplans.common.model
 import cats.data.NonEmptyList
 import com.leagueplans.common.JsonSpec
 import io.circe.Json
+import io.circe.syntax.EncoderOps
 import org.scalatest.Assertion
 
 final class ItemDataTest extends JsonSpec {
@@ -12,7 +13,7 @@ final class ItemDataTest extends JsonSpec {
 
     val imageJson =
       Json.obj(
-        "bin" -> Json.fromInt(1),
+        "bin" -> image.bin.asJson,
         "extension" -> Json.fromString("png"),
         "hash" -> Json.fromString("0f1e2d3c4b5a6978"),
         "wikiSHA1" -> Json.fromString(sha1)
@@ -65,8 +66,8 @@ final class ItemDataTest extends JsonSpec {
           "gameID" -> Json.fromInt(2365),
           "name" -> Json.fromString("'perfect' gold bar"),
           "examine" -> Json.fromString("It's a bar of 'perfect' gold."),
-          "images" -> Json.arr(imageJson),
-          "bankable" -> Json.obj("Yes" -> Json.True),
+          "images" -> Json.arr(image.asJson),
+          "bankable" -> item.bankable.asJson,
           "stackable" -> Json.False,
           "noteable" -> Json.False,
           "equipmentType" -> Json.Null
