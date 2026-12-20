@@ -1,7 +1,7 @@
 package com.leagueplans.maprender
 
 import com.leagueplans.common.model.{Place, TileKey}
-import com.leagueplans.maprender.Publisher.{Changes, PlaceChanges}
+import com.leagueplans.maprender.Publisher.{Changes, MapChanges, PlaceChanges}
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -73,6 +73,15 @@ final class ReportTest extends AnyFreeSpec with Matchers {
       val place = Place("<img src=x> [a](b)\n# c", 1, 2, 0, Place.Kind.Town)
       Report(source, Changes(List.empty, List.empty, List.empty, 7, 7, PlaceChanges(added = List(place), removed = List.empty))) should
         include("""- \<img src=x\> \[a\]\(b\) \# c (1, 2, plane 0, Town)""")
+    }
+
+    "counts the game maps' changed tiles, which the overview doesn't show" in {
+      val maps = List(
+        MapChanges(3, added = List(TileKey(0, 2, 1, -1)), changed = List.empty, removed = List.empty),
+        MapChanges(5, added = List(TileKey(0, 2, 1, -1)), changed = List(TileKey(0, 2, 2, -1)), removed = List.empty)
+      )
+      val changes = Changes(List.empty, List.empty, List.empty, 7, 7, PlaceChanges(List.empty, List.empty), maps, mapsFileChanged = true)
+      Report(source, changes) should include("Game maps: 2 tiles added, 1 changed and 0 removed, across 2 maps, and the maps file changed.")
     }
 
     "says when nothing changed" in {

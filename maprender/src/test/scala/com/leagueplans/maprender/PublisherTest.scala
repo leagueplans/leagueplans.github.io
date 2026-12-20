@@ -1,7 +1,7 @@
 package com.leagueplans.maprender
 
-import com.leagueplans.common.model.{Place, TileIndex, TileKey}
-import com.leagueplans.maprender.Publisher.{Changes, PlaceChanges}
+import com.leagueplans.common.model.{GameMaps, Place, TileIndex, TileKey}
+import com.leagueplans.maprender.Publisher.{Changes, MapChanges, PlaceChanges}
 import io.circe.syntax.*
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should.Matchers
@@ -63,6 +63,36 @@ final class PublisherTest extends AnyFreeSpec with Matchers {
 
           Publisher.compare(render, output).places shouldBe PlaceChanges(added = List(place), removed = List.empty)
         }
+
+      "finds each game map's tiles added, changed and removed, apart from the world's" in
+        TempDirectory("publish") { root =>
+          val (render, output) = directories(root)
+          tile(render, "maps/3/0/2/1_-1.png", colour = 0xFF112233)
+          tile(output, "maps/3/0/2/1_-1.png", colour = 0xFF000000)
+          tile(render, "maps/3/1/2/1_-1.png", colour = 0xFF112233)
+          tile(output, "maps/5/0/2/1_-1.png", colour = 0xFF112233)
+          tile(render, "maps/7/0/2/1_-1.png", colour = 0xFF112233)
+          tile(output, "maps/7/0/2/1_-1.png", colour = 0xFF112233)
+          tile(render, "unmapped/0/2/1_-1.png", colour = 0xFF112233)
+
+          val changes = Publisher.compare(render, output)
+          changes.maps shouldBe List(
+            MapChanges(GameMaps.elsewhere, added = List(TileKey(0, 2, 1, -1)), changed = List.empty, removed = List.empty),
+            MapChanges(3, added = List(TileKey(1, 2, 1, -1)), changed = List(TileKey(0, 2, 1, -1)), removed = List.empty),
+            MapChanges(5, added = List.empty, changed = List.empty, removed = List(TileKey(0, 2, 1, -1)))
+          )
+          (changes.added, changes.before, changes.after) shouldBe (List.empty, 0, 0)
+        }
+
+      "finds whether the game maps' file changed" in
+        TempDirectory("publish") { root =>
+          val (render, output) = directories(root)
+          Publisher.compare(render, output).mapsFileChanged shouldBe false
+          Files.writeString(render.resolve(GameMaps.fileName), """{"maps":[],"links":[]}""")
+          Publisher.compare(render, output).mapsFileChanged shouldBe true
+          Files.writeString(output.resolve(GameMaps.fileName), """{"maps":[],"links":[]}""")
+          Publisher.compare(render, output).mapsFileChanged shouldBe false
+        }
     }
 
     "publish" - {
@@ -92,6 +122,26 @@ final class PublisherTest extends AnyFreeSpec with Matchers {
           Files.readString(output.resolve(TileIndex.fileName)) shouldBe
             """{"tiles":{"0/2":["1_-1","2_-1"],"1/2":["3_-1"]}}"""
           Files.readString(output.resolve(Place.fileName)) shouldBe "[]"
+        }
+
+      "publishes the game maps' tiles, indexes and file, and removes a map that's gone" in
+        TempDirectory("publish") { root =>
+          val (render, output) = directories(root)
+          tile(render, "maps/3/0/2/1_-1.png", colour = 0xFF112233)
+          tile(output, "maps/5/0/2/1_-1.png", colour = 0xFF112233)
+          tile(render, "unmapped/1/2/1_-1.png", colour = 0xFF112233)
+          List(render, output).foreach(TileIndexFile.write)
+          List(render.resolve("maps/3"), output.resolve("maps/5"), render.resolve("unmapped")).foreach(TileIndexFile.write)
+          Files.writeString(render.resolve(Place.fileName), "[]")
+          Files.writeString(render.resolve(GameMaps.fileName), """{"maps":[],"links":[]}""")
+
+          Publisher.publish(render, output, Publisher.compare(render, output))
+
+          TileIndexFile.read(output.resolve("maps/3")) shouldBe List(TileKey(0, 2, 1, -1))
+          Files.readString(output.resolve("maps/3/" + TileIndex.fileName)) shouldBe """{"tiles":{"0/2":["1_-1"]}}"""
+          Files.exists(output.resolve("maps/5")) shouldBe false
+          TileIndexFile.read(output.resolve("unmapped")) shouldBe List(TileKey(1, 2, 1, -1))
+          Files.readString(output.resolve(GameMaps.fileName)) shouldBe """{"maps":[],"links":[]}"""
         }
     }
 

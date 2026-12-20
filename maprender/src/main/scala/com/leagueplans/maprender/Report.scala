@@ -30,7 +30,7 @@ object Report {
           s"**${count(changes.after)} tiles**, ${direction(changes.before, changes.after)}: " +
             s"${count(changes.added.size)} added, ${count(changes.changed.size)} changed, ${count(changes.removed.size)} removed.",
           planeTable(changes)
-        ) ++ overview(changes) ++ regions(changes) ++ places(changes)).mkString("", "\n\n", "\n")
+        ) ++ overview(changes) ++ regions(changes) ++ places(changes) ++ gameMaps(changes)).mkString("", "\n\n", "\n")
 
   /** A commit message for publishing the render, whose title names the cache it came from */
   def commitMessage(source: Source, changes: Changes): String = {
@@ -38,12 +38,22 @@ object Report {
       s"${count(changes.after)} tiles, ${direction(changes.before, changes.after)}: ${count(changes.added.size)} added, " +
         s"${count(changes.changed.size)} changed and ${count(changes.removed.size)} removed."
     val places = s"Places: ${count(changes.places.added.size)} added and ${count(changes.places.removed.size)} removed."
+    val maps = gameMaps(changes).toList
     val body =
       if (changes.isEmpty) s"Rendered from ${source.description}. Nothing changed."
       else (List(s"Rendered from ${source.description}.") ++ Option.when(changes.shrank)(s"${lost(changes)}% fewer tiles than before.") ++
-        List(tiles, places)).mkString(" ")
+        List(tiles, places) ++ maps).mkString(" ")
     (s"Update the map from ${source.name}" :: "" :: wrap(body)).mkString("", "\n", "\n")
   }
+
+  /** What changed in the game maps' own tiles, which the overview doesn't show */
+  private def gameMaps(changes: Changes): Option[String] =
+    Option.when(changes.maps.nonEmpty || changes.mapsFileChanged) {
+      val tiles = (changes.maps.map(_.added.size).sum, changes.maps.map(_.changed.size).sum, changes.maps.map(_.removed.size).sum)
+      s"Game maps: ${count(tiles._1)} tiles added, ${count(tiles._2)} changed and ${count(tiles._3)} removed, " +
+        s"across ${count(changes.maps.size)} ${if (changes.maps.size == 1) "map" else "maps"}" +
+        (if (changes.mapsFileChanged) ", and the maps file changed." else ".")
+    }
 
   /** Splits the text into lines no longer than [[lineLength]], between words */
   private def wrap(text: String): List[String] =

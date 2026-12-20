@@ -121,5 +121,14 @@ object Main {
       }
       logger.info(s"Drew every plane in ${Progress.format(drawing.elapsed)}")
       logger.info(s"Indexed ${TileIndexFile.write(out)} tiles")
+
+      val maps = GameMapsReader.write(store, out)
+      logger.info(s"Wrote ${maps.maps.size} game maps and ${maps.links.size} links between them")
+      val (drawn, unreadable) = GameMapGeography.read(store, GameMapsReader.pieces(store))
+      // The maps are then drawn whole there, as the world shows them
+      if (unreadable.nonEmpty)
+        logger.warn(s"Couldn't read what the game's maps draw in ${unreadable.size} display squares: ${unreadable.take(10).mkString(", ")}")
+      val mapTiles = GameMapTiles.write(out, maps, drawn, renderer.isBridge)
+      logger.info(s"Drew ${mapTiles.map(_._2).sum} tiles for ${mapTiles.size} game maps")
     }
 }
