@@ -20,6 +20,9 @@ trait MapOptions extends js.Object {
   var attributionControl: js.UndefOr[Boolean] = js.undefined
   /** Zoom levels are rounded to a multiple of this (1). Zero allows any level. */
   var zoomSnap: js.UndefOr[Double] = js.undefined
+  /** Whether the map checks its element's size whenever the window is resized (true). The window then
+    * keeps hold of the map until the map is removed. */
+  var trackResize: js.UndefOr[Boolean] = js.undefined
   /** Whether the map can be dragged (true) */
   var dragging: js.UndefOr[Boolean] = js.undefined
   /** Whether the mouse wheel zooms the map (true) */

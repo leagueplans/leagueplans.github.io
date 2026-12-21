@@ -64,7 +64,14 @@ object Sections {
     planned(SectionKey.Shops, "Shops", SectionGroup.Actions, () => image(coinsIcon)),
     planned(SectionKey.Recipes, "Recipes", SectionGroup.Actions, () => image(pestleAndMortarIcon)),
     planned(SectionKey.Combat, "Combat", SectionGroup.Actions, () => image(combatIcon)),
-    planned(SectionKey.Map, "Map", SectionGroup.Plan, () => image(worldMapIcon)),
+    SectionDef(
+      SectionKey.Map,
+      "Map",
+      SectionGroup.Plan,
+      () => image(worldMapIcon),
+      visibleIn = _ => true,
+      Some(MapSection(_))
+    ),
     planned(SectionKey.Timeline, "Timeline", SectionGroup.Plan, () => image(timelineIcon)),
     SectionDef(
       SectionKey.Settings,

@@ -1,0 +1,152 @@
+/* A place's marker: a zero-sized box on its tile, holding the mark, centred on it, and any badges */
+.marker {
+  position: absolute;
+  width: 0;
+  height: 0;
+  cursor: pointer;
+}
+
+.place {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  box-sizing: border-box;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+}
+
+/* Where the plan is going, outlined so the whole plan ahead doesn't light up the map */
+.place.after {
+  width: 14px;
+  height: 14px;
+  background-color: var(--navy-bar);
+  border: 3px solid var(--text-bright);
+  box-shadow: 0 0 0 2px rgb(11 15 25 / 55%);
+}
+
+/* Where it goes soon after the focused step, which is also where the lines ahead reach */
+.place.after.upcoming {
+  width: 16px;
+  height: 16px;
+  background-color: var(--text-bright);
+  border-color: var(--navy-deep);
+}
+
+/* Where it's been, set back */
+.place.before {
+  width: 12px;
+  height: 12px;
+  background-color: var(--navy-bar);
+  border: 2px solid var(--text-muted);
+  box-shadow: 0 0 0 2px rgb(11 15 25 / 45%);
+  opacity: 0.85;
+}
+
+/* Where the plan goes next after the focused step */
+.place.next {
+  box-shadow: 0 0 0 2px rgb(11 15 25 / 90%), 0 0 0 6px rgb(255 255 255 / 45%);
+}
+
+.place.after.next {
+  width: 20px;
+  height: 20px;
+}
+
+/* Where the plan last was, for a focused step that has no location */
+.place.since {
+  opacity: 1;
+  box-shadow: 0 0 0 2px rgb(11 15 25 / 90%), 0 0 0 6px color-mix(in srgb, var(--map-focus) 50%, transparent);
+}
+
+/* The focused route's later stops: a pill listing every stop it makes here, from 1 after the dot */
+.place.focus {
+  min-width: 28px;
+  height: 28px;
+  padding: 0 7px;
+  background-color: var(--map-focus);
+  border: 2.5px solid #fff;
+  box-shadow: 0 0 0 2px rgb(11 15 25 / 90%);
+  color: var(--navy-deep);
+  font: 700 15px/1 var(--font-ui);
+}
+
+/* The same, at the place of the first stop: smaller, with the dot sitting in its left end */
+.place.focus.rest {
+  transform: translate(-6px, -50%);
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px 0 19px;
+  border-width: 2px;
+  font-size: 12px;
+}
+
+/* How many more stops a long pill has: raised and small, so it can't be read as a stop */
+.count {
+  position: relative;
+  top: -3px;
+  margin-left: 2px;
+  font-size: 9px;
+  line-height: 1;
+  opacity: 0.8;
+}
+
+/* The focused route's first stop, or the focused step's own place */
+.dot {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  box-sizing: border-box;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background-color: var(--map-focus);
+  border: 3px solid #fff;
+  box-shadow: 0 0 0 2px rgb(11 15 25 / 80%), 0 0 0 13px color-mix(in srgb, var(--map-focus) 25%, transparent);
+}
+
+.marker:hover .place,
+.marker:hover .dot {
+  filter: brightness(1.15);
+}
+
+/* Beside the marker's top right: the marker's floor */
+.badges {
+  position: absolute;
+  left: 7px;
+  top: -23px;
+  display: flex;
+  gap: 3px;
+}
+
+.badge {
+  height: 17px;
+  min-width: 17px;
+  padding: 0 1px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  border: 1.5px solid var(--navy-deep);
+  border-radius: 4px;
+  background-color: var(--text-bright);
+  color: var(--navy-deep);
+  font: 700 10px/1 var(--font-ui);
+  cursor: pointer;
+}
+
+.badge svg {
+  display: block;
+  width: 12px;
+  height: 12px;
+  flex: none;
+}
+
+.badge:hover {
+  filter: brightness(1.2);
+}
+
+.badge.floor {
+  padding: 0 2px 0 1px;
+}

@@ -1,0 +1,27 @@
+/* The map's element, which Leaflet fills with its panes. The rest of the map's stylesheets are
+ * for what's drawn inside it, and use its colours. */
+.map {
+  --map-focus: #d86bff;
+  /* Leaflet's own stylesheet gives the map a light grey background */
+  background-color: var(--bg-sunken) !important;
+  font-family: var(--font-ui);
+}
+
+/* The map is dimmed so that the plan's marks stand out from it */
+.map :global(.leaflet-tile-pane) {
+  filter: saturate(0.6) brightness(0.5);
+}
+
+/* Game pixels stay crisp when zoomed past the tiles' own size */
+.map :global(.leaflet-tile) {
+  image-rendering: pixelated;
+}
+
+.map :global(.leaflet-control-attribution) {
+  background-color: rgb(11 15 25 / 75%);
+  color: var(--text-dim);
+}
+
+.map :global(.leaflet-control-attribution a) {
+  color: var(--text-muted);
+}
