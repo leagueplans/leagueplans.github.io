@@ -76,6 +76,7 @@ object MapSection {
               ctx.focusController.set,
               place,
               (atlas, map, plane) => shown.set(Shown(atlas, map, plane)),
+              ctx.stepHover.onMap.set,
               ctx.tooltip
             ))
           val observer = new dom.ResizeObserver((_, _) => view.foreach(_.resized()))
@@ -97,6 +98,7 @@ object MapSection {
         latest = Some((forest, focus, MapSettings.default))
         view.foreach(update)
       },
+      ctx.stepHover.inPlan.signal --> (step => view.foreach(_.highlight(step))),
       L.div(
         L.cls(Styles.side),
         planes(shown.signal, p => view.foreach(_.showPlane(p)), ctx.tooltip)

@@ -3,7 +3,7 @@ package com.leagueplans.ui.dom.planning.plan.step
 import com.leagueplans.ui.dom.planning.drag.DragSession
 import com.leagueplans.ui.dom.planning.forest.ForestUpdateConsumer.LazyNode
 import com.leagueplans.ui.dom.planning.plan.step.drag.{PlanDropZone, StepDragSource, StepDraggingStatus}
-import com.leagueplans.ui.dom.planning.plan.{CollapsedSteps, CompletedStep, FocusController, NewStepDraft, StepClipboard}
+import com.leagueplans.ui.dom.planning.plan.{CollapsedSteps, CompletedStep, FocusController, NewStepDraft, StepClipboard, StepHover}
 import com.leagueplans.ui.model.plan.Step
 import com.leagueplans.common.model.Item
 import com.leagueplans.ui.projection.client.{StepLoops, StepTimings}
@@ -45,7 +45,8 @@ object StepElement {
     contextMenu: ContextMenu,
     stepClipboard: StepClipboard,
     dragSession: DragSession,
-    newStepDraft: NewStepDraft
+    newStepDraft: NewStepDraft,
+    stepHover: StepHover
   ): (L.Div, Signal[Int]) = {
     val isCompleted = completionController.signalFor(stepID)
     val isHovering = Var(false)
@@ -78,7 +79,8 @@ object StepElement {
       loops,
       items,
       positionOffset,
-      tooltip
+      tooltip,
+      stepHover
     )
     val headerHeight = header.trackHeight()
 
@@ -103,6 +105,9 @@ object StepElement {
           case InvertibleAnimationController.Status.Closed => true
         } --> (collapsed => collapsedSteps.set(stepID, collapsed)),
         toHoverListeners(isHovering),
+        isHovering.signal.changes --> (hovering =>
+          if (hovering) stepHover.inPlan.set(Some(stepID)) else stepHover.leftRow(stepID)
+        ),
         PlanDropZone.stepMarker(stepID),
         StepDragSource(
           stepID,
@@ -153,7 +158,8 @@ object StepElement {
     loops: StepLoops,
     items: Item.ID => Item,
     positionOffset: Signal[Int],
-    tooltip: Tooltip
+    tooltip: Tooltip,
+    stepHover: StepHover
   ): L.Div =
     StepHeader(
       stepID,
@@ -170,7 +176,13 @@ object StepElement {
       tooltip
     ).amend(
       // Only the header, so that a step's state isn't mistaken for its substeps'
-      L.cls <-- Signal.combine(isFocused, isCompleted, hasErrors, isHovering).map(StepBackground.from),
+      // Pointing at the step's marker on the map looks the same as pointing at the step
+      L.cls <-- Signal.combine(
+        isFocused,
+        isCompleted,
+        hasErrors,
+        Signal.combine(isHovering, stepHover.onMap.signal.map(_.contains(stepID)).distinct).map(_ || _)
+      ).map(StepBackground.from),
       PlanDropZone.headerMarker,
       L.cls <-- isDragging.splitBoolean(
         whenTrue = _ => Styles.headerWhileDragging,

@@ -3,7 +3,7 @@ package com.leagueplans.ui.dom.planning
 import com.leagueplans.ui.dom.planning.details.{DetailsColumn, EditRequest, RowSelection, StepDetails}
 import com.leagueplans.ui.dom.planning.drag.DragSession
 import com.leagueplans.ui.dom.planning.forest.Forester
-import com.leagueplans.ui.dom.planning.plan.{CollapsedSteps, FocusController, HotkeyModifiers, PlanElement}
+import com.leagueplans.ui.dom.planning.plan.{CollapsedSteps, FocusController, HotkeyModifiers, PlanElement, StepHover}
 import com.leagueplans.ui.dom.planning.plan.history.UndoToasts
 import com.leagueplans.ui.dom.planning.player.Visualiser
 import com.leagueplans.ui.dom.plans.{OpenPlan, PlanManager}
@@ -77,6 +77,7 @@ object PlanningPage {
     // The newcomers' hints read this, so the steps are only searched once per change
     val planHasEffects =
       forester.signal.map(_.nodes.valuesIterator.exists(_.directEffects.underlying.nonEmpty)).distinct
+    val stepHover = StepHover()
 
     val currentPlan = Signal.combine(openPlan.name, forester.signal, settings).map(Plan(_, _, _))
 
@@ -104,6 +105,7 @@ object PlanningPage {
         rowSelection,
         dragSession,
         stepEditor,
+        stepHover,
         timings,
         loops,
         cache.items,
@@ -146,7 +148,8 @@ object PlanningPage {
           manager,
           openPlan,
           forester,
-          focusController
+          focusController,
+          stepHover
         ),
         SelectedSection.load(planStorage),
         sectionRequests.events,

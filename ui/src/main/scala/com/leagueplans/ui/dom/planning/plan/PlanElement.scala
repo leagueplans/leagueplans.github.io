@@ -40,6 +40,7 @@ object PlanElement {
     rowSelection: RowSelection,
     dragSession: DragSession,
     stepEditor: StepEditor,
+    stepHover: StepHover,
     timings: StepTimings,
     loops: StepLoops,
     items: Item.ID => Item,
@@ -77,7 +78,8 @@ object PlanElement {
         stepClipboard,
         dragSession,
         stepEditor,
-        newStepDraft
+        newStepDraft,
+        stepHover
       ).amend(L.cls(Styles.steps)),
       PlanTips.emptyPlan(forester.signal, newStepDraft.position.map(_.nonEmpty)),
       PlanTips.firstStep(

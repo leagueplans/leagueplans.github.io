@@ -3,7 +3,7 @@ package com.leagueplans.ui.dom.planning.map
 import com.leagueplans.common.model.TileKey
 import com.leagueplans.ui.dom.planning.map.Camera.{Area, Move}
 import com.leagueplans.ui.dom.planning.map.MapCoords.{area, bounds, centre, latLng}
-import com.leagueplans.ui.dom.planning.map.MapScene.{Focus, Place, PlanOrder, Scene}
+import com.leagueplans.ui.dom.planning.map.MapScene.{Focus, Phase, Place, PlanOrder, Scene}
 import com.leagueplans.ui.model.common.forest.Forest
 import com.leagueplans.ui.model.plan.{Step, WorldPoint}
 import com.leagueplans.uicommon.dom.Tooltip
@@ -40,9 +40,10 @@ object MapView {
 }
 
 /** A map of where the plan's steps happen, drawn with Leaflet in the given element, which follows
-  * the focused step, and opens on the whole plan when nothing is focused. It puts together the
-  * [[Floors]], [[RouteLines]], [[PlaceMarkers]] and a [[PlaceCard]] in a [[CardPopover]], from
-  * the [[MapScene]].
+  * the focused step, and opens on the whole plan when nothing is focused. It picks out the markers
+  * of the step under the pointer in the plan, and says which steps are at the marker under the
+  * pointer. It puts together the [[Floors]], [[RouteLines]], [[PlaceMarkers]] and a
+  * [[PlaceCard]] in a [[CardPopover]], from the [[MapScene]].
   *
   * The map is drawn from scratch whenever it's told about a change or the view moves, which is
   * fast enough for the largest plans known. It's only told about changes while it's on show, so it
@@ -52,12 +53,14 @@ object MapView {
   * @param onPlace told where to put the focused step, on a Ctrl+click. On a marker, that's the
   *                marker's own tile, so that steps at the same spot share it exactly.
   * @param onShown told the game's maps, and the map and floor on show, whenever they change
+  * @param onHover told the steps at the marker under the pointer, and nothing once it's left
   */
 final class MapView(
   host: dom.HTMLElement,
   onFocus: Step.ID => Unit,
   onPlace: WorldPoint => Unit,
   onShown: (Atlas, Int, Int) => Unit,
+  onHover: Set[Step.ID] => Unit,
   tooltip: Tooltip
 ) {
   import MapView.*
@@ -89,7 +92,9 @@ final class MapView(
   private var started = false
   /** Whether the map is on the page. Nothing is drawn while it isn't. */
   private var onPage = false
-  /** The place whose marker the pointer is over */
+  /** The step under the pointer in the plan, whose markers are picked out */
+  private var highlighted = Option.empty[Step.ID]
+  /** The place whose marker the pointer is over, if it has told [[onHover]] so */
   private var hovered = Option.empty[Int]
   /** The steps of the pinned card, and where it pointed */
   private var pin = Option.empty[(Set[Step.ID], WorldPoint)]
@@ -104,10 +109,11 @@ final class MapView(
       // A pinned card stays until it's closed, so hovering elsewhere leaves it be
       if (!popover.isPinned) popover.open(index, place.anchor, pin = false)(card(place))
       hovered = Some(index)
+      onHover(place.members.map(plan.located(_).step).toSet)
     }
     def left(): Unit = {
       popover.scheduleClose()
-      hovered = None
+      unhover()
     }
     def clicked(place: Place, event: LeafletMouseEvent): Unit =
       // The anchor is the place's first step's tile
@@ -162,6 +168,7 @@ final class MapView(
   def hidden(): Unit = {
     onPage = false
     unpin()
+    unhover()
     markers.clear()
   }
 
@@ -195,6 +202,28 @@ final class MapView(
     onPage = true
     render()
   }
+
+  /** Picks out the markers of the step, and of its substeps */
+  def highlight(step: Option[Step.ID]): Unit =
+    if (step != highlighted) {
+      highlighted = step
+      markers.highlight(highlightedPlaces)
+    }
+
+  private def highlightedPlaces: Set[Int] =
+    (for {
+      step <- highlighted
+      forest <- forest
+      range <- Focus(forest, plan, step)
+    } yield scene.places.indices.filter(index =>
+      scene.places(index).members.exists(member => range.phaseOf(plan.located(member).position) == Phase.Focus)
+    ).toSet).getOrElse(Set.empty)
+
+  private def unhover(): Unit =
+    if (hovered.nonEmpty) {
+      hovered = None
+      onHover(Set.empty)
+    }
 
   def showPlane(newPlane: Int): Unit =
     switchTo(view, newPlane)
@@ -277,8 +306,9 @@ final class MapView(
     // A marker that goes doesn't say that the pointer left it
     if (hovered.exists(!markers.isDrawn(_))) {
       popover.closeUnpinned()
-      hovered = None
+      unhover()
     }
+    markers.highlight(highlightedPlaces)
     lines.draw(scene, view, settings.longHop, pxPerTile, visible)
     showPinned()
   }

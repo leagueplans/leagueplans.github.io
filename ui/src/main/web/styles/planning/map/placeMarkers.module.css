@@ -110,6 +110,14 @@
   filter: brightness(1.15);
 }
 
+/* Its steps are under the pointer in the plan */
+.highlighted .place,
+.highlighted .dot {
+  outline: 2px solid var(--text-bright);
+  outline-offset: 3px;
+  filter: brightness(1.2);
+}
+
 /* Beside the marker's top right: stairs where the route changes level, or the marker's floor */
 .badges {
   position: absolute;
