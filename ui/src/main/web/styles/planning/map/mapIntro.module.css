@@ -2,7 +2,8 @@
 .intro {
   position: absolute;
   z-index: 1000;
-  top: 22%;
+  /* At least far enough down to clear the floors, which it would reach across to on a narrow map */
+  top: max(22%, 184px);
   left: 50%;
   transform: translateX(-50%);
   width: min(24rem, calc(100% - 32px));

@@ -1,5 +1,6 @@
 /* Doubled to outrank the padding that every section's container is given */
 .section.section {
+  container-type: inline-size;
   position: relative;
   height: 100%;
   /* The map fills the section, edge to edge */
@@ -69,10 +70,11 @@
   cursor: crosshair !important;
 }
 
-/* The search and the settings button, along the top right */
+/* The search and the buttons, along the top right. Above what else is over the map, so that the
+ * search's results aren't hidden by the note on how to start. */
 .toolbar {
   position: absolute;
-  z-index: 1000;
+  z-index: 1001;
   top: 8px;
   right: 8px;
   display: flex;
@@ -98,4 +100,29 @@
 .settings svg {
   width: 15px;
   height: 15px;
+}
+
+/* Without room for the picker, the search, and the buttons side by side, the search goes on a row of
+ * its own beneath the others, and the floors move down to make way for it */
+@container (width < 33.5rem) {
+  .toolbar {
+    left: 8px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    /* It covers the picker, which has to stay clickable */
+    pointer-events: none;
+  }
+
+  .toolbar > * {
+    pointer-events: auto;
+  }
+
+  .toolbar .search {
+    order: 1;
+    width: 100%;
+  }
+
+  .planes {
+    margin-top: 34px;
+  }
 }
