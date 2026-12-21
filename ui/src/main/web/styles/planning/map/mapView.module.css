@@ -12,6 +12,13 @@
   filter: saturate(0.6) brightness(0.5);
 }
 
+/* A hairline around everything the map draws, so that dark and scattered areas can be found.
+ * The shadow follows the tiles' own transparency, and comes after the dimming so that it isn't
+ * dimmed itself. */
+.outlined :global(.leaflet-tile-pane) {
+  filter: saturate(0.6) brightness(0.5) drop-shadow(0 0 1px rgb(225 230 240 / 90%));
+}
+
 /* Game pixels stay crisp when zoomed past the tiles' own size */
 .map :global(.leaflet-tile) {
   image-rendering: pixelated;
@@ -24,4 +31,30 @@
 
 .map :global(.leaflet-control-attribution a) {
   color: var(--text-muted);
+}
+
+/* An entrance the game links to another map: a folded map on its tile, under the plan's markers */
+.link {
+  position: absolute;
+  width: var(--link-size, 18px);
+  height: var(--link-size, 18px);
+  transform: translate(-50%, -50%);
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--navy-border);
+  border-radius: 4px;
+  background-color: rgb(11 15 25 / 80%);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.link:hover {
+  color: var(--text-bright);
+  border-color: var(--text-muted);
+}
+
+.link svg {
+  width: calc(var(--link-size, 18px) * 2 / 3);
+  height: calc(var(--link-size, 18px) * 2 / 3);
 }

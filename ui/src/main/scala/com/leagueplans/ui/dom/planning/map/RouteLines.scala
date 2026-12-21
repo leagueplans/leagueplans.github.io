@@ -50,9 +50,9 @@ object RouteLines {
   * however long it is. A short hop is a line. A long one is the first stretch of that line at
   * each end, fading out towards the other, so that a run of teleports doesn't cover the map in
   * lines; [[reveal]] draws a place's long hops in full. A move with another straight back keeps
-  * to its own right, so both show. Only the hops on the map on show are drawn. Between the
-  * surface and somewhere off it, the direction means nothing, so those hops draw no line: the
-  * markers' badges say where the route goes.
+  * to its own right, so both show. Only the hops on the map on show are drawn. Between maps, or
+  * between the surface and somewhere off it, the direction means nothing, so those hops draw no
+  * line: the markers' badges say where the route goes.
   *
   * Made before the markers, so that the lines sit under them.
   */

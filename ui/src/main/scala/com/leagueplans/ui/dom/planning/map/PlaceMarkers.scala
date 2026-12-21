@@ -1,7 +1,7 @@
 package com.leagueplans.ui.dom.planning.map
 
 import com.leagueplans.ui.dom.planning.map.MapCoords.{blankIcon, centre}
-import com.leagueplans.ui.dom.planning.map.MapScene.{Badge, Phase, Place, Scene}
+import com.leagueplans.ui.dom.planning.map.MapScene.{Badge, Move, Phase, Place, Scene}
 import com.leagueplans.ui.model.plan.WorldPoint
 import com.leagueplans.uicommon.dom.Tooltip
 import com.leagueplans.uicommon.facades.floatingui.Placement
@@ -32,13 +32,16 @@ object PlaceMarkers {
     * @param next whether it's where the plan goes next after the focus
     * @param upcoming whether it's among the places the plan goes to soon after the focus
     * @param badge where the route changes level here, if it does
+    * @param mapMove where the route goes to or comes from on another map, and that map's name, if
+    *                it does
     */
   final case class Marks(
     first: Boolean,
     since: Boolean,
     next: Boolean,
     upcoming: Boolean,
-    badge: Option[Badge]
+    badge: Option[Badge],
+    mapMove: Option[(Move, String)] = None
   )
 
   private def phaseClass(phase: Phase): String =
@@ -48,8 +51,8 @@ object PlaceMarkers {
       case Phase.After => Styles.after
     }
 
-  /** For the other markers on the map, the route's arrows, to keep them under every place's
-    * marker, whose offsets [[zIndexOf]] keeps above this */
+  /** For the other markers on the map, the route's arrows and the entrances, to keep them under
+    * every place's marker, whose offsets [[zIndexOf]] keeps above this */
   private[map] val underPlaces = -10000
 
   /** Nearer in the plan is higher, so the focus and where it goes next are never hidden */
@@ -115,7 +118,7 @@ object PlaceMarkers {
   * stop and others shows the dot in the end of their pill. Where the plan goes next is ringed, the
   * places soon after are bright, the rest of the plan ahead is outlined, and where it's been is
   * dim. Beside a marker, stairs say the route changes level there, or that the marker is on
-  * another floor than the one on show.
+  * another floor than the one on show, and a folded map says the route goes to another map.
   *
   * @param tooltip shows what each badge does
   */
@@ -200,8 +203,8 @@ final class PlaceMarkers(map: LeafletMap, handler: PlaceMarkers.Handler, tooltip
         )
       )
 
-  /** A floor badge when the marker is on another floor than the one on show, then the route's
-    * stairs for a change of level */
+  /** A floor badge when the marker is on another floor than the one on show, then the route's:
+    * stairs for a change of level, and a folded map for a move to another map */
   private def badges(place: Place, index: Int, plane: Int, marks: Marks): Option[L.Div] = {
     val floor = Option.when(place.anchor.plane != plane)(
       badge(
@@ -221,7 +224,16 @@ final class PlaceMarkers(map: LeafletMap, handler: PlaceMarkers.Handler, tooltip
         () => handler.followed(place.side.view, stairsBadge.follow.other)
       )(stairsBadge.ways.map(stairs)*)
     )
-    Option.when(floor.nonEmpty || route.nonEmpty)(L.div(L.cls(Styles.badges), floor, route))
+    val otherMap = marks.mapMove.map((move, name) =>
+      badge(
+        place,
+        index,
+        List(phaseClass(move.phase)),
+        if (move.leaves) s"The route goes to $name from here" else s"The route comes here from $name",
+        () => handler.followed(move.otherView, move.other)
+      )(foldedMap)
+    )
+    Option.when(floor.nonEmpty || route.nonEmpty || otherMap.nonEmpty)(L.div(L.cls(Styles.badges), floor, route, otherMap))
   }
 
   private def onBadge(target: dom.EventTarget): Boolean =

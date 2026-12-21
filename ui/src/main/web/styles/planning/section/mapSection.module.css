@@ -15,7 +15,7 @@
   inset: 0;
 }
 
-/* The floors, down the top left */
+/* The map picker and the floors, down the top left */
 .side {
   position: absolute;
   z-index: 1000;
@@ -25,6 +25,13 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 6px;
+}
+
+.picker {
+  --select-height: 28px;
+  --select-background: rgb(11 15 25 / 88%);
+  --select-text: var(--text-soft);
+  width: 190px;
 }
 
 .planes {

@@ -1,6 +1,6 @@
 package com.leagueplans.ui.dom.planning.map
 
-import com.leagueplans.common.model.TileKey
+import com.leagueplans.common.model.{GameMap, TileKey}
 import com.leagueplans.ui.dom.planning.map.Camera.{Area, Move}
 import com.leagueplans.ui.dom.planning.map.MapCoords.{area, bounds, centre, latLng}
 import com.leagueplans.ui.dom.planning.map.MapScene.{Focus, Phase, Place, PlanOrder, Scene}
@@ -8,7 +8,9 @@ import com.leagueplans.ui.model.common.forest.Forest
 import com.leagueplans.ui.model.plan.{Step, WorldPoint}
 import com.leagueplans.uicommon.dom.Tooltip
 import com.leagueplans.uicommon.facades.leaflet.*
+import com.raquo.laminar.api.L
 import org.scalajs.dom
+import org.scalajs.macrotaskexecutor.MacrotaskExecutor.Implicits.global
 
 import scala.scalajs.js
 import scala.scalajs.js.annotation.JSImport
@@ -25,17 +27,22 @@ object MapView {
   /** Where the map opens, at the native zoom: Lumbridge */
   private val start = WorldPoint(3222, 3218, plane = 0)
 
-  /** The furthest out that the markers' badges are drawn. Further out they'd be clutter, and draw
-    * the eye from the plan's places. */
+  /** The furthest out that the entrances to other maps, and the markers' badges, are drawn.
+    * Further out they'd be clutter, and draw the eye from the plan's places. */
   private val detailFromZoom = 0
 
-  /** How much room is left around the plan's steps when they're fitted to, in pixels, since their
-    * markers spread around their points */
+  /** How much room is left around one of the game's maps when it's fitted to, in pixels */
+  private val fitPadding = 20
+
+  /** How much room is left around the plan's steps when they're fitted to, in pixels: more than
+    * around a map, since their markers spread around their points */
   private val stepsPadding = 40
 
   @js.native @JSImport("/styles/planning/map/mapView.module.css", JSImport.Default)
   private object Styles extends js.Object {
     val map: String = js.native
+    val outlined: String = js.native
+    val link: String = js.native
   }
 }
 
@@ -44,6 +51,11 @@ object MapView {
   * of the step under the pointer in the plan, and says which steps are at the marker under the
   * pointer. It puts together the [[Floors]], [[RouteLines]], [[PlaceMarkers]] and a
   * [[PlaceCard]] in a [[CardPopover]], from the [[MapScene]].
+  *
+  * It shows one of the game's maps at a time, as the [[Atlas]] has them, and follows the focus from
+  * one to another. The plan's points are stored as they are in the game world, and drawn where
+  * their map shows them. Until the game's maps load, or if they can't, everything is shown in the
+  * world's own layout.
   *
   * The map is drawn from scratch whenever it's told about a change or the view moves, which is
   * fast enough for the largest plans known. It's only told about changes while it's on show, so it
@@ -84,7 +96,7 @@ final class MapView(
   private var focusID = Option.empty[Step.ID]
   private var focus = Option.empty[Focus]
   private var settings = MapSettings.default
-  private val atlas = Atlas.empty
+  private var atlas = Atlas.empty
   /** The map on show */
   private var view = Atlas.elsewhere
   private var plane = 0
@@ -102,8 +114,10 @@ final class MapView(
   private var pinShown = Option.empty[(Scene, Int)]
 
   private val floors = Floors(map)
-  // Made first, so that the lines go under the markers
+  // Made first, so that the lines and entrances go under the markers
   private val lines = RouteLines(map)
+  /** The entrances drawn, which don't change with the plan */
+  private val links = DrawnMarkers[GameMap.Link](map)
   private val markers = PlaceMarkers(map, new PlaceMarkers.Handler {
     def entered(place: Place, index: Int): Unit = {
       // A pinned card stays until it's closed, so hovering elsewhere leaves it be
@@ -123,7 +137,7 @@ final class MapView(
         if (place.members.size == 1) onFocus(plan.located(place.members.head).step)
       }
     def followed(view: Int, point: WorldPoint): Unit =
-      showOn(view, point, map.getZoom().toInt)
+      showOn(view, point, openingZoom(view))
     def floorChosen(plane: Int): Unit =
       showPlane(plane)
   }, tooltip)
@@ -148,6 +162,20 @@ final class MapView(
   map.setView(centre(start), TileKey.nativeZoom, new ViewOptions { animate = false })
   floors.show(PlaneTiles.base(view, atlas), plane)
 
+  Atlas.load.foreach { loaded =>
+    atlas = loaded
+    val (startView, startPoint) = atlas.project(start)
+    view = startView
+    forest.foreach(forest => plan = PlanOrder(forest, atlas))
+    // Where the focus is, the plan is, or else where the map was
+    if (focus.nonEmpty) follow()
+    else if (!overview()) showOn(startView, startPoint, map.getZoom().toInt)
+    rebuildScene()
+    floors.show(PlaneTiles.base(view, atlas), plane)
+    outline()
+    onShown(atlas, view, plane)
+    render()
+  }
   map.on[LeafletEvent]("zoomend", _ => { rebuildScene(); render() })
   map.on[LeafletEvent]("moveend", _ => render())
   // Markers keep their clicks to themselves, so this is a click on the map itself
@@ -170,6 +198,7 @@ final class MapView(
     unpin()
     unhover()
     markers.clear()
+    links.clear()
   }
 
   /** Closes the pinned card, if there is one, as Escape does */
@@ -228,15 +257,72 @@ final class MapView(
   def showPlane(newPlane: Int): Unit =
     switchTo(view, newPlane)
 
+  /** Outlines what the game's maps other than the surface show, which can be dark and scattered
+    * enough to be lost against the background. The surface fills its map, so it needs none. */
+  private def outline(): Unit =
+    host.classList.toggle(Styles.outlined, atlas.hasMaps && !atlas.isSurface(view)): Unit
+
   /** Shows the map and floor, without moving */
   private def switchTo(newView: Int, newPlane: Int): Unit =
     if (newView != view || newPlane != plane) {
+      if (newView != view) unpin()
       view = newView
       plane = newPlane
       floors.show(PlaneTiles.base(view, atlas), plane)
+      outline()
       onShown(atlas, view, plane)
       render()
     }
+
+  /** Shows another of the game's maps, where the game opens it. Elsewhere opens on the plan's
+    * first step there, if it has one, or else on the whole of the largest area it shows, once
+    * its tiles say where they are. */
+  def showMap(newView: Int): Unit =
+    if (newView != view)
+      atlas.start(newView).orElse(plan.located.find(_.view == newView).map(_.point)) match {
+        case Some(point) =>
+          atlas.extent(newView).filter(area => fittingZoom(area) > map.getZoom()) match {
+            // Whole, rather than as a speck at the old zoom
+            case Some(area) =>
+              switchTo(newView, point.plane)
+              fit(area)
+            case None =>
+              showOn(newView, point, map.getZoom().toInt)
+          }
+        case None =>
+          val from = view
+          floors.index(PlaneTiles.base(newView, atlas)).foreach { available =>
+            // Unless the map has been switched meanwhile
+            if (view == from) {
+              available.flatMap(tiles => TileAreas.largest(TileAreas.groundRegions(tiles))) match {
+                case Some(area) =>
+                  switchTo(newView, newPlane = 0)
+                  fit(area)
+                case None =>
+                  showOn(newView, start, map.getZoom().toInt)
+              }
+            }
+          }
+      }
+
+  /** How far in to see the whole of a map, or of part of one, though no further than the tiles'
+    * own size */
+  private def fittingZoom(area: Area): Int = {
+    val size = map.getSize()
+    Math.min(TileKey.nativeZoom, Camera.fittingZoom(area, Camera.Size(size.x, size.y), fitPadding))
+  }
+
+  private def fit(area: Area): Unit =
+    map.fitBounds(bounds(area), new FitBoundsOptions {
+      animate = false
+      padding = js.Tuple2(fitPadding, fitPadding)
+      maxZoom = TileKey.nativeZoom.toDouble
+    }): Unit
+
+  /** The zoom to open another map at, centred on a point there: the zoom now, unless that would
+    * show the whole map as a speck */
+  private def openingZoom(newView: Int): Int =
+    atlas.extent(newView).fold(map.getZoom().toInt)(area => Math.max(map.getZoom().toInt, fittingZoom(area)))
 
   /** Centres the map on a point as the map shows it, on its floor, zoomed in at least as far as the
     * zoom */
@@ -279,8 +365,18 @@ final class MapView(
       size = map.getSize() if size.x > 0 && size.y > 0
     } {
       val points = located.map(_.point)
+      val mapChanged = primary.view != view
       switchTo(primary.view, primary.point.plane)
       Camera.follow(points, area(map.getBounds()), pxPerTile, Camera.Size(size.x, size.y)) match {
+        // The view's bounds were on the other map, so they say nothing about this one. Its zoom may
+        // have been the overview's, which would show the new map as a speck.
+        case Move.Stay | Move.Pan(_, _) if mapChanged =>
+          val route = Area.around(points)
+          map.setView(
+            latLng((route.west + route.east) / 2, (route.south + route.north) / 2),
+            Math.max(map.getZoom(), TileKey.nativeZoom.toDouble),
+            new ViewOptions { animate = false }
+          )
         case Move.Stay => ()
         case Move.Pan(x, y) => map.setView(latLng(x, y), map.getZoom(), new ViewOptions { animate = false })
         case Move.Fit(route) =>
@@ -301,7 +397,8 @@ final class MapView(
       since = scene.since.contains(index),
       next = scene.next.contains(index),
       upcoming = scene.upcoming(index),
-      badge = scene.badges.get(index)
+      badge = scene.badges.get(index),
+      mapMove = scene.mapBadges.get(index).map(move => (move, atlas.name(move.otherView)))
     ))
     // A marker that goes doesn't say that the pointer left it
     if (hovered.exists(!markers.isDrawn(_))) {
@@ -310,7 +407,36 @@ final class MapView(
     }
     markers.highlight(highlightedPlaces)
     lines.draw(scene, view, settings.longHop, pxPerTile, visible)
+    drawLinks(visible)
     showPinned()
+  }
+
+  /** The entrances on the floor on show that the game links to another map, each a folded map
+    * that shows the other map when clicked. Zoomed out, they'd only be clutter. */
+  private def drawLinks(visible: Area): Unit = {
+    // Grows a little when zoomed in past the tiles' own size, where the game's icons under it grow
+    host.style.setProperty("--link-size", s"${18 + 4 * Math.max(0, map.getZoom().toInt - TileKey.nativeZoom)}px")
+    val shown =
+      if (map.getZoom() < detailFromZoom) Set.empty
+      else atlas.linksFrom(view).filter(link => link.from.plane == plane && visible.contains(link.from.x, link.from.y)).toSet
+    links.show(shown)(drawLink)
+  }
+
+  private def drawLink(link: GameMap.Link): DrawnMarkers.Drawn = {
+    val root = L.renderDetached(
+      L.div(L.cls(Styles.link), PlaceMarkers.foldedMap, PlaceMarkers.label(s"To ${atlas.name(link.to.map)}", tooltip)),
+      activateNow = true
+    )
+    root.ref.addEventListener("click", (event: dom.MouseEvent) => {
+      event.stopPropagation()
+      showOn(link.to.map, WorldPoint(link.to.x, link.to.y, link.to.plane), openingZoom(link.to.map))
+    })
+    val marker = new Marker(centre(WorldPoint(link.from.x, link.from.y, link.from.plane)), new MarkerOptions {
+      icon = MapCoords.blankIcon(root.ref)
+      keyboard = false
+      zIndexOffset = PlaceMarkers.underPlaces
+    })
+    DrawnMarkers.Drawn(marker, root)
   }
 
   /** Keeps a pinned card on its steps' marker, whichever that is now: zooming merges and splits
