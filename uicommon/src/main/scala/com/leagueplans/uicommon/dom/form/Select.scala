@@ -158,7 +158,6 @@ object Select {
         L.aria.selected <-- isSelected,
         L.cls(Styles.chosen) <-- isSelected,
         L.cls(Styles.active) <-- active.signal.combineWith(showsActive.signal).map((active, shown) => shown && active == index),
-        L.span(L.cls(Styles.tick), L.aria.hidden(true), L.text <-- isSelected.map(if (_) "✓" else "")),
         L.span(entry.uniqueLabel),
         L.onClick --> (_ => pick(index))
       )
@@ -362,6 +361,5 @@ object Select {
     val option: String = js.native
     val chosen: String = js.native
     val active: String = js.native
-    val tick: String = js.native
   }
 }
