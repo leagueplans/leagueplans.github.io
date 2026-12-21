@@ -170,6 +170,9 @@ object HotkeyModifiers {
     }
 
   private val ignoredTags = Set("input", "textarea", "select")
+  /** Roles of elements that take typed keys themselves: the shared dropdown types ahead, as a
+    * native select does */
+  private val ignoredRoles = Set("combobox")
   private val ignoredIDs = Set.empty[String]
 
   private def shouldIgnore(event: KeyboardEvent): Boolean =
@@ -177,6 +180,7 @@ object HotkeyModifiers {
       case e: Element =>
         ignoredTags.contains(e.tagName.toLowerCase) ||
           isContentEditable(e) ||
+          ignoredRoles.contains(e.getAttribute("role")) ||
           ignoredIDs.contains(e.id) ||
           modalIsOpen()
       case _ =>
