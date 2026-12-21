@@ -6,6 +6,28 @@ import com.leagueplans.ui.dom.planning.section.changelog.ChangelogEntry.Date
 /** Newest first */
 object ChangelogEntries {
   val all: List[ChangelogEntry] = List(
+    ChangelogEntry(Date(2026, 12, 20), "Map")(
+      Para(
+        "The new Map section can be used to plot out your route. Focus a step, then ", Keys("Ctrl"),
+        " + click on the map to place it. On a Mac, use ", Keys("Cmd"), " instead of ", Keys("Ctrl"), "."
+      ),
+      Para(
+        "The map follows the focused step. Lines show where your route has just come from and where it goes" +
+          " next, and the places you'll reach soon stand out from the rest of your plan."
+      ),
+      Bullets(
+        "Hover over a marker to see the steps that happen there. Click a step in the list to focus it.",
+        "You can switch the map to look at dungeons, caves, and other areas using the dropdown in the top left." +
+          " Click a folded map icon to follow an entrance to the map it leads to.",
+        "The numbered buttons on the left switch between floors. A stairs icon beside a marker means your route" +
+          " goes up or down there.",
+        "Search for a place by name with the box at the top right.",
+        "The eye button hides your steps for a clear look at the map. The settings button beside it can be used" +
+          " to change how much of your route is drawn.",
+        "The step details panel shows where a step happens on a small map."
+      ),
+      OpenSection(SectionKey.Map)
+    ),
     ChangelogEntry(Date(2026, 10, 16), "Repeat a step until a goal is met")(
       Para(
         "A step can now repeat until a skill reaches a level or an amount of xp, until you've gathered or used" +
