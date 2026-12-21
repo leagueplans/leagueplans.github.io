@@ -8,7 +8,9 @@ import com.raquo.laminar.api.{L, textToTextNode}
 import scala.scalajs.js
 import scala.scalajs.js.annotation.JSImport
 
-/** Along the bottom of the map while the focused step has no location: how to give it one */
+/** Along the bottom of the map while the focused step has no location: how to give it one. A
+  * placed step's location is in the step details pane, so the bar has nothing to say about it.
+  */
 object LocationBar {
   def apply(focused: Signal[Option[Step]]): L.Div =
     L.div(

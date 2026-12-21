@@ -1,4 +1,4 @@
-/* The first of the timing rows. Its top line matches theirs; the conditions open beneath it. */
+/* The first of the property rows. Its top line matches theirs; the conditions open beneath it. */
 .repeat {
   display: flex;
   flex-direction: column;

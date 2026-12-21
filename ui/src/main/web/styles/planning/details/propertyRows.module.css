@@ -181,3 +181,34 @@
   width: max-content;
   max-width: 16rem;
 }
+
+/* The location row, whose last column is a button that removes it */
+.removable {
+  grid-template-columns: 13px 44px minmax(0, 1fr) 22px;
+}
+
+.remove.remove {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: var(--text-muted);
+  opacity: 0.6;
+}
+
+.remove.remove:hover, .remove.remove:focus-visible {
+  background-color: var(--navy-line);
+  color: var(--text-bright);
+  opacity: 1;
+  outline: none;
+}
+
+.remove svg {
+  width: 14px;
+  height: 14px;
+}

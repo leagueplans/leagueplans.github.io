@@ -148,7 +148,7 @@ object StepDetails {
           takeWaitingRequest = () => takeWaitingEditRequest(EditRequest.Description)
         ),
         NotRunNotice(stepSignal, forester.signal, loops.all, focusController),
-        TimingRows(
+        PropertyRows(
           stepSignal,
           forester,
           timings,

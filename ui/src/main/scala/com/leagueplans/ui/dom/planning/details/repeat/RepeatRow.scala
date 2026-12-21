@@ -1,6 +1,6 @@
 package com.leagueplans.ui.dom.planning.details.repeat
 
-import com.leagueplans.ui.dom.planning.details.TimingRows
+import com.leagueplans.ui.dom.planning.details.PropertyRows
 import com.leagueplans.ui.dom.planning.forest.Forester
 import com.leagueplans.ui.dom.planning.plan.history.UndoToasts
 import com.leagueplans.ui.model.plan.{Repetitions, Step, StopCondition}
@@ -401,7 +401,7 @@ object RepeatRow {
       case Repetitions.Until(_, _) => 1
     })
     val commits = EventBus[Int]()
-    val draft = TextDraft[Int](_.toString, (_, text) => TimingRows.parseRepetitions(text), commits.writer)
+    val draft = TextDraft[Int](_.toString, (_, text) => PropertyRows.parseRepetitions(text), commits.writer)
 
     L.div(
       commits.events.withCurrentValueOf(stepSignal) --> { (reps, step) =>
