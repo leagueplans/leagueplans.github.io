@@ -1,21 +1,25 @@
 package com.leagueplans.ui.dom.planning.section
 
-import com.leagueplans.ui.dom.planning.map.{Atlas, MapSettings, MapView}
+import com.leagueplans.ui.dom.planning.map.{Atlas, LocationBar, MapIntro, MapSettings, MapView, PointText}
+import com.leagueplans.ui.dom.planning.plan.history.UndoToasts
 import com.leagueplans.ui.model.common.forest.Forest
-import com.leagueplans.ui.model.plan.Step
-import com.leagueplans.uicommon.dom.{Button, Tooltip}
+import com.leagueplans.ui.model.plan.{Step, WorldPoint}
+import com.leagueplans.uicommon.dom.{Button, ToastHub, Tooltip}
 import com.leagueplans.uicommon.facades.floatingui.Placement
+import com.leagueplans.uicommon.utils.dom.CommandKey
 import com.leagueplans.uicommon.utils.laminar.EventProcessorOps.handled
 import com.leagueplans.uicommon.wrappers.floatingui.FloatingConfig
 import com.raquo.airstream.core.Signal
 import com.raquo.airstream.state.Var
-import com.raquo.laminar.api.{L, enrichSource, textToTextNode}
+import com.raquo.laminar.api.{L, enrichSource, eventPropToProcessor, textToTextNode}
 import org.scalajs.dom
 
 import scala.scalajs.js
 import scala.scalajs.js.annotation.JSImport
 
-/** Where the plan's steps happen, following the focused step. Over the map: the floors.
+/** Where the plan's steps happen, following the focused step. Ctrl+click places the focused step.
+  * Over the map: the floors, how to place a focused step that has no location, and, until a step
+  * is placed, how to start.
   */
 object MapSection {
   /** What the map shows: the game's maps, and the map and floor on show */
@@ -23,16 +27,48 @@ object MapSection {
 
   def apply(ctx: SectionContext): L.Div = {
     val shown = Var(Shown(Atlas.empty, Atlas.elsewhere, 0))
+    /** Whether Ctrl (or Cmd) is held, so that a click would place the focused step */
+    val placing = Var(false)
     val host = L.div(L.cls(Styles.map))
     var view = Option.empty[MapView]
     var latest = Option.empty[(Forest[Step.ID, Step], Option[Step.ID], MapSettings)]
 
+    val focused = Signal.combine(ctx.forester.signal, ctx.focusID).map((forest, id) => id.flatMap(forest.nodes.get))
+    val planHasLocations = ctx.forester.signal.map(_.nodes.valuesIterator.exists(_.location.nonEmpty)).distinct
+    val planEmpty = ctx.forester.signal.map(_.nodes.isEmpty).distinct
+
     def update(view: MapView): Unit =
       latest.foreach((forest, focus, settings) => view.update(forest, focus, settings))
 
+    def place(point: WorldPoint): Unit =
+      latest.foreach((forest, focus, _) =>
+        focus.flatMap(forest.nodes.get) match {
+          case Some(step) =>
+            if (!step.location.contains(point)) {
+              ctx.forester.update(step.id, _.deepCopy(location = Some(point)))
+              ctx.undoToasts.report(
+                if (step.location.isEmpty) "Placed the focused step" else "Moved the focused step",
+                Some(PointText(point, Atlas.loaded)),
+                duration = UndoToasts.brief
+              )
+            }
+          case None =>
+            ctx.toasts.publish(
+              ToastHub.Type.Info,
+              UndoToasts.brief,
+              "Focus a step to place it",
+              Some(s"${CommandKey.name}+click puts the focused step where you click")
+            )
+        }
+      )
+
+    def trackPlacing(event: dom.ModifierKeyEvent): Unit =
+      placing.set(MapView.isPlacing(event))
+
     L.div(
       L.cls(Styles.section),
-      host,
+      L.cls(Styles.placing) <-- Signal.combine(placing.signal, ctx.focusID).map(_ && _.nonEmpty),
+      host.amend(L.onMouseMove --> (trackPlacing(_))),
       L.onMountUnmountCallbackWithState(
         mount = _ => {
           // Leaflet needs its element on the page, so the map is made when it's first shown
@@ -40,6 +76,7 @@ object MapSection {
             view = Some(MapView(
               host.ref,
               ctx.focusController.set,
+              place,
               (atlas, map, plane) => shown.set(Shown(atlas, map, plane)),
               ctx.tooltip
             ))
@@ -49,8 +86,12 @@ object MapSection {
         },
         unmount = (_, observer) => {
           observer.foreach(_.disconnect())
+          placing.set(false)
         }
       ),
+      L.documentEvents(_.onKeyDown) --> (trackPlacing(_)),
+      L.documentEvents(_.onKeyUp) --> (trackPlacing(_)),
+      L.windowEvents(_.onBlur) --> (_ => placing.set(false)),
       // Only while the section is on show, so the map does nothing while it's hidden
       Signal.combine(ctx.forester.signal, ctx.focusID) --> { (forest, focus) =>
         latest = Some((forest, focus, MapSettings.default))
@@ -59,7 +100,9 @@ object MapSection {
       L.div(
         L.cls(Styles.side),
         planes(shown.signal, p => view.foreach(_.showPlane(p)), ctx.tooltip)
-      )
+      ),
+      MapIntro(planHasLocations, planEmpty),
+      LocationBar(focused)
     )
   }
 
@@ -87,6 +130,7 @@ object MapSection {
   @js.native @JSImport("/styles/planning/section/mapSection.module.css", JSImport.Default)
   private object Styles extends js.Object {
     val section: String = js.native
+    val placing: String = js.native
     val map: String = js.native
     val side: String = js.native
     val planes: String = js.native

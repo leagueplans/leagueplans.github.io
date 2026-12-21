@@ -104,6 +104,18 @@
   white-space-collapse: preserve-breaks;
 }
 
+/* A step that's placed on the map */
+.pin {
+  flex: none;
+  display: inline-flex;
+  color: var(--step-muted);
+}
+
+.pinIcon {
+  width: 0.6rem;
+  height: 0.75rem;
+}
+
 /* Like the timing in the step details */
 .timing {
   flex-shrink: 0;

@@ -84,6 +84,9 @@ object FreeSolid {
   @js.native @JSImport("@fortawesome/free-solid-svg-icons/faKeyboard")
   object faKeyboard extends IconDefinition
 
+  @js.native @JSImport("@fortawesome/free-solid-svg-icons/faLocationDot")
+  object faLocationDot extends IconDefinition
+
   @js.native @JSImport("@fortawesome/free-solid-svg-icons/faLock")
   object faLock extends IconDefinition
 

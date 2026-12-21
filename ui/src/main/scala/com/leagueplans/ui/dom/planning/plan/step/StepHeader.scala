@@ -2,7 +2,8 @@ package com.leagueplans.ui.dom.planning.plan.step
 
 import com.leagueplans.common.model.Item
 import com.leagueplans.ui.dom.planning.details.repeat.LoopSummary
-import com.leagueplans.ui.model.plan.{Repetitions, Step, StopCondition}
+import com.leagueplans.ui.dom.planning.map.{Atlas, PointText}
+import com.leagueplans.ui.model.plan.{Repetitions, Step, StopCondition, WorldPoint}
 import com.leagueplans.ui.projection.client.{StepLoops, StepTimings}
 import com.leagueplans.uicommon.dom.Tooltip
 import com.leagueplans.uicommon.utils.scala.IntOps.withCommas
@@ -65,6 +66,7 @@ object StepHeader {
           L.cls(Styles.description),
           L.text <-- stepSignal.map(_.description)
         ),
+        L.child.maybe <-- stepSignal.map(_.location).distinct.map(_.map(toPin(_, tooltip))),
         L.child.maybe <-- toTimingInfo(stepID, timings)
       )
     )
@@ -81,6 +83,8 @@ object StepHeader {
     val repBadge: String = js.native
     val stale: String = js.native
     val description: String = js.native
+    val pin: String = js.native
+    val pinIcon: String = js.native
     val timing: String = js.native
     val timingIcon: String = js.native
     val tooltip: String = js.native
@@ -155,6 +159,17 @@ object StepHeader {
       L.text <-- known.map(known => s"${known.fold("…")(k => LoopSummary.count(k.loop.passes))}×"),
       tooltip.register(
         L.span(L.cls(Styles.tooltip), L.text <-- known.map(known => LoopSummary.tooltip(condition, known.map(_.loop.passes), items))),
+        FloatingConfig.basicTooltip(placement = Placement.top)
+      )
+    )
+
+  /** Marks a step that's placed on the map. Not a button: a click on it is a click on the step. */
+  private def toPin(point: WorldPoint, tooltip: Tooltip): L.Span =
+    L.span(
+      L.cls(Styles.pin),
+      FontAwesome.icon(FreeSolid.faLocationDot).amend(L.svg.cls(Styles.pinIcon)),
+      tooltip.register(
+        L.span(L.cls(Styles.tooltip), L.text <-- Atlas.signal.map(atlas => s"On the map at ${PointText(point, atlas)}")),
         FloatingConfig.basicTooltip(placement = Placement.top)
       )
     )
