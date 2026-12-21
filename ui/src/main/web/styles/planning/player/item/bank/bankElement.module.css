@@ -12,6 +12,9 @@
 }
 
 .searchInput {
+  composes: search from "/styles/common/form/search.module.css";
+  --search-clear: #a8977a;
+  --search-clear-hover: #e4d6bc;
   flex: 1;
   min-width: 0;
   padding: 0.25rem 0.45rem;
@@ -22,23 +25,6 @@
   color: var(--text-bright);
   font-family: var(--font-ui);
   font-size: 0.85rem;
-}
-
-/* The browser's clear button is bright blue, so it's redrawn as a cross in the panel's browns */
-.searchInput::-webkit-search-cancel-button {
-  width: 10px;
-  height: 10px;
-
-  appearance: none;
-  -webkit-appearance: none;
-  cursor: pointer;
-
-  background-color: #a8977a;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1 1l8 8M9 1l-8 8' stroke='black' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
-}
-
-.searchInput::-webkit-search-cancel-button:hover {
-  background-color: #e4d6bc;
 }
 
 .searchInput::placeholder {

@@ -10,6 +10,7 @@
 }
 
 .search {
+  composes: search from "/styles/common/form/search.module.css";
   margin: 2px 2px 4px;
   padding: 3px 7px;
 
