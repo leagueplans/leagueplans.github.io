@@ -5,6 +5,7 @@ import com.leagueplans.ui.dom.planning.plan.history.UndoToasts
 import com.leagueplans.ui.model.common.forest.Forest
 import com.leagueplans.ui.model.plan.{Step, WorldPoint}
 import com.leagueplans.uicommon.dom.{Button, ToastHub, Tooltip}
+import com.leagueplans.uicommon.dom.form.Select
 import com.leagueplans.uicommon.facades.floatingui.Placement
 import com.leagueplans.uicommon.utils.dom.CommandKey
 import com.leagueplans.uicommon.utils.laminar.EventProcessorOps.handled
@@ -17,9 +18,9 @@ import org.scalajs.dom
 import scala.scalajs.js
 import scala.scalajs.js.annotation.JSImport
 
-/** Where the plan's steps happen, following the focused step. Ctrl+click places the focused step.
-  * Over the map: the floors, how to place a focused step that has no location, and, until a step
-  * is placed, how to start.
+/** Where the plan's steps happen, on the game's maps, following the focused step. Ctrl+click
+  * places the focused step. Over the map: which of the game's maps is on show and its floors, how
+  * to place a focused step that has no location, and, until a step is placed, how to start.
   */
 object MapSection {
   /** What the map shows: the game's maps, and the map and floor on show */
@@ -103,12 +104,27 @@ object MapSection {
       ctx.stepHover.inPlan.signal --> (step => view.foreach(_.highlight(step))),
       L.div(
         L.cls(Styles.side),
+        picker(shown.signal, map => view.foreach(_.showMap(map))),
         planes(shown.signal, p => view.foreach(_.showPlane(p)), ctx.tooltip)
       ),
       MapIntro(planHasLocations, planEmpty),
       LocationBar(focused)
     )
   }
+
+  /** Which of the game's maps is on show. Hidden until they've loaded, if they ever do. */
+  private def picker(shown: Signal[Shown], show: Int => Unit): L.Div =
+    Select.dropdown(
+      shown.map(_.atlas).distinct.map(atlas =>
+        List(Select.Group(None, atlas.views.map(view => Select.Opt(view, atlas.name(view)))))
+      ),
+      shown.map(_.view),
+      L.Observer(show),
+      ariaLabel = Some("Map")
+    ).amend(
+      L.cls(Styles.picker),
+      L.display <-- shown.map(shown => if (shown.atlas.views.isEmpty) "none" else "")
+    )
 
   /** The floors of the map on show, when it has more than one */
   private def planes(shown: Signal[Shown], show: Int => Unit, tooltip: Tooltip): L.Div =
@@ -137,6 +153,7 @@ object MapSection {
     val placing: String = js.native
     val map: String = js.native
     val side: String = js.native
+    val picker: String = js.native
     val planes: String = js.native
     val plane: String = js.native
     val active: String = js.native
