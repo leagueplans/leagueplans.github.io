@@ -2,6 +2,7 @@ package com.leagueplans.ui.dom.planning.map
 
 import com.leagueplans.ui.dom.planning.map.Camera.{Area, Move, Size}
 import com.leagueplans.ui.model.plan.WorldPoint
+import org.scalatest.Assertion
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -12,6 +13,28 @@ final class CameraTest extends AnyFreeSpec with Matchers {
   private val mapSize = Size(400, 400)
 
   "Camera" - {
+    "finds the lines that cross an area" - {
+      def crosses(from: WorldPoint, to: WorldPoint): Assertion =
+        (view.isCrossedBy(from, to), view.isCrossedBy(to, from)) shouldBe (true, true)
+      def misses(from: WorldPoint, to: WorldPoint): Assertion =
+        (view.isCrossedBy(from, to), view.isCrossedBy(to, from)) shouldBe (false, false)
+
+      "with an end in it" in crosses(point(3250, 3250), point(3400, 3400))
+      "with both ends in it" in crosses(point(3210, 3210), point(3290, 3220))
+      "with both ends outside it" in {
+        crosses(point(3100, 3250), point(3400, 3250))
+        crosses(point(3250, 3100), point(3250, 3400))
+        crosses(point(3150, 3220), point(3280, 3350))
+      }
+      "but not one that passes its corner" in misses(point(3150, 3260), point(3240, 3350))
+      "but not one beside it" in {
+        misses(point(3100, 3350), point(3400, 3350))
+        misses(point(3350, 3100), point(3350, 3400))
+      }
+      "but not one that stops short of it" in misses(point(3000, 3250), point(3100, 3250))
+      "nor a single point outside it" in misses(point(3100, 3250), point(3100, 3250))
+    }
+
     "stays put when the route is on show" in {
       Camera.follow(Vector(point(3250, 3250), point(3260, 3240)), view, pxPerTile = 4, mapSize) shouldBe Move.Stay
     }

@@ -1,7 +1,8 @@
 package com.leagueplans.ui.dom.planning.map
 
 import com.leagueplans.ui.dom.planning.map.MapCoords.{blankIcon, centre}
-import com.leagueplans.ui.dom.planning.map.MapScene.{Phase, Place, Scene}
+import com.leagueplans.ui.dom.planning.map.MapScene.{Badge, Phase, Place, Scene}
+import com.leagueplans.ui.model.plan.WorldPoint
 import com.leagueplans.uicommon.dom.Tooltip
 import com.leagueplans.uicommon.facades.floatingui.Placement
 import com.leagueplans.uicommon.facades.leaflet.*
@@ -16,6 +17,8 @@ object PlaceMarkers {
   /** What the pointer does to a marker */
   trait Handler {
     def clicked(place: Place, event: LeafletMouseEvent): Unit
+    /** A badge was clicked: show the point, on its map and floor */
+    def followed(view: Int, point: WorldPoint): Unit
     /** A marker's floor badge was clicked */
     def floorChosen(plane: Int): Unit
   }
@@ -26,12 +29,14 @@ object PlaceMarkers {
     * @param since whether this is where the plan last was before a focused step with no location
     * @param next whether it's where the plan goes next after the focus
     * @param upcoming whether it's among the places the plan goes to soon after the focus
+    * @param badge where the route changes level here, if it does
     */
   final case class Marks(
     first: Boolean,
     since: Boolean,
     next: Boolean,
-    upcoming: Boolean
+    upcoming: Boolean,
+    badge: Option[Badge]
   )
 
   private def phaseClass(phase: Phase): String =
@@ -40,6 +45,10 @@ object PlaceMarkers {
       case Phase.Focus => Styles.focus
       case Phase.After => Styles.after
     }
+
+  /** For the other markers on the map, the route's arrows, to keep them under every place's
+    * marker, whose offsets [[zIndexOf]] keeps above this */
+  private[map] val underPlaces = -10000
 
   /** Nearer in the plan is higher, so the focus and where it goes next are never hidden */
   private def zIndexOf(place: Place, marks: Marks): Int =
@@ -91,7 +100,8 @@ object PlaceMarkers {
   * halo, and its other stops are orchid pills numbered from 1 after it; a place holding the first
   * stop and others shows the dot in the end of their pill. Where the plan goes next is ringed, the
   * places soon after are bright, the rest of the plan ahead is outlined, and where it's been is
-  * dim. Beside a marker, stairs say that the marker is on another floor than the one on show.
+  * dim. Beside a marker, stairs say the route changes level there, or that the marker is on
+  * another floor than the one on show.
   *
   * @param tooltip shows what each badge does
   */
@@ -127,7 +137,7 @@ final class PlaceMarkers(map: LeafletMap, handler: PlaceMarkers.Handler, tooltip
       L.div(
         L.cls(Styles.marker),
         body(place, marks),
-        Option.when(badgesShown)(badges(place, plane)).flatten
+        Option.when(badgesShown)(badges(place, plane, marks)).flatten
       ),
       activateNow = true
     )
@@ -164,8 +174,9 @@ final class PlaceMarkers(map: LeafletMap, handler: PlaceMarkers.Handler, tooltip
         )
       )
 
-  /** A floor badge when the marker is on another floor than the one on show */
-  private def badges(place: Place, plane: Int): Option[L.Div] = {
+  /** A floor badge when the marker is on another floor than the one on show, then the route's
+    * stairs for a change of level */
+  private def badges(place: Place, plane: Int, marks: Marks): Option[L.Div] = {
     val floor = Option.when(place.anchor.plane != plane)(
       badge(
         List(Styles.floor),
@@ -173,7 +184,14 @@ final class PlaceMarkers(map: LeafletMap, handler: PlaceMarkers.Handler, tooltip
         () => handler.floorChosen(place.anchor.plane)
       )(stairs(up = place.anchor.plane > plane), L.span(place.anchor.plane.toString))
     )
-    Option.when(floor.nonEmpty)(L.div(L.cls(Styles.badges), floor))
+    val route = marks.badge.map(stairsBadge =>
+      badge(
+        List(phaseClass(stairsBadge.follow.phase)),
+        if (stairsBadge.follow.up) "The route goes up from here" else "The route goes down from here",
+        () => handler.followed(place.side.view, stairsBadge.follow.other)
+      )(stairsBadge.ways.map(stairs)*)
+    )
+    Option.when(floor.nonEmpty || route.nonEmpty)(L.div(L.cls(Styles.badges), floor, route))
   }
 
   /** Clickable without the click reaching the marker, which would focus its step. While the

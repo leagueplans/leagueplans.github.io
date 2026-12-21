@@ -110,7 +110,7 @@
   filter: brightness(1.15);
 }
 
-/* Beside the marker's top right: the marker's floor */
+/* Beside the marker's top right: stairs where the route changes level, or the marker's floor */
 .badges {
   position: absolute;
   left: 7px;
@@ -145,6 +145,14 @@
 
 .badge:hover {
   filter: brightness(1.2);
+}
+
+.badge.focus {
+  background-color: var(--map-focus);
+}
+
+.badge.before {
+  opacity: 0.6;
 }
 
 .badge.floor {

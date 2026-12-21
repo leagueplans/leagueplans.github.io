@@ -12,6 +12,24 @@ object Camera {
     def contains(other: Area): Boolean =
       other.west >= west && other.east <= east && other.south >= south && other.north <= north
 
+    def contains(x: Double, y: Double): Boolean =
+      x >= west && x <= east && y >= south && y <= north
+
+    /** Whether any of the straight line between the points is in the area, wherever its ends are */
+    def isCrossedBy(from: WorldPoint, to: WorldPoint): Boolean = {
+      // How far along the line, from 0 to 1, it's between a pair of opposite sides
+      def between(start: Double, end: Double, low: Double, high: Double): (Double, Double) =
+        if (start == end) { if (start >= low && start <= high) (0, 1) else (1, 0) }
+        else {
+          val (a, b) = ((low - start) / (end - start), (high - start) / (end - start))
+          (Math.min(a, b), Math.max(a, b))
+        }
+
+      val (enterX, leaveX) = between(from.x, to.x, west, east)
+      val (enterY, leaveY) = between(from.y, to.y, south, north)
+      Math.max(0, Math.max(enterX, enterY)) <= Math.min(1, Math.min(leaveX, leaveY))
+    }
+
     /** Shrinks each side by the fraction of the width or height */
     def inset(fraction: Double): Area =
       Area(west + width * fraction, south + height * fraction, east - width * fraction, north - height * fraction)
