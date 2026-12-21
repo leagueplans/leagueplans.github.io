@@ -29,6 +29,13 @@ object GameMaps {
 final case class GameMaps(maps: List[GameMap], links: List[GameMap.Link])
 
 object GameMap {
+  /** Game tiles along a side of a map square, which is the region the map tiles draw one of at
+    * the native zoom */
+  val squareSize = 64
+
+  /** Game tiles along a side of a zone */
+  val zoneSize = 8
+
   /** A square of the game world that a map shows somewhere of its own: a 64 × 64 map square or an
     * 8 × 8 zone. Its source levels, from `minLevel`, are shown as the map's floors from 0.
     *

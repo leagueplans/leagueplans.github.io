@@ -1,11 +1,8 @@
 package com.leagueplans.common.model
 
-import com.leagueplans.common.model.GameMap.{Piece, Point}
+import com.leagueplans.common.model.GameMap.{Piece, Point, squareSize, zoneSize}
 
 object GameMapLocator {
-  private val squareSize = 64
-  private val zoneSize = 8
-
   /** A piece's tiles at one level, keyed by its corner in pieces of its size */
   private final case class Key(x: Int, y: Int, level: Int)
 

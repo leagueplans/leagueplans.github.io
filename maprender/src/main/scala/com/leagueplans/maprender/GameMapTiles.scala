@@ -18,7 +18,7 @@ import scala.collection.mutable
   */
 object GameMapTiles {
   /** Game tiles per region side */
-  private val regionSize = 64
+  private val regionSize = GameMap.squareSize
   /** Pixels per game tile at the native zoom */
   private val scale = TileKey.size / regionSize
   /** How far, in game tiles, a tile that isn't drawn is kept beside one that is. Icons are drawn
@@ -74,7 +74,7 @@ object GameMapTiles {
     bridges: (Int, Int) => Boolean = (_, _) => false
   ): Iterator[(TileKey, BufferedImage)] = {
     val pieces =
-      (map.squares.map(_ -> regionSize) ++ map.zones.map(_ -> 8))
+      (map.squares.map(_ -> regionSize) ++ map.zones.map(_ -> GameMap.zoneSize))
         .filter((piece, _) => floor < piece.levels)
         .groupBy((piece, _) => regionTile(piece.displayX, piece.displayY, floor))
     pieces.iterator.map((key, pieces) => key -> drawTile(out, key, pieces, floor, drawn, bridges))
@@ -159,7 +159,7 @@ object GameMapTiles {
     val shown = mutable.Map.empty[(Int, Int), mutable.BitSet]
     for {
       map <- maps.maps
-      (pieces, size) <- List(map.squares -> regionSize, map.zones -> 8)
+      (pieces, size) <- List(map.squares -> regionSize, map.zones -> GameMap.zoneSize)
       piece <- pieces if plane >= piece.minLevel && plane < piece.minLevel + piece.levels
     } {
       val tiles = shown.getOrElseUpdate((Math.floorDiv(piece.sourceX, regionSize), Math.floorDiv(piece.sourceY, regionSize)), mutable.BitSet())
