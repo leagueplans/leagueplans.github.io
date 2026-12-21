@@ -1,0 +1,133 @@
+package com.leagueplans.ui.dom.planning.map
+
+import com.leagueplans.common.model.Place
+import com.leagueplans.ui.model.plan.WorldPoint
+import com.raquo.airstream.core.Signal
+import com.raquo.airstream.state.Var
+import com.raquo.laminar.api.{L, enrichSource, eventPropToProcessor, seqToModifier, textToTextNode}
+import org.scalajs.dom.KeyValue
+import org.scalajs.macrotaskexecutor.MacrotaskExecutor.Implicits.global
+
+import scala.scalajs.js
+import scala.scalajs.js.annotation.JSImport
+
+/** "Jump to a place": a search over the place names on the game's world map, which are loaded
+  * when the box is first used. Names repeat, so each result says where it is when that isn't the
+  * surface's ground floor: its floor, and which of the game's maps it's on or that it's
+  * underground.
+  */
+object PlaceSearch {
+  private val limit = 8
+  private val listID = "place-search-list"
+
+  private def optionID(index: Int): String =
+    s"place-search-option-$index"
+
+  /** How far in to zoom on a place of each kind */
+  def zoomFor(kind: Place.Kind): Int =
+    kind match {
+      case Place.Kind.Kingdom => 0
+      case Place.Kind.Town | Place.Kind.Map => 1
+      case Place.Kind.Local => 2
+    }
+
+  def apply(onPick: Place => Unit): L.Div = {
+    val query = Var("")
+    val matcher = Var(Option.empty[PlaceMatcher])
+    val atlas = Var(Atlas.empty)
+    val highlighted = Var(0)
+    val focused = Var(false)
+    val results = Signal.combine(query.signal, matcher.signal).map((query, matcher) =>
+      matcher.fold(Vector.empty)(_(query, limit))
+    )
+    val isOpen = Signal.combine(results, focused.signal).map((results, focused) => focused && results.nonEmpty)
+    val input = L.input(L.cls(Styles.input))
+
+    def load(): Unit =
+      if (matcher.now().isEmpty)
+        GamePlaces.all.zip(Atlas.load).foreach { (game, maps) =>
+          atlas.set(maps)
+          matcher.set(Some(PlaceMatcher(game)))
+        }
+
+    def pick(place: Place): Unit = {
+      onPick(place)
+      query.set("")
+      input.ref.blur()
+    }
+
+    L.div(
+      L.cls(Styles.search),
+      input.amend(
+        L.typ("search"),
+        L.placeholder("Jump to a place…"),
+        L.aria.label("Jump to a place"),
+        L.role("combobox"),
+        L.aria.controls(listID),
+        L.aria.expanded <-- isOpen,
+        // Left off, rather than empty, while there's nothing to point at
+        Signal.combine(isOpen, highlighted.signal).map((open, index) => Option.when(open)(optionID(index))) -->
+          (_.fold(input.ref.removeAttribute("aria-activedescendant"))(input.ref.setAttribute("aria-activedescendant", _))),
+        L.controlled(L.value <-- query.signal, L.onInput.mapToValue --> { text => query.set(text); highlighted.set(0) }),
+        L.onFocus --> { _ => load(); focused.set(true) },
+        L.onBlur --> (_ => focused.set(false)),
+        L.onKeyDown.compose(_.withCurrentValueOf(results)) --> { (event, results) =>
+          event.key match {
+            case KeyValue.ArrowDown if results.nonEmpty =>
+              event.preventDefault()
+              highlighted.update(i => (i + 1) % results.size)
+            case KeyValue.ArrowUp if results.nonEmpty =>
+              event.preventDefault()
+              highlighted.update(i => (i - 1 + results.size) % results.size)
+            case KeyValue.Enter =>
+              results.lift(highlighted.now()).foreach(pick)
+            case KeyValue.Escape =>
+              query.set("")
+              input.ref.blur()
+            case _ => ()
+          }
+        }
+      ),
+      L.child.maybe <-- Signal.combine(results, matcher.signal, query.signal, focused.signal).map {
+        case (results, _, _, true) if results.nonEmpty =>
+          Some(L.ul(
+            L.cls(Styles.results),
+            L.idAttr(listID),
+            L.role("listbox"),
+            L.aria.label("Places"),
+            results.zipWithIndex.map((place, index) => result(place, index, highlighted, atlas.now(), pick))
+          ))
+        case (_, Some(_), query, true) if query.trim.nonEmpty =>
+          Some(L.div(L.cls(Styles.nothing), "No place by that name"))
+        case (_, None, query, true) if query.trim.nonEmpty =>
+          Some(L.div(L.cls(Styles.nothing), "Loading the places…"))
+        case _ => None
+      }
+    )
+  }
+
+  private def result(place: Place, index: Int, highlighted: Var[Int], atlas: Atlas, pick: Place => Unit): L.LI =
+    L.li(
+      L.cls(Styles.result),
+      L.idAttr(optionID(index)),
+      L.role("option"),
+      L.cls(Styles.highlighted) <-- highlighted.signal.map(_ == index),
+      L.aria.selected <-- highlighted.signal.map(_ == index),
+      L.span(place.name),
+      PointText.whereabouts(WorldPoint(place.x, place.y, place.plane), atlas).map(text => L.span(L.cls(Styles.note), text)).toList,
+      // Before the input loses focus, which would close the list
+      L.onMouseDown.preventDefault --> (_ => pick(place)),
+      L.onMouseEnter --> (_ => highlighted.set(index))
+    )
+
+  @js.native @JSImport("/styles/planning/map/placeSearch.module.css", JSImport.Default)
+  private object Styles extends js.Object {
+    val search: String = js.native
+    val input: String = js.native
+    val results: String = js.native
+    val result: String = js.native
+    val highlighted: String = js.native
+    val note: String = js.native
+    val nothing: String = js.native
+  }
+}

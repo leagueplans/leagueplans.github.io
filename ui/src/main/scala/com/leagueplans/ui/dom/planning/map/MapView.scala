@@ -324,6 +324,14 @@ final class MapView(
   private def openingZoom(newView: Int): Int =
     atlas.extent(newView).fold(map.getZoom().toInt)(area => Math.max(map.getZoom().toInt, fittingZoom(area)))
 
+  /** Centres the map on a point in the game world, on its map and floor, at the zoom, whether
+    * that's in or out */
+  def jump(point: WorldPoint, zoom: Int): Unit = {
+    val (newView, shown) = atlas.project(point)
+    switchTo(newView, shown.plane)
+    map.setView(centre(shown), zoom.toDouble, new ViewOptions { animate = false })
+  }
+
   /** Centres the map on a point as the map shows it, on its floor, zoomed in at least as far as the
     * zoom */
   private def showOn(newView: Int, point: WorldPoint, zoom: Int): Unit = {
