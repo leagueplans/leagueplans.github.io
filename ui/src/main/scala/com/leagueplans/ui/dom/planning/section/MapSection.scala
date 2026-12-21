@@ -86,11 +86,13 @@ object MapSection {
         },
         unmount = (_, observer) => {
           observer.foreach(_.disconnect())
+          view.foreach(_.hidden())
           placing.set(false)
         }
       ),
       L.documentEvents(_.onKeyDown) --> (trackPlacing(_)),
       L.documentEvents(_.onKeyUp) --> (trackPlacing(_)),
+      L.documentEvents(_.onKeyDown.filter(_.key == "Escape")) --> (_ => view.foreach(_.unpin())),
       L.windowEvents(_.onBlur) --> (_ => placing.set(false)),
       // Only while the section is on show, so the map does nothing while it's hidden
       Signal.combine(ctx.forester.signal, ctx.focusID) --> { (forest, focus) =>

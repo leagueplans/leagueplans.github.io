@@ -41,7 +41,8 @@ object MapView {
 
 /** A map of where the plan's steps happen, drawn with Leaflet in the given element, which follows
   * the focused step, and opens on the whole plan when nothing is focused. It puts together the
-  * [[Floors]], [[RouteLines]] and [[PlaceMarkers]], from the [[MapScene]].
+  * [[Floors]], [[RouteLines]], [[PlaceMarkers]] and a [[PlaceCard]] in a [[CardPopover]], from
+  * the [[MapScene]].
   *
   * The map is drawn from scratch whenever it's told about a change or the view moves, which is
   * fast enough for the largest plans known. It's only told about changes while it's on show, so it
@@ -86,20 +87,57 @@ final class MapView(
   private var plane = 0
   private var scene = Scene.empty
   private var started = false
+  /** Whether the map is on the page. Nothing is drawn while it isn't. */
+  private var onPage = false
+  /** The place whose marker the pointer is over */
+  private var hovered = Option.empty[Int]
+  /** The steps of the pinned card, and where it pointed */
+  private var pin = Option.empty[(Set[Step.ID], WorldPoint)]
+  /** The scene and place the pinned card was last drawn for */
+  private var pinShown = Option.empty[(Scene, Int)]
 
   private val floors = Floors(map)
   // Made first, so that the lines go under the markers
   private val lines = RouteLines(map)
   private val markers = PlaceMarkers(map, new PlaceMarkers.Handler {
+    def entered(place: Place, index: Int): Unit = {
+      // A pinned card stays until it's closed, so hovering elsewhere leaves it be
+      if (!popover.isPinned) popover.open(index, place.anchor, pin = false)(card(place))
+      hovered = Some(index)
+    }
+    def left(): Unit = {
+      popover.scheduleClose()
+      hovered = None
+    }
     def clicked(place: Place, event: LeafletMouseEvent): Unit =
       // The anchor is the place's first step's tile
       if (isPlacing(event.originalEvent)) onPlace(plan.located(place.members.head).world)
-      else if (place.members.size == 1) onFocus(plan.located(place.members.head).step)
+      else {
+        pinCard(place)
+        if (place.members.size == 1) onFocus(plan.located(place.members.head).step)
+      }
     def followed(view: Int, point: WorldPoint): Unit =
       showOn(view, point, map.getZoom().toInt)
     def floorChosen(plane: Int): Unit =
       showPlane(plane)
   }, tooltip)
+  private val popover = CardPopover(
+    host,
+    map,
+    onOpen = lines.reveal,
+    onClose = () => lines.hideRevealed(),
+    // Something in the card is in use, so it shouldn't go when the pointer strays off it
+    onUse = index => scene.places.lift(index).foreach(pinCard)
+  )
+
+  /** Opens the place's card to stay, or keeps the open one, until it's closed */
+  private def pinCard(place: Place): Unit = {
+    val index = scene.places.indexOf(place)
+    if (popover.openKey.exists(_ != index)) popover.close()
+    pin = Some((place.members.map(plan.located(_).step).toSet, place.anchor))
+    pinShown = Some((scene, index))
+    popover.open(index, place.anchor, pin = true)(card(place))
+  }
 
   map.setView(centre(start), TileKey.nativeZoom, new ViewOptions { animate = false })
   floors.show(PlaneTiles.base(view, atlas), plane)
@@ -111,11 +149,28 @@ final class MapView(
     if (isPlacing(event.originalEvent))
       atlas.unproject(view, WorldPoint(Math.floor(event.latlng.lng).toInt, Math.floor(event.latlng.lat).toInt, plane))
         .foreach(onPlace)
+    else
+      unpin()
   )
 
   /** Catches up with a change to the size of the map's element */
   def resized(): Unit =
     map.invalidateSize(): Unit
+
+  /** Takes down the markers and cards until the next [[update]]. The tooltips on markers keep hold of
+    * them, and so of the map, which would stay in memory if its plan were closed while it's hidden. */
+  def hidden(): Unit = {
+    onPage = false
+    unpin()
+    markers.clear()
+  }
+
+  /** Closes the pinned card, if there is one, as Escape does */
+  def unpin(): Unit = {
+    pin = None
+    pinShown = None
+    popover.close()
+  }
 
   def update(newForest: Forest[Step.ID, Step], newFocusID: Option[Step.ID], newSettings: MapSettings): Unit = {
     // The element may have changed size while the section was hidden
@@ -137,6 +192,7 @@ final class MapView(
     if (!started && focusID.isEmpty) overview(): Unit
     else if (focusChanged) follow()
     started = true
+    onPage = true
     render()
   }
 
@@ -203,7 +259,7 @@ final class MapView(
       }
     }
 
-  private def render(): Unit = {
+  private def render(): Unit = if (onPage) {
     lines.clear()
     val visible = area(map.getBounds().pad(0.15))
 
@@ -218,6 +274,44 @@ final class MapView(
       upcoming = scene.upcoming(index),
       badge = scene.badges.get(index)
     ))
+    // A marker that goes doesn't say that the pointer left it
+    if (hovered.exists(!markers.isDrawn(_))) {
+      popover.closeUnpinned()
+      hovered = None
+    }
     lines.draw(scene, view, settings.longHop, pxPerTile, visible)
+    showPinned()
   }
+
+  /** Keeps a pinned card on its steps' marker, whichever that is now: zooming merges and splits
+    * markers, and a change to the plan can move or remove the steps */
+  private def showPinned(): Unit =
+    pin.foreach { (steps, at) =>
+      val members = plan.located.indices.filter(index => steps.contains(plan.located(index).step)).toSet
+      PlaceVisits.pinnedPlace(scene.places, members, at) match {
+        case Some(index) if scene.places(index).side.view != view => unpin()
+        case None => unpin()
+        case Some(index) =>
+          val place = scene.places(index)
+          if (pinShown.exists((shownScene, shownIndex) => (shownScene eq scene) && shownIndex == index)) {
+            popover.follow(place.anchor)
+            lines.reveal(index)
+          } else {
+            popover.close()
+            pinShown = Some((scene, index))
+            popover.open(index, place.anchor, pin = true)(card(place))
+          }
+      }
+    }
+
+  private def card(place: Place) =
+    PlaceCard(place, plan, focus, pathOf, atlas.name, onFocus, tooltip)
+
+  /** The descriptions of the steps that hold all the located steps, top level first */
+  private def pathOf(members: Vector[Int]): List[String] =
+    forest.toList.flatMap(forest =>
+      PlaceVisits.commonPrefix(members.map(index => forest.ancestors(plan.located(index).step).reverse))
+        .flatMap(forest.nodes.get)
+        .map(_.description)
+    )
 }

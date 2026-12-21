@@ -34,6 +34,9 @@ private[map] final class DrawnMarkers[K](map: LeafletMap) {
     }
   }
 
+  def isDrawn(key: K): Boolean =
+    drawn.contains(key)
+
   def clear(): Unit = {
     drawn.values.foreach(remove)
     drawn.clear()

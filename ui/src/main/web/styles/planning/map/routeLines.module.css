@@ -44,6 +44,11 @@
   stroke-dasharray: 2 9;
 }
 
+/* A long hop drawn in full while its marker is under the pointer */
+.revealed {
+  stroke-dasharray: 9 7;
+}
+
 /* The first stretch of a long hop, fading out towards its other end. Rotated about the marker's
  * centre, which hides its start. Its width is stubLength in RouteLines. */
 .stub {
