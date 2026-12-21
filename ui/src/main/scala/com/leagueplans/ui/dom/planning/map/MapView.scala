@@ -96,6 +96,8 @@ final class MapView(
   private var focusID = Option.empty[Step.ID]
   private var focus = Option.empty[Focus]
   private var settings = MapSettings.default
+  /** Whether the plan's steps are drawn, or hidden to see and click the map under them */
+  private var stepsShown = true
   private var atlas = Atlas.empty
   /** The map on show */
   private var view = Atlas.elsewhere
@@ -207,6 +209,13 @@ final class MapView(
     pinShown = None
     popover.close()
   }
+
+  /** Draws the plan's steps on the map, or hides them */
+  def showSteps(show: Boolean): Unit =
+    if (show != stepsShown) {
+      stepsShown = show
+      if (started) render()
+    }
 
   def update(newForest: Forest[Step.ID, Step], newFocusID: Option[Step.ID], newSettings: MapSettings): Unit = {
     // The element may have changed size while the section was hidden
@@ -396,10 +405,12 @@ final class MapView(
     lines.clear()
     val visible = area(map.getBounds().pad(0.15))
 
-    val shown = scene.places.indices.iterator.filter { index =>
-      val place = scene.places(index)
-      place.side.view == view && visible.contains(place.anchor.x, place.anchor.y)
-    }
+    val shown =
+      if (!stepsShown) Iterator.empty
+      else scene.places.indices.iterator.filter { index =>
+        val place = scene.places(index)
+        place.side.view == view && visible.contains(place.anchor.x, place.anchor.y)
+      }
     markers.show(scene, plane, badgesShown = map.getZoom() >= detailFromZoom, shown, index => PlaceMarkers.Marks(
       first = scene.first.contains(index),
       since = scene.since.contains(index),
@@ -414,7 +425,7 @@ final class MapView(
       unhover()
     }
     markers.highlight(highlightedPlaces)
-    lines.draw(scene, view, settings.longHop, pxPerTile, visible)
+    if (stepsShown) lines.draw(scene, view, settings.longHop, pxPerTile, visible)
     drawLinks(visible)
     showPinned()
   }
@@ -453,6 +464,7 @@ final class MapView(
     pin.foreach { (steps, at) =>
       val members = plan.located.indices.filter(index => steps.contains(plan.located(index).step)).toSet
       PlaceVisits.pinnedPlace(scene.places, members, at) match {
+        case _ if !stepsShown => unpin()
         case Some(index) if scene.places(index).side.view != view => unpin()
         case None => unpin()
         case Some(index) =>

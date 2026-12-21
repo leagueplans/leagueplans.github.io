@@ -35,6 +35,8 @@ object MapSection {
     val host = L.div(L.cls(Styles.map))
     var view = Option.empty[MapView]
     val settings = Var(MapSettings.load())
+    /** Whether the plan's steps are drawn. Not saved: hiding them is for a quick look underneath. */
+    val stepsShown = Var(true)
     var latest = Option.empty[(Forest[Step.ID, Step], Option[Step.ID], MapSettings)]
 
     val focused = Signal.combine(ctx.forester.signal, ctx.focusID).map((forest, id) => id.flatMap(forest.nodes.get))
@@ -48,6 +50,8 @@ object MapSection {
       latest.foreach((forest, focus, _) =>
         focus.flatMap(forest.nodes.get) match {
           case Some(step) =>
+            // Otherwise the step would go somewhere that can't be seen
+            stepsShown.set(true)
             if (!step.location.contains(point)) {
               ctx.forester.update(step.id, _.deepCopy(location = Some(point)))
               ctx.undoToasts.report(
@@ -105,6 +109,7 @@ object MapSection {
         view.foreach(update)
       },
       settings.signal.changes --> MapSettings.save,
+      stepsShown.signal --> (show => view.foreach(_.showSteps(show))),
       ctx.stepHover.inPlan.signal --> (step => view.foreach(_.highlight(step))),
       L.div(
         L.cls(Styles.side),
@@ -116,10 +121,36 @@ object MapSection {
         PlaceSearch(place =>
           view.foreach(_.jump(WorldPoint(place.x, place.y, place.plane), PlaceSearch.zoomFor(place.kind)))
         ),
+        stepsButton(stepsShown, ctx),
         settingsButton(settings, ctx)
       ),
       MapIntro(planHasLocations, planEmpty),
       LocationBar(focused)
+    )
+  }
+
+  /** Hides the plan's steps from the map, to see and click what's under them, and shows them again */
+  private def stepsButton(stepsShown: Var[Boolean], ctx: SectionContext): L.Button = {
+    val label = stepsShown.signal.map(if (_) "Hide steps" else "Show steps")
+    Button(_.handled --> (_ => stepsShown.update(!_))).amend(
+      L.cls(Styles.settings),
+      L.cls(Styles.active) <-- stepsShown.signal.map(!_),
+      IconButtonModifiers.using(label, label, ctx.tooltip, Placement.bottom),
+      L.svg.svg(
+        L.svg.viewBox("0 0 16 16"),
+        L.svg.fill("none"),
+        L.svg.stroke("currentColor"),
+        L.svg.strokeWidth("1.4"),
+        L.svg.strokeLineCap("round"),
+        L.svg.strokeLineJoin("round"),
+        L.svg.svgAttr("aria-hidden", StringAsIsCodec, namespace = None)("true"),
+        L.svg.path(L.svg.d("M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z")),
+        L.svg.circle(L.svg.cx("8"), L.svg.cy("8"), L.svg.r("2")),
+        L.svg.path(
+          L.svg.d("M2.5 2.5l11 11"),
+          L.svg.display <-- stepsShown.signal.map(if (_) "none" else "")
+        )
+      ),
     )
   }
 
