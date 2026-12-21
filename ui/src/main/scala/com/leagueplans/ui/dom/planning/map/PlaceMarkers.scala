@@ -7,7 +7,7 @@ import com.leagueplans.uicommon.dom.Tooltip
 import com.leagueplans.uicommon.facades.floatingui.Placement
 import com.leagueplans.uicommon.facades.leaflet.*
 import com.leagueplans.uicommon.wrappers.floatingui.FloatingConfig
-import com.raquo.laminar.api.{L, StringSeqValueMapper, nodeOptionToModifier, seqToModifier, textToTextNode}
+import com.raquo.laminar.api.{L, StringSeqValueMapper, eventPropToProcessor, nodeOptionToModifier, seqToModifier, textToTextNode}
 import org.scalajs.dom
 
 import scala.scalajs.js
@@ -16,6 +16,8 @@ import scala.scalajs.js.annotation.JSImport
 object PlaceMarkers {
   /** What the pointer does to a marker */
   trait Handler {
+    def entered(place: Place, index: Int): Unit
+    def left(): Unit
     def clicked(place: Place, event: LeafletMouseEvent): Unit
     /** A badge was clicked: show the point, on its map and floor */
     def followed(view: Int, point: WorldPoint): Unit
@@ -77,6 +79,17 @@ object PlaceMarkers {
   private[map] def label(text: String, tooltip: Tooltip): L.Modifier[L.HtmlElement] =
     List(L.aria.label := text, tooltip.register(L.span(text), FloatingConfig.basicTooltip(Placement.top)))
 
+  /** A folded map, for a move to another of the game's maps */
+  private[map] def foldedMap: L.SvgElement =
+    L.svg.svg(
+      L.svg.viewBox("0 0 24 24"),
+      L.svg.fill("none"),
+      L.svg.stroke("currentColor"),
+      L.svg.strokeWidth("2.2"),
+      L.svg.strokeLineJoin("round"),
+      L.svg.path(L.svg.d("M3 6.5L9 4L15 6.5L21 4V17.5L15 20L9 17.5L3 20Z M9 4V17.5 M15 6.5V20"))
+    )
+
   @js.native @JSImport("/styles/planning/map/placeMarkers.module.css", JSImport.Default)
   private object Styles extends js.Object {
     val marker: String = js.native
@@ -124,20 +137,24 @@ final class PlaceMarkers(map: LeafletMap, handler: PlaceMarkers.Handler, tooltip
       clear()
       drawnFor = Some((scene, plane, badgesShown))
     }
-    drawn.show(indices.toSet)(index => draw(scene.places(index), plane, badgesShown, marks(index)))
+    drawn.show(indices.toSet)(index => draw(scene.places(index), index, plane, badgesShown, marks(index)))
   }
+
+  def isDrawn(index: Int): Boolean =
+    drawn.isDrawn(index)
 
   def clear(): Unit = {
     drawn.clear()
     drawnFor = None
   }
 
-  private def draw(place: Place, plane: Int, badgesShown: Boolean, marks: Marks): DrawnMarkers.Drawn = {
+  /** @param index the place's index in the scene */
+  private def draw(place: Place, index: Int, plane: Int, badgesShown: Boolean, marks: Marks): DrawnMarkers.Drawn = {
     val root = L.renderDetached(
       L.div(
         L.cls(Styles.marker),
         body(place, marks),
-        Option.when(badgesShown)(badges(place, plane, marks)).flatten
+        Option.when(badgesShown)(badges(place, index, plane, marks)).flatten
       ),
       activateNow = true
     )
@@ -148,6 +165,10 @@ final class PlaceMarkers(map: LeafletMap, handler: PlaceMarkers.Handler, tooltip
         keyboard = false
         zIndexOffset = zIndexOf(place, marks)
       })
+    // Leaflet tells of the pointer entering the marker, not of it moving within; a badge says
+    // what it does itself, so the place's card waits for the marker's body
+    marker.on[LeafletMouseEvent]("mouseover", event => if (!onBadge(event.originalEvent.target)) handler.entered(place, index))
+    marker.on[LeafletMouseEvent]("mouseout", _ => handler.left())
     marker.on[LeafletMouseEvent]("click", handler.clicked(place, _))
     DrawnMarkers.Drawn(marker, root)
   }
@@ -176,9 +197,11 @@ final class PlaceMarkers(map: LeafletMap, handler: PlaceMarkers.Handler, tooltip
 
   /** A floor badge when the marker is on another floor than the one on show, then the route's
     * stairs for a change of level */
-  private def badges(place: Place, plane: Int, marks: Marks): Option[L.Div] = {
+  private def badges(place: Place, index: Int, plane: Int, marks: Marks): Option[L.Div] = {
     val floor = Option.when(place.anchor.plane != plane)(
       badge(
+        place,
+        index,
         List(Styles.floor),
         s"On floor ${place.anchor.plane}",
         () => handler.floorChosen(place.anchor.plane)
@@ -186,6 +209,8 @@ final class PlaceMarkers(map: LeafletMap, handler: PlaceMarkers.Handler, tooltip
     )
     val route = marks.badge.map(stairsBadge =>
       badge(
+        place,
+        index,
         List(phaseClass(stairsBadge.follow.phase)),
         if (stairsBadge.follow.up) "The route goes up from here" else "The route goes down from here",
         () => handler.followed(place.side.view, stairsBadge.follow.other)
@@ -194,16 +219,30 @@ final class PlaceMarkers(map: LeafletMap, handler: PlaceMarkers.Handler, tooltip
     Option.when(floor.nonEmpty || route.nonEmpty)(L.div(L.cls(Styles.badges), floor, route))
   }
 
+  private def onBadge(target: dom.EventTarget): Boolean =
+    target match {
+      case element: dom.Element => element.closest(s".${Styles.badge}") != null
+      case _ => false
+    }
+
   /** Clickable without the click reaching the marker, which would focus its step. While the
-    * pointer is on it, its tooltip says what it does. The click is listened for directly, since
-    * Leaflet stops Laminar's listener from seeing it. */
-  private def badge(classes: List[String], title: String, onClick: () => Unit)(
+    * pointer is on it, its tooltip says what it does and the place's card closes, so that the two
+    * don't overlap; back on the marker's body, the card opens again. The click is listened for
+    * directly, since Leaflet stops Laminar's listener from seeing it. */
+  private def badge(place: Place, index: Int, classes: List[String], title: String, onClick: () => Unit)(
     content: L.Modifier[L.Div]*
   ): L.Div = {
     val element = L.div(
       L.cls((Styles.badge :: classes)*),
       content,
-      label(title, tooltip)
+      label(title, tooltip),
+      L.onMouseEnter --> (_ => handler.left()),
+      L.onMouseLeave --> (event =>
+        event.relatedTarget match {
+          case to: dom.Element if !onBadge(to) && to.closest(s".${Styles.marker}") != null => handler.entered(place, index)
+          case _ => ()
+        }
+      )
     )
     element.ref.addEventListener("click", (event: dom.MouseEvent) => {
       event.stopPropagation()

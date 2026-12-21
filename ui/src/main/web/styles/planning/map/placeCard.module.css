@@ -1,0 +1,232 @@
+.card {
+  width: 19rem;
+  min-height: 0;
+  padding: 14px 14px 12px 12px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  color: var(--text-bright);
+  font: 0.82rem/1.35 var(--font-ui);
+}
+
+.note {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+/* The visits: a column of marks on the left, each visit's steps on the right */
+/* The part of the card that scrolls when there's more than fits */
+.rail {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  column-gap: 10px;
+  min-height: 0;
+  overflow-y: auto;
+  /* The scrollbar sits out in the card's padding, near its edge, with room kept for it so that
+   * the visits don't move when it comes and goes */
+  margin-right: -10px;
+  scrollbar-gutter: stable;
+  /* As much room between the text and the scrollbar as there is around the marks on the left */
+  padding: 10px 10px 0 0;
+  border-top: 1px solid var(--navy-line);
+  scrollbar-color: var(--navy-border) var(--navy-deep);
+}
+
+/* Across both columns, such as the buttons for more visits */
+.wide {
+  grid-column: 1 / -1;
+  padding-bottom: 10px;
+}
+
+.wide:last-child {
+  padding-bottom: 0;
+}
+
+/* How many steps the plan makes elsewhere between two visits */
+.gap {
+  grid-column: 2;
+  padding: 0 0 12px;
+  color: var(--text-dim);
+  font-size: 0.68rem;
+}
+
+/* A visit's mark, as the map marks it */
+.markCell {
+  grid-column: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.railDot {
+  width: 8px;
+  height: 8px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background-color: var(--text-dim);
+}
+
+.stopDot {
+  width: 14px;
+  height: 14px;
+  margin-top: 3px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background-color: var(--map-focus);
+  border: 2.5px solid #fff;
+}
+
+.stopPill {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  box-sizing: border-box;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background-color: var(--map-focus);
+  border: 2px solid #fff;
+  color: var(--navy-deep);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.body {
+  grid-column: 2;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 14px;
+}
+
+.body:last-child {
+  padding-bottom: 0;
+}
+
+/* A visit before the focus */
+.faded {
+  opacity: 0.6;
+}
+
+/* Where the visit sits in the plan, each part cut short on its own */
+/* Laid out right to left, so that what doesn't fit is cut from the start */
+.path {
+  overflow: hidden;
+  padding-bottom: 3px;
+  color: var(--text-dim);
+  direction: rtl;
+  font-size: 0.68rem;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The path itself still reads left to right */
+.pathText {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+.separator {
+  margin: 0 4px;
+}
+
+.near {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.row {
+  display: block;
+  width: 100%;
+  margin: 0 -4px;
+  padding: 2px 4px;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+}
+
+.row:hover {
+  background-color: var(--navy-bar-hover);
+}
+
+/* Tinted in the focus colour, as the map marks the focus */
+.focusedRow, .focusedRow:hover {
+  background-color: color-mix(in srgb, var(--map-focus) 18%, transparent);
+}
+
+/* The step before or after the focused route, when it's in this visit */
+.tag {
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 3px;
+  background-color: var(--navy-bar);
+  color: var(--text-bright);
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+/* Where the plan was before the visit and where it goes next */
+.ways {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 3px 8px;
+  margin-top: 4px;
+  font-size: 0.74rem;
+}
+
+.wayLabel {
+  color: var(--text-dim);
+}
+
+.wayStep {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text-soft);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.wayStep:hover {
+  color: var(--text-bright);
+  text-decoration: underline;
+}
+
+.wayIcon {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 5px;
+  vertical-align: -1px;
+  color: var(--text-bright);
+}
+
+.wayIcon svg {
+  display: block;
+  width: 12px;
+  height: 12px;
+}
+
+/* Shows the rest of the visits */
+.more {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.72rem;
+  cursor: pointer;
+}
+
+.more:hover {
+  color: var(--text-bright);
+  text-decoration: underline;
+}
