@@ -7,7 +7,7 @@ import org.scalajs.macrotaskexecutor.MacrotaskExecutor.Implicits.global
 
 import scala.concurrent.Future
 
-/** Fetches the files the map loads as it goes: the tiles' indexes and the game's maps.
+/** Fetches the files the map loads as it goes: the tiles' indexes, the game's maps and the places.
   * The map works without each of them, so a file that can't be had is nothing, not an error.
   */
 private[map] object FetchJson {

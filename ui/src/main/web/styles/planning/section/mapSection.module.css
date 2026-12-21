@@ -68,3 +68,13 @@
 .placing .map * {
   cursor: crosshair !important;
 }
+
+/* The search, along the top right */
+.toolbar {
+  position: absolute;
+  z-index: 1000;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  gap: 6px;
+}

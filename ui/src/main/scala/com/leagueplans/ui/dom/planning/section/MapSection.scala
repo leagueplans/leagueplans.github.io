@@ -1,6 +1,6 @@
 package com.leagueplans.ui.dom.planning.section
 
-import com.leagueplans.ui.dom.planning.map.{Atlas, LocationBar, MapIntro, MapSettings, MapView, PointText}
+import com.leagueplans.ui.dom.planning.map.{Atlas, LocationBar, MapIntro, MapSettings, MapView, PlaceSearch, PointText}
 import com.leagueplans.ui.dom.planning.plan.history.UndoToasts
 import com.leagueplans.ui.model.common.forest.Forest
 import com.leagueplans.ui.model.plan.{Step, WorldPoint}
@@ -19,8 +19,9 @@ import scala.scalajs.js
 import scala.scalajs.js.annotation.JSImport
 
 /** Where the plan's steps happen, on the game's maps, following the focused step. Ctrl+click
-  * places the focused step. Over the map: which of the game's maps is on show and its floors, how
-  * to place a focused step that has no location, and, until a step is placed, how to start.
+  * places the focused step. Over the map: which of the game's maps is on show and its floors, a
+  * search for places by name, how to place a focused step that has no location, and, until a
+  * step is placed, how to start.
   */
 object MapSection {
   /** What the map shows: the game's maps, and the map and floor on show */
@@ -107,6 +108,12 @@ object MapSection {
         picker(shown.signal, map => view.foreach(_.showMap(map))),
         planes(shown.signal, p => view.foreach(_.showPlane(p)), ctx.tooltip)
       ),
+      L.div(
+        L.cls(Styles.toolbar),
+        PlaceSearch(place =>
+          view.foreach(_.jump(WorldPoint(place.x, place.y, place.plane), PlaceSearch.zoomFor(place.kind)))
+        )
+      ),
       MapIntro(planHasLocations, planEmpty),
       LocationBar(focused)
     )
@@ -157,5 +164,6 @@ object MapSection {
     val planes: String = js.native
     val plane: String = js.native
     val active: String = js.native
+    val toolbar: String = js.native
   }
 }
