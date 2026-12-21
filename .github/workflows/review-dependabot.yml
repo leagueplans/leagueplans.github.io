@@ -3,7 +3,8 @@ on:
   pull_request:
     types: [opened, synchronize, reopened]
 
-# Claude summarises how each update affects this repository, in a comment on the pull request.
+# Claude summarises how each dependency update, from Dependabot or Scala Steward, affects this
+# repository, in a comment on the pull request.
 # The work happens in the organisation's shared workflow; see its comments for how it's split.
 permissions: {}
 
@@ -14,8 +15,10 @@ concurrency:
 
 jobs:
   review:
-    # Only Dependabot's own runs can read the Dependabot secret that holds the token.
-    if: github.actor == 'dependabot[bot]'
+    # Only the bots' own pushes: Dependabot's runs read the token from the Dependabot secret, and
+    # Scala Steward's from the Actions secret of the same name. A person's push to a bot's branch
+    # starts no review.
+    if: github.actor == 'dependabot[bot]' || github.actor == 'leagueplans-scala-steward[bot]'
     # The ceiling for the shared workflow's jobs, which each take less.
     permissions:
       contents: read

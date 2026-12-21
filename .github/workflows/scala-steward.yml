@@ -1,0 +1,60 @@
+name: Scala Steward
+on:
+  # Monday mornings, leaving the week to review what it proposes
+  schedule:
+    - cron: "0 5 * * 1"
+  workflow_dispatch:
+
+# Scala Steward opens a pull request that updates the sbt build's dependencies, much as Dependabot
+# does for the actions and npm packages, which Dependabot can't yet do for sbt. Its settings are
+# in .github/.scala-steward.conf.
+#
+# It loads the build to find the dependencies, which runs the build's plugins and libraries, and
+# then pushes a branch, so this is the one workflow in which third-party code runs beside a token
+# that can write to the repository. To keep what that token could do small:
+# - It belongs to the organisation's leagueplans-scala-steward GitHub App, installed on this
+#   repository only, with access to its files and pull requests but not to its workflows.
+# - It's created in a step of its own, so the App's private key never reaches the build. It
+#   expires within an hour, and is revoked when the job ends.
+# - The default branch's ruleset lets it reach master only by pull request, and the github-pages
+#   environment accepts no deployment from it.
+# - Scala Steward and both actions are pinned. Scala Steward's version is set below, and isn't
+#   one that Dependabot updates.
+#
+# The workflow's own token would need none of this, but pull requests opened with it don't
+# trigger workflows, so the tests wouldn't run on them.
+permissions: {}
+
+concurrency:
+  group: scala-steward
+
+jobs:
+  update:
+    # https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2404-Readme.md
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    # Nothing uses the workflow's own token
+    permissions: {}
+    steps:
+    - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      with:
+        distribution: temurin
+        java-version: 17
+
+    - name: Create a token
+      id: token
+      uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+      with:
+        app-id: ${{ secrets.STEWARD_APP_ID }}
+        private-key: ${{ secrets.STEWARD_APP_PRIVATE_KEY }}
+        permission-contents: write
+        permission-pull-requests: write
+
+    # Scala Steward clones the repository itself, and reads its settings from that clone. An App's
+    # token has no account to take the commits' author from, so the author is the App's bot.
+    - uses: scala-steward-org/scala-steward-action@3e5cae868160200afda12b57c150e56cede989ab # v2.97.0
+      with:
+        github-token: ${{ steps.token.outputs.token }}
+        scala-steward-version: 0.40.0
+        author-name: leagueplans-scala-steward[bot]
+        author-email: 371654725+leagueplans-scala-steward[bot]@users.noreply.github.com
