@@ -8,7 +8,8 @@ final class LinkParser(val input: ParserInput) extends Parser with ControlCharac
     rule(
       pageName ~ optional(linkSeparator ~ text) ~ linkEnd ~> (
         (pageName: String, text: Option[String]) =>
-          Term.Link(PageDescriptor.Name.from(pageName), text.getOrElse(pageName).trim)
+          // Blank text, such as a category link's blank sort key, is the same as none
+          Term.Link(PageDescriptor.Name.from(pageName), text.map(_.trim).filter(_.nonEmpty).getOrElse(pageName.trim))
       )
     )
 
@@ -19,7 +20,7 @@ final class LinkParser(val input: ParserInput) extends Parser with ControlCharac
     rule(!(linkSeparator | linkEnd) ~ ANY)
 
   private def text: Rule1[String] =
-    rule(capture(oneOrMore(nonLinkEndChar)))
+    rule(capture(zeroOrMore(nonLinkEndChar)))
 
   private def nonLinkEndChar: Rule0 =
     rule(!linkEnd ~ ANY)

@@ -11,10 +11,10 @@ import org.scalajs.macrotaskexecutor.MacrotaskExecutor.Implicits.global
 import scala.scalajs.js
 import scala.scalajs.js.annotation.JSImport
 
-/** "Jump to a place": a search over the place names on the game's world map, which are loaded
-  * when the box is first used. Names repeat, so each result says where it is when that isn't the
-  * surface's ground floor: its floor, and which of the game's maps it's on or that it's
-  * underground.
+/** "Jump to a place": a search over the place names on the game's world map, and the wiki's
+  * places that it has no name for, which are loaded when the box is first used. Names repeat, so
+  * each result says where it is when that isn't the surface's ground floor: its floor, and which of
+  * the game's maps it's on or that it's underground.
   */
 object PlaceSearch {
   private val limit = 8
@@ -45,9 +45,9 @@ object PlaceSearch {
 
     def load(): Unit =
       if (matcher.now().isEmpty)
-        GamePlaces.all.zip(Atlas.load).foreach { (game, maps) =>
+        GamePlaces.all.zip(WikiPlaces.all).zip(Atlas.load).foreach { case ((game, wiki), maps) =>
           atlas.set(maps)
-          matcher.set(Some(PlaceMatcher(game)))
+          matcher.set(Some(PlaceMatcher(WikiPlaces.merge(game, wiki))))
         }
 
     def pick(place: Place): Unit = {
