@@ -65,7 +65,7 @@ lazy val wikiScraper =
         "org.parboiled" %% "parboiled" % "2.5.1"
       )
     )
-    .dependsOn(common.jvm)
+    .dependsOn(common.jvm % "compile->compile;test->test")
 
 /** Renders the map's tiles from the game cache, for publishing to the map-tiles repository.
   *

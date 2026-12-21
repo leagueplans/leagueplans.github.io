@@ -3,6 +3,7 @@ package com.leagueplans.scraper.dumper
 import io.circe.Encoder
 import io.circe.syntax.EncoderOps
 
+import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path}
 import scala.util.Try
 
@@ -14,7 +15,8 @@ object JsonDumper {
 final class JsonDumper[T : Encoder](target: Path) {
   def dump(data: T): Try[Unit] =
     Try {
-      Files.write(target, data.asJson.noSpaces.getBytes)
+      // Not the platform's default, which on Windows isn't UTF-8
+      Files.write(target, data.asJson.noSpaces.getBytes(StandardCharsets.UTF_8))
       ()
     }
 }
