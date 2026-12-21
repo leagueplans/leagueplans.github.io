@@ -1,0 +1,25 @@
+name: Review Dependabot PR
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+# Claude summarises how each update affects this repository, in a comment on the pull request.
+# The work happens in the organisation's shared workflow; see its comments for how it's split.
+permissions: {}
+
+# A newer push to the pull request makes an older review pointless.
+concurrency:
+  group: review-dependabot-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    # Only Dependabot's own runs can read the Dependabot secret that holds the token.
+    if: github.actor == 'dependabot[bot]'
+    # The ceiling for the shared workflow's jobs, which each take less.
+    permissions:
+      contents: read
+      pull-requests: write
+    uses: leagueplans/.github/.github/workflows/review-dependabot.yml@main
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
