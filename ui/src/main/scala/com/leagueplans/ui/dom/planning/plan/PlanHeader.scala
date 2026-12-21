@@ -5,6 +5,7 @@ import com.leagueplans.ui.model.plan.Step
 import com.leagueplans.uicommon.dom.{Button, IconButtonModifiers, Modal, Tooltip}
 import com.leagueplans.uicommon.facades.floatingui.Placement
 import com.leagueplans.uicommon.facades.fontawesome.freesolid.FreeSolid
+import com.leagueplans.uicommon.utils.dom.CommandKey
 import com.leagueplans.uicommon.utils.laminar.EventProcessorOps.{handled, handledWith}
 import com.leagueplans.uicommon.utils.laminar.FontAwesome
 import com.leagueplans.uicommon.wrappers.floatingui.FloatingConfig
@@ -26,10 +27,10 @@ object PlanHeader {
   ): L.Div =
     L.div(
       L.cls(Styles.header),
-      toHistoryButton(undoIcon, "Undo", "Ctrl+Z", undoController.undoLabel, tooltip)(
+      toHistoryButton(undoIcon, "Undo", s"${CommandKey.name}+Z", undoController.undoLabel, tooltip)(
         undoController.undo()
       ),
-      toHistoryButton(redoIcon, "Redo", "Ctrl+Shift+Z", undoController.redoLabel, tooltip)(
+      toHistoryButton(redoIcon, "Redo", s"${CommandKey.name}+Shift+Z", undoController.redoLabel, tooltip)(
         undoController.redo()
       ),
       showShortcutsButton(tooltip, modal),

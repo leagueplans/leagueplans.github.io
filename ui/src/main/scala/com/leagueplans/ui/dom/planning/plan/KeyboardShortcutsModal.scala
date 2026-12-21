@@ -1,6 +1,7 @@
 package com.leagueplans.ui.dom.planning.plan
 
 import com.leagueplans.uicommon.dom.{Button, Modal}
+import com.leagueplans.uicommon.utils.dom.CommandKey
 import com.leagueplans.uicommon.utils.laminar.EventProcessorOps.handledAs
 import com.raquo.laminar.api.{L, nodeOptionToModifier, seqToModifier, textToTextNode}
 
@@ -32,9 +33,9 @@ object KeyboardShortcutsModal {
               List("N") -> "Add a step",
               List("E") -> "Edit the description",
               List("Delete") -> "Delete the step",
-              List("Ctrl", "+", "C", "/", "X", "/", "V") -> "Copy, cut or paste (pastes as the last substep)",
-              List("Ctrl", "+", "Z") -> "Undo",
-              List("Ctrl", "+", "Shift", "+", "Z", "or", "Ctrl", "+", "Y") -> "Redo"
+              List(CommandKey.name, "+", "C", "/", "X", "/", "V") -> "Copy, cut or paste (pastes as the last substep)",
+              List(CommandKey.name, "+", "Z") -> "Undo",
+              List(CommandKey.name, "+", "Shift", "+", "Z", "or", CommandKey.name, "+", "Y") -> "Redo"
             ),
             toSection(
               "Moving steps",
@@ -76,8 +77,7 @@ object KeyboardShortcutsModal {
         ),
         L.p(
           L.cls(Styles.footer),
-          "Shortcuts act on the focused step, and are ignored while you're typing in a text box. " +
-            "On a Mac, use Cmd instead of Ctrl to copy, cut, paste, undo and redo."
+          "Shortcuts act on the focused step, and are ignored while you're typing in a text box."
         )
       )
 

@@ -4,6 +4,7 @@ import com.leagueplans.ui.dom.planning.forest.Forester
 import com.leagueplans.ui.model.common.forest.ForestHistory.Entry
 import com.leagueplans.ui.model.plan.Step
 import com.leagueplans.uicommon.dom.ToastHub
+import com.leagueplans.uicommon.utils.dom.CommandKey
 
 import scala.concurrent.duration.{DurationInt, FiniteDuration}
 import scala.scalajs.js
@@ -51,6 +52,6 @@ final class UndoToasts(forester: Forester[Step.ID, Step], toastPublisher: ToastH
         ToastHub.Type.Warning,
         6.seconds,
         s"Couldn't undo $description from here",
-        detail = Some("You've made other changes since. Undo them first, with Ctrl+Z.")
+        detail = Some(s"You've made other changes since. Undo them first, with ${CommandKey.name}+Z.")
       )
 }
