@@ -41,7 +41,7 @@ object MapView {
 
 /** A map of where the plan's steps happen, drawn with Leaflet in the given element, which follows
   * the focused step, and opens on the whole plan when nothing is focused. It puts together the
-  * [[Floors]] and [[PlaceMarkers]], from the [[MapScene]].
+  * [[Floors]], [[RouteLines]] and [[PlaceMarkers]], from the [[MapScene]].
   *
   * The map is drawn from scratch whenever it's told about a change or the view moves, which is
   * fast enough for the largest plans known. It's only told about changes while it's on show, so it
@@ -88,11 +88,15 @@ final class MapView(
   private var started = false
 
   private val floors = Floors(map)
+  // Made first, so that the lines go under the markers
+  private val lines = RouteLines(map)
   private val markers = PlaceMarkers(map, new PlaceMarkers.Handler {
     def clicked(place: Place, event: LeafletMouseEvent): Unit =
       // The anchor is the place's first step's tile
       if (isPlacing(event.originalEvent)) onPlace(plan.located(place.members.head).world)
       else if (place.members.size == 1) onFocus(plan.located(place.members.head).step)
+    def followed(view: Int, point: WorldPoint): Unit =
+      showOn(view, point, map.getZoom().toInt)
     def floorChosen(plane: Int): Unit =
       showPlane(plane)
   }, tooltip)
@@ -149,6 +153,13 @@ final class MapView(
       render()
     }
 
+  /** Centres the map on a point as the map shows it, on its floor, zoomed in at least as far as the
+    * zoom */
+  private def showOn(newView: Int, point: WorldPoint, zoom: Int): Unit = {
+    switchTo(newView, point.plane)
+    map.setView(centre(point), Math.max(map.getZoom(), zoom.toDouble), new ViewOptions { animate = false })
+  }
+
   private def pxPerTile: Double =
     Math.pow(2, map.getZoom())
 
@@ -193,19 +204,20 @@ final class MapView(
     }
 
   private def render(): Unit = {
-    val visible = map.getBounds().pad(0.15)
-    def inView(x: Double, y: Double): Boolean =
-      x >= visible.getWest() && x <= visible.getEast() && y >= visible.getSouth() && y <= visible.getNorth()
+    lines.clear()
+    val visible = area(map.getBounds().pad(0.15))
 
     val shown = scene.places.indices.iterator.filter { index =>
       val place = scene.places(index)
-      place.side.view == view && inView(place.anchor.x, place.anchor.y)
+      place.side.view == view && visible.contains(place.anchor.x, place.anchor.y)
     }
     markers.show(scene, plane, badgesShown = map.getZoom() >= detailFromZoom, shown, index => PlaceMarkers.Marks(
       first = scene.first.contains(index),
       since = scene.since.contains(index),
       next = scene.next.contains(index),
-      upcoming = scene.upcoming(index)
+      upcoming = scene.upcoming(index),
+      badge = scene.badges.get(index)
     ))
+    lines.draw(scene, view, settings.longHop, pxPerTile, visible)
   }
 }

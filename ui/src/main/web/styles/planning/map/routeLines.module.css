@@ -1,0 +1,112 @@
+/* A short hop: a line with a dark casing and an arrow halfway */
+.casing, .core {
+  fill: none;
+  stroke-linecap: round;
+}
+
+.casing {
+  stroke: var(--navy-deep);
+  stroke-width: 6;
+  stroke-opacity: 0.7;
+}
+
+.casing.focus, .casing.next {
+  stroke-width: 8;
+  stroke-opacity: 0.85;
+}
+
+.casing.before {
+  stroke-opacity: 0.45;
+}
+
+.core {
+  stroke: var(--text-bright);
+  stroke-width: 2.5;
+}
+
+.core.focus {
+  stroke: var(--map-focus);
+  stroke-width: 4;
+}
+
+/* The move the plan makes next after the focused step */
+.core.next {
+  stroke: #fff;
+  stroke-width: 4;
+}
+
+.core.before {
+  stroke-opacity: 0.55;
+}
+
+/* Where the plan was before the focused step */
+.earlier {
+  stroke-dasharray: 2 9;
+}
+
+/* The first stretch of a long hop, fading out towards its other end. Rotated about the marker's
+ * centre, which hides its start. Its width is stubLength in RouteLines. */
+.stub {
+  position: absolute;
+  left: 0;
+  top: -3px;
+  width: 104px;
+  height: 6px;
+  transform-origin: 0 50%;
+  background: linear-gradient(to right, rgb(11 15 25 / 70%) 45%, transparent);
+  pointer-events: none;
+}
+
+.stub::after {
+  content: "";
+  position: absolute;
+  inset: 1.75px 0;
+  background: linear-gradient(to right, var(--text-bright) 45%, transparent);
+}
+
+.stub.focus::after {
+  inset: 1px 0;
+  background: linear-gradient(to right, var(--map-focus) 45%, transparent);
+}
+
+.stub.next {
+  top: -4px;
+  height: 8px;
+}
+
+.stub.next::after {
+  inset: 2px 0;
+  background: linear-gradient(to right, #fff 45%, transparent);
+}
+
+.stub.before {
+  opacity: 0.5;
+}
+
+/* Which way a hop runs */
+.arrow {
+  position: absolute;
+  left: -12px;
+  top: -12px;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.arrow path {
+  fill: var(--text-bright);
+  stroke: var(--navy-deep);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.arrow.focus path {
+  fill: var(--map-focus);
+}
+
+.arrow.next path {
+  fill: #fff;
+}
+
+.arrow.before {
+  opacity: 0.55;
+}
