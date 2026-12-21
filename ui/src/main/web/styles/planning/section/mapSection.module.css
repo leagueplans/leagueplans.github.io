@@ -54,3 +54,10 @@
   background-color: var(--navy-accent);
   color: var(--text-bright);
 }
+
+/* Ctrl is held with a step focused, so a click places it. Leaflet's own cursors, and the
+ * markers', are on the elements inside the map. */
+.placing .map,
+.placing .map * {
+  cursor: crosshair !important;
+}

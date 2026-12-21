@@ -17,6 +17,11 @@ object MapView {
   /** How close together, in pixels, steps must be to share a marker */
   private val radius = 26
 
+  /** Whether a click places the focused step rather than picking a step. Cmd on a Mac, where
+    * Ctrl+click opens the context menu. */
+  def isPlacing(event: dom.ModifierKeyEvent): Boolean =
+    (event.ctrlKey || event.metaKey) && !event.altKey
+
   /** Where the map opens, at the native zoom: Lumbridge */
   private val start = WorldPoint(3222, 3218, plane = 0)
 
@@ -43,11 +48,14 @@ object MapView {
   * does nothing while hidden, and catches up when told again.
   *
   * @param onFocus told the step to focus, when one is picked from the map
+  * @param onPlace told where to put the focused step, on a Ctrl+click. On a marker, that's the
+  *                marker's own tile, so that steps at the same spot share it exactly.
   * @param onShown told the game's maps, and the map and floor on show, whenever they change
   */
 final class MapView(
   host: dom.HTMLElement,
   onFocus: Step.ID => Unit,
+  onPlace: WorldPoint => Unit,
   onShown: (Atlas, Int, Int) => Unit,
   tooltip: Tooltip
 ) {
@@ -82,7 +90,9 @@ final class MapView(
   private val floors = Floors(map)
   private val markers = PlaceMarkers(map, new PlaceMarkers.Handler {
     def clicked(place: Place, event: LeafletMouseEvent): Unit =
-      if (place.members.size == 1) onFocus(plan.located(place.members.head).step)
+      // The anchor is the place's first step's tile
+      if (isPlacing(event.originalEvent)) onPlace(plan.located(place.members.head).world)
+      else if (place.members.size == 1) onFocus(plan.located(place.members.head).step)
     def floorChosen(plane: Int): Unit =
       showPlane(plane)
   }, tooltip)
@@ -92,6 +102,12 @@ final class MapView(
 
   map.on[LeafletEvent]("zoomend", _ => { rebuildScene(); render() })
   map.on[LeafletEvent]("moveend", _ => render())
+  // Markers keep their clicks to themselves, so this is a click on the map itself
+  map.on[LeafletMouseEvent]("click", event =>
+    if (isPlacing(event.originalEvent))
+      atlas.unproject(view, WorldPoint(Math.floor(event.latlng.lng).toInt, Math.floor(event.latlng.lat).toInt, plane))
+        .foreach(onPlace)
+  )
 
   /** Catches up with a change to the size of the map's element */
   def resized(): Unit =

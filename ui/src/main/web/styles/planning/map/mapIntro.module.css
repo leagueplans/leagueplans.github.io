@@ -1,0 +1,38 @@
+/* Over the middle of the map, which stays usable around it */
+.intro {
+  position: absolute;
+  z-index: 1000;
+  top: 22%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(24rem, calc(100% - 32px));
+  padding: 14px 16px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border: 1px solid var(--navy-border);
+  border-radius: 6px;
+  background-color: rgb(11 15 25 / 92%);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 55%);
+  color: var(--text-soft);
+  font: 0.82rem/1.45 var(--font-ui);
+}
+
+.hidden {
+  display: none;
+}
+
+.title {
+  color: var(--text-bright);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.text, .note {
+  margin: 0;
+}
+
+.note {
+  color: var(--text-dim);
+}
