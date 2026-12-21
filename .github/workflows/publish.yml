@@ -1,5 +1,8 @@
 name: Publish
-on: push
+on:
+  push:
+  # Builds and deploys whatever changed, such as to redeploy the site as it is
+  workflow_dispatch:
 
 # Builds the site and, on master, deploys it to GitHub Pages.
 #
@@ -24,6 +27,7 @@ jobs:
         persist-credentials: false
 
     - name: Identify changes
+      if: github.event_name == 'push'
       uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
       id: identify-changes
       with:
@@ -45,29 +49,40 @@ jobs:
           - 'project/**'
           - 'build.sbt'
 
+    # A push builds only if it changed what goes into the site. A run by hand always builds.
+    - name: Decide whether to build
+      id: decide
+      env:
+        EVENT: ${{ github.event_name }}
+        SOURCES: ${{ steps.identify-changes.outputs.sources }}
+      run: |
+        if [ "$EVENT" = workflow_dispatch ] || [ "$SOURCES" = true ]; then
+          echo "build=true" >> "$GITHUB_OUTPUT"
+        fi
+
     - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-      if: steps.identify-changes.outputs.sources == 'true'
+      if: steps.decide.outputs.build == 'true'
       with:
         node-version: 22
 
     - uses: coursier/cache-action@ee0650f98295f27a505e4bfd284c9bfaa913a465 # v9.0.1
-      if: steps.identify-changes.outputs.sources == 'true'
+      if: steps.decide.outputs.build == 'true'
 
     - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-      if: steps.identify-changes.outputs.sources == 'true'
+      if: steps.decide.outputs.build == 'true'
       with:
         distribution: temurin
         java-version: 17
 
     - uses: sbt/setup-sbt@95665340d6dfc3a033181b5434050fc8f64a0fa3 # v1.6.0
-      if: steps.identify-changes.outputs.sources == 'true'
+      if: steps.decide.outputs.build == 'true'
       with:
         sbt-runner-version: 1.13.0
 
     # The Scala.js tests import npm packages (uicommon's fuse.js façade), which have to be
     # installed for them to link.
     - name: Install npm packages
-      if: steps.identify-changes.outputs.sources == 'true'
+      if: steps.decide.outputs.build == 'true'
       run: npm ci
 
     # Deploying has to be gated on the tests for the code being deployed. Running them here
@@ -77,12 +92,12 @@ jobs:
     # Only the modules that reach the bundle. The scraper and the dev tools are covered by
     # the Test workflow, and a regression in one of those should not hold up a release.
     - name: Test deployed modules
-      if: steps.identify-changes.outputs.sources == 'true'
+      if: steps.decide.outputs.build == 'true'
       run: sbt codecJS/test commonJS/test uicommon/test ui/test
 
     - name: Bundle javascript
       id: bundle-js
-      if: steps.identify-changes.outputs.sources == 'true'
+      if: steps.decide.outputs.build == 'true'
       run: npm run build
 
     - name: Upload the bundle
