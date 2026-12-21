@@ -2,14 +2,16 @@ package com.leagueplans.ui.dom.planning.details
 
 import com.leagueplans.ui.dom.planning.details.repeat.RepeatRow
 import com.leagueplans.ui.dom.planning.forest.Forester
+import com.leagueplans.ui.dom.planning.map.{Atlas, PinMap, PointText}
 import com.leagueplans.ui.dom.planning.plan.history.UndoToasts
-import com.leagueplans.ui.model.plan.{Duration, Step}
+import com.leagueplans.ui.model.plan.{Duration, Step, WorldPoint}
 import com.leagueplans.ui.model.player.{Cache, Player}
 import com.leagueplans.ui.projection.client.{StepLoops, StepTimings}
 import com.leagueplans.ui.projection.model.StepTiming
-import com.leagueplans.uicommon.dom.{ArrowText, Button, Popover, TextDraft, Tooltip}
+import com.leagueplans.uicommon.dom.{ArrowText, Button, IconButtonModifiers, Popover, TextDraft, Tooltip}
 import com.leagueplans.uicommon.facades.floatingui.Placement
-import com.leagueplans.uicommon.utils.laminar.EventProcessorOps.handledWith
+import com.leagueplans.uicommon.utils.dom.CommandKey
+import com.leagueplans.uicommon.utils.laminar.EventProcessorOps.{handled, handledWith}
 import com.leagueplans.uicommon.utils.scala.IntOps.withCommas
 import com.leagueplans.uicommon.wrappers.floatingui.FloatingConfig
 import com.raquo.airstream.core.{EventStream, Observer, Signal}
@@ -22,8 +24,9 @@ import scala.scalajs.js
 import scala.scalajs.js.annotation.JSImport
 
 /** Rows under the step's description: how often it repeats (see [[RepeatRow]]) and how long it
-  * takes, which can be edited by clicking anywhere on its row, and when it happens in the plan,
-  * which can't */
+  * takes, which can be edited by clicking anywhere on its row, when it happens in the plan, which
+  * can't, and where, if it has a location, which can be removed, with a small map of it. Locations
+  * are placed in the Map section. */
 object TimingRows {
   val maxRepetitions: Int = 10000
 
@@ -48,7 +51,11 @@ object TimingRows {
       RepeatRow(stepSignal, forester, timing, loops, playerBefore, cache, popover, undoToasts, tooltip),
       toDurationRow(stepSignal, timing, forester, tooltip),
       L.child.maybe <-- timing.map(toScheduleRow(_, tooltip)),
-      L.child.maybe <-- Signal.combine(stepSignal, timing, hasSubsteps).map(toTotalRow(_, _, _, tooltip))
+      L.child.maybe <-- Signal.combine(stepSignal, timing, hasSubsteps).map(toTotalRow(_, _, _, tooltip)),
+      L.child.maybe <-- stepSignal.map(step => step.location.map(step.id -> _)).distinct.map(
+        _.map((id, point) => toLocationRow(id, point, forester, undoToasts, tooltip))
+      ),
+      L.child.maybe <-- stepSignal.map(_.location).distinct.map(_.map(PinMap(_)))
     )
   }
 
@@ -177,6 +184,36 @@ object TimingRows {
     )
   }
 
+  private def toLocationRow(
+    id: Step.ID,
+    point: WorldPoint,
+    forester: Forester[Step.ID, Step],
+    undoToasts: UndoToasts,
+    tooltip: Tooltip
+  ): L.Div =
+    L.div(
+      L.cls(Styles.row, Styles.readOnly, Styles.removable),
+      icon("M8 14s4.5-4.2 4.5-7.5a4.5 4.5 0 0 0-9 0C3.5 9.8 8 14 8 14zM8 8a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z"),
+      L.span(L.cls(Styles.label), "Where"),
+      L.span(
+        L.cls(Styles.content),
+        L.b(L.cls(Styles.value), PointText.coordinates(point)),
+        L.child.maybe <-- Atlas.signal.map(PointText.whereabouts(point, _).map(text => L.span(L.cls(Styles.note), text)))
+      ),
+      Button(_.handled --> { _ =>
+        forester.update(id, _.deepCopy(location = None))
+        undoToasts.report("Removed the step's location", duration = UndoToasts.brief)
+      }).amend(
+        L.cls(Styles.remove),
+        IconButtonModifiers("Remove the location", "Remove the location", tooltip, Placement.left),
+        icon("M4.5 4.5l7 7M11.5 4.5l-7 7")
+      ),
+      tooltip.register(
+        toTooltip("Where", s"Where this step happens, as game coordinates. ${CommandKey.name}+click in the Map section to place or move it."),
+        FloatingConfig.basicTooltip(Placement.left)
+      )
+    )
+
   /** A row that turns into a text box when clicked anywhere, edited as a [[TextDraft]]. While
     * editing, a panel under the row says what the text will be read as, or why it can't be. */
   private def editableRow[T](
@@ -283,6 +320,8 @@ object TimingRows {
     val value: String = js.native
     val note: String = js.native
     val pencil: String = js.native
+    val removable: String = js.native
+    val remove: String = js.native
     val input: String = js.native
     val help: String = js.native
     val examples: String = js.native

@@ -1,0 +1,31 @@
+/* The small map in step details: a strip as wide as the details, inset like its rows. Unlike the
+ * Map section, it isn't dimmed, since the pin is all that's drawn on it. */
+.pinMap {
+  position: relative;
+  height: 120px;
+  margin: 2px 10px 6px;
+  overflow: hidden;
+  border: 1px solid var(--navy-border);
+  border-radius: 4px;
+  /* Leaflet's own stylesheet gives the map a light grey background */
+  background-color: var(--bg-sunken) !important;
+}
+
+.pinMap :global(.leaflet-tile) {
+  image-rendering: pixelated;
+}
+
+/* The map is centred on the point, so the pin sits in the middle, over Leaflet's panes */
+.pin {
+  position: absolute;
+  z-index: 1000;
+  left: 50%;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border-radius: 50%;
+  background-color: #d86bff;
+  box-shadow: 0 0 0 3px rgb(216 107 255 / 35%), 0 0 0 1px var(--navy-deep);
+  pointer-events: none;
+}
