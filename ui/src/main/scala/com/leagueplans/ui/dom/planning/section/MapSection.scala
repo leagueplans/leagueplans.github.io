@@ -1,10 +1,10 @@
 package com.leagueplans.ui.dom.planning.section
 
-import com.leagueplans.ui.dom.planning.map.{Atlas, LocationBar, MapIntro, MapSettings, MapView, PlaceSearch, PointText}
+import com.leagueplans.ui.dom.planning.map.{Atlas, LocationBar, MapIntro, MapSettings, MapSettingsPanel, MapView, PlaceSearch, PointText}
 import com.leagueplans.ui.dom.planning.plan.history.UndoToasts
 import com.leagueplans.ui.model.common.forest.Forest
 import com.leagueplans.ui.model.plan.{Step, WorldPoint}
-import com.leagueplans.uicommon.dom.{Button, ToastHub, Tooltip}
+import com.leagueplans.uicommon.dom.{Button, IconButtonModifiers, ToastHub, Tooltip}
 import com.leagueplans.uicommon.dom.form.Select
 import com.leagueplans.uicommon.facades.floatingui.Placement
 import com.leagueplans.uicommon.utils.dom.CommandKey
@@ -13,6 +13,7 @@ import com.leagueplans.uicommon.wrappers.floatingui.FloatingConfig
 import com.raquo.airstream.core.Signal
 import com.raquo.airstream.state.Var
 import com.raquo.laminar.api.{L, enrichSource, eventPropToProcessor, textToTextNode}
+import com.raquo.laminar.codecs.StringAsIsCodec
 import org.scalajs.dom
 
 import scala.scalajs.js
@@ -20,8 +21,8 @@ import scala.scalajs.js.annotation.JSImport
 
 /** Where the plan's steps happen, on the game's maps, following the focused step. Ctrl+click
   * places the focused step. Over the map: which of the game's maps is on show and its floors, a
-  * search for places by name, how to place a focused step that has no location, and, until a
-  * step is placed, how to start.
+  * search for places by name, the map's settings, how to place a focused step that has no
+  * location, and, until a step is placed, how to start.
   */
 object MapSection {
   /** What the map shows: the game's maps, and the map and floor on show */
@@ -33,6 +34,7 @@ object MapSection {
     val placing = Var(false)
     val host = L.div(L.cls(Styles.map))
     var view = Option.empty[MapView]
+    val settings = Var(MapSettings.load())
     var latest = Option.empty[(Forest[Step.ID, Step], Option[Step.ID], MapSettings)]
 
     val focused = Signal.combine(ctx.forester.signal, ctx.focusID).map((forest, id) => id.flatMap(forest.nodes.get))
@@ -98,10 +100,11 @@ object MapSection {
       L.documentEvents(_.onKeyDown.filter(_.key == "Escape")) --> (_ => view.foreach(_.unpin())),
       L.windowEvents(_.onBlur) --> (_ => placing.set(false)),
       // Only while the section is on show, so the map does nothing while it's hidden
-      Signal.combine(ctx.forester.signal, ctx.focusID) --> { (forest, focus) =>
-        latest = Some((forest, focus, MapSettings.default))
+      Signal.combine(ctx.forester.signal, ctx.focusID, settings.signal) --> { (forest, focus, settings) =>
+        latest = Some((forest, focus, settings))
         view.foreach(update)
       },
+      settings.signal.changes --> MapSettings.save,
       ctx.stepHover.inPlan.signal --> (step => view.foreach(_.highlight(step))),
       L.div(
         L.cls(Styles.side),
@@ -112,11 +115,34 @@ object MapSection {
         L.cls(Styles.toolbar),
         PlaceSearch(place =>
           view.foreach(_.jump(WorldPoint(place.x, place.y, place.plane), PlaceSearch.zoomFor(place.kind)))
-        )
+        ),
+        settingsButton(settings, ctx)
       ),
       MapIntro(planHasLocations, planEmpty),
       LocationBar(focused)
     )
+  }
+
+  private def settingsButton(settings: Var[MapSettings], ctx: SectionContext): L.Button = {
+    lazy val button: L.Button = Button(_.handled --> (_ =>
+      if (ctx.popover.isOpenOn(button.ref)) ctx.popover.close()
+      else ctx.popover.open(button.ref, MapSettingsPanel(settings), below = true)
+    )).amend(
+      L.cls(Styles.settings),
+      IconButtonModifiers("Map settings", "Map settings", ctx.tooltip, Placement.bottom),
+      ctx.popover.closesWithAnchor,
+      L.inContext(node => L.cls(Styles.active) <-- ctx.popover.isAnchoredTo(node.ref)),
+      L.svg.svg(
+        L.svg.viewBox("0 0 16 16"),
+        L.svg.fill("none"),
+        L.svg.stroke("currentColor"),
+        L.svg.strokeWidth("1.6"),
+        L.svg.strokeLineCap("round"),
+        L.svg.svgAttr("aria-hidden", StringAsIsCodec, namespace = None)("true"),
+        L.svg.path(L.svg.d("M2 4.5h6M12 4.5h2M2 11.5h2M8 11.5h6M10 2.5v4M6 9.5v4"))
+      ),
+    )
+    button
   }
 
   /** Which of the game's maps is on show. Hidden until they've loaded, if they ever do. */
@@ -165,5 +191,6 @@ object MapSection {
     val plane: String = js.native
     val active: String = js.native
     val toolbar: String = js.native
+    val settings: String = js.native
   }
 }

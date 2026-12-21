@@ -1,0 +1,92 @@
+.panel {
+  width: 17rem;
+  padding: 12px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  color: var(--text-soft);
+  font: 0.8rem/1.35 var(--font-ui);
+}
+
+.title {
+  color: var(--text-bright);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.field {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 8px;
+  align-items: center;
+}
+
+.label {
+  color: var(--text-bright);
+}
+
+.control {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.input {
+  width: 4.5rem;
+  height: 26px;
+  box-sizing: border-box;
+  padding: 0 6px;
+  border: 1px solid var(--navy-border);
+  border-radius: 4px;
+  background-color: var(--navy-well);
+  color: var(--text-bright);
+  font-family: ui-monospace, Consolas, monospace;
+  /* No spinner, as with item amounts: the arrow keys step the value */
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.input::-webkit-inner-spin-button, .input::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+
+.input:focus {
+  border-color: var(--navy-accent);
+  outline: none;
+}
+
+.unit {
+  width: 2.5rem;
+  color: var(--text-dim);
+}
+
+.help {
+  grid-column: 1 / -1;
+  color: var(--text-dim);
+  font-size: 0.74rem;
+}
+
+/* A secondary action, styled like the cards' ghost buttons */
+.reset.reset {
+  align-self: flex-start;
+  padding: 3px 9px;
+  border: 1px solid var(--navy-border);
+  border-radius: 4px;
+  background-color: transparent;
+  color: var(--text-soft);
+  font: inherit;
+  font-size: 0.78rem;
+}
+
+.reset.reset:enabled:hover, .reset.reset:enabled:focus-visible {
+  background-color: var(--navy-line);
+  color: var(--text-bright);
+  outline: none;
+}
+
+.reset.reset:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
