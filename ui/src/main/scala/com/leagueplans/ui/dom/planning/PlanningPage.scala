@@ -134,7 +134,9 @@ object PlanningPage {
           sectionRequests.writer,
           projectionStatus.map(_ == StatusTracker.Status.Busy).distinct,
           manager,
-          openPlan
+          openPlan,
+          forester,
+          focusController
         ),
         SelectedSection.load(planStorage),
         sectionRequests.events,
