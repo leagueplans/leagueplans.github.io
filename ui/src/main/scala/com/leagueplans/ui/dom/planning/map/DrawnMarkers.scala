@@ -3,6 +3,7 @@ package com.leagueplans.ui.dom.planning.map
 import com.leagueplans.uicommon.facades.leaflet.{LayerGroup, LeafletMap, Marker}
 import com.raquo.laminar.api.L
 import com.raquo.laminar.nodes.DetachedRoot
+import org.scalajs.dom
 
 import scala.collection.mutable
 
@@ -36,6 +37,10 @@ private[map] final class DrawnMarkers[K](map: LeafletMap) {
 
   def isDrawn(key: K): Boolean =
     drawn.contains(key)
+
+  /** Each marker drawn, by its key, and the element of its content */
+  def foreach(f: (K, dom.HTMLElement) => Unit): Unit =
+    drawn.foreach((key, marker) => f(key, marker.root.ref))
 
   def clear(): Unit = {
     drawn.values.foreach(remove)

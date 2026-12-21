@@ -98,6 +98,7 @@ object PlaceMarkers {
     val focus: String = js.native
     val after: String = js.native
     val since: String = js.native
+    val highlighted: String = js.native
     val next: String = js.native
     val upcoming: String = js.native
     val dot: String = js.native
@@ -147,6 +148,10 @@ final class PlaceMarkers(map: LeafletMap, handler: PlaceMarkers.Handler, tooltip
     drawn.clear()
     drawnFor = None
   }
+
+  /** Picks out the markers of the places, among those drawn, and only those */
+  def highlight(indices: Set[Int]): Unit =
+    drawn.foreach((index, element) => element.classList.toggle(Styles.highlighted, indices.contains(index)): Unit)
 
   /** @param index the place's index in the scene */
   private def draw(place: Place, index: Int, plane: Int, badgesShown: Boolean, marks: Marks): DrawnMarkers.Drawn = {

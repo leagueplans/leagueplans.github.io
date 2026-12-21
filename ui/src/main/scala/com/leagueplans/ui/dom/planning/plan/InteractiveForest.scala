@@ -37,7 +37,8 @@ object InteractiveForest {
     stepClipboard: StepClipboard,
     dragSession: DragSession,
     stepEditor: StepEditor,
-    newStepDraft: NewStepDraft
+    newStepDraft: NewStepDraft,
+    stepHover: StepHover
   ): ReactiveHtmlElement[OList] = {
     val (completedStepBinder, completionController) = CompletedStep(forester.signal)
     // Dragging a step onto a stickied step doesn't have great UX, so we disable the
@@ -96,7 +97,8 @@ object InteractiveForest {
             contextMenu,
             stepClipboard,
             dragSession,
-            newStepDraft
+            newStepDraft,
+            stepHover
           )
       )
 

@@ -2,7 +2,7 @@ package com.leagueplans.ui.dom.planning.section
 
 import com.leagueplans.ui.dom.planning.drag.DragSession
 import com.leagueplans.ui.dom.planning.forest.Forester
-import com.leagueplans.ui.dom.planning.plan.FocusController
+import com.leagueplans.ui.dom.planning.plan.{FocusController, StepHover}
 import com.leagueplans.ui.dom.planning.plan.history.UndoToasts
 import com.leagueplans.ui.dom.plans.{OpenPlan, PlanManager}
 import com.leagueplans.ui.model.plan.{Effect, Plan, Requirement, Step}
@@ -38,6 +38,7 @@ import com.raquo.airstream.state.Var
   * @param forester the plan's steps, for a section that shows the whole plan rather than the
   *                 player's state, such as the map
   * @param focusController changes which step is focused, for a section that lets steps be picked
+  * @param stepHover the steps the pointer is over in the plan, and the map's
   */
 final case class SectionContext(
   displayedPlayer: Signal[Player],
@@ -62,5 +63,6 @@ final case class SectionContext(
   planManager: PlanManager,
   openPlan: OpenPlan,
   forester: Forester[Step.ID, Step],
-  focusController: FocusController
+  focusController: FocusController,
+  stepHover: StepHover
 )
