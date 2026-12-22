@@ -3,7 +3,7 @@ package com.leagueplans.uicommon.wrappers.opfs
 import com.leagueplans.codec.Encoding
 import com.leagueplans.codec.decoding.Decoder
 import com.leagueplans.codec.encoding.Encoder
-import com.leagueplans.uicommon.wrappers.opfs.FileSystemError.{DecodingError, FileDoesNotExist, UnexpectedFileSystemError}
+import com.leagueplans.uicommon.wrappers.opfs.FileSystemError.{DecodingError, FileDoesNotExist, StorageQuotaExceeded, UnexpectedFileSystemError}
 import com.raquo.airstream.core.EventStream
 
 import scala.collection.mutable
@@ -38,7 +38,9 @@ object MockDirectoryHandle {
     }
 }
 
-final class MockDirectoryHandle {
+/** @param canWrite whether a file with the given name can be written. Otherwise, writing it fails as
+  *                 if storage were full. */
+final class MockDirectoryHandle(canWrite: String => Boolean = _ => true) {
   private val subDirectories = mutable.Map.empty[String, MockDirectoryHandle]
   private val files = mutable.Map.empty[String, Encoding]
 
@@ -53,7 +55,7 @@ final class MockDirectoryHandle {
 
   def acquireSubDirectory(name: String): EventStream[Either[FileSystemError, MockDirectoryHandle]] =
     wrap(Right(subDirectories.getOrElse(name, {
-      val newDirectory = new MockDirectoryHandle
+      val newDirectory = new MockDirectoryHandle(canWrite)
       subDirectories += name -> newDirectory
       newDirectory
     })))
@@ -71,7 +73,7 @@ final class MockDirectoryHandle {
     })
 
   def replaceFileContent[T : Encoder](name: String, content: T): EventStream[Either[FileSystemError, ?]] =
-    wrap(Right(files += name -> Encoder.encode(content)))
+    wrap(Either.cond(canWrite(name), files += name -> Encoder.encode(content), StorageQuotaExceeded))
 
   private def wrap[L, R](value: Either[L, R]): EventStream[Either[L, R]] =
     EventStream.fromValue(value, emitOnce = true)
