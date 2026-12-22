@@ -6,8 +6,9 @@ import com.leagueplans.ui.model.common.forest.Forest.Update
 import com.leagueplans.ui.model.common.forest.{Forest, ForestResolver}
 import com.leagueplans.ui.model.plan.{Plan, Step}
 import com.leagueplans.ui.model.player.mode.Armageddon
-import com.leagueplans.ui.storage.model.{LamportTimestamp, PlanID, PlanMetadata, StepUpdates}
-import com.leagueplans.ui.storage.worker.StorageProtocol.{ToClient, ToCoordinator}
+import com.leagueplans.ui.storage.model.errors.{FileSystemError, SubscriptionError, UpdateError}
+import com.leagueplans.ui.storage.model.{LamportTimestamp, PlanID, PlanMetadata, Rename, StepUpdates}
+import com.leagueplans.ui.storage.worker.StorageProtocol.{ToClient, ToCoordinator, WireUpdate}
 import com.leagueplans.uicommon.utils.airstream.ObservableOps.flatMapConcat
 import com.leagueplans.uicommon.wrappers.locks.Locks
 import com.leagueplans.uicommon.wrappers.opfs.FakeFileSystem
@@ -38,6 +39,27 @@ final class StorageCoordinatorTest extends AsyncFreeSpec with Matchers with Insp
       js.Promise.resolve[Option[Locks.Held]](Some(held))
   }
 
+  /** Counts the locks that are held, and can lose them to another version of the app */
+  private final class TrackedLocks extends Locks {
+    private val holders = mutable.Set.empty[() => Unit]
+    var taken = 0
+
+    def held: Int = holders.size
+    def loseAll(): Unit = {
+      val lost = holders.toList
+      holders.clear()
+      lost.foreach(_())
+    }
+
+    def steal(name: String, onLost: () => Unit): js.Promise[Locks.Held] = {
+      taken += 1
+      holders += onLost
+      js.Promise.resolve[Locks.Held](Locks.Held(() => holders -= onLost, js.Promise.resolve[Unit](())))
+    }
+    def ifAvailable(name: String): js.Promise[Option[Locks.Held]] =
+      FreeLocks.ifAvailable(name)
+  }
+
   private final class Tab extends MessagePortClient[ToClient, ToCoordinator] {
     val received = mutable.ListBuffer.empty[ToClient]
 
@@ -50,8 +72,8 @@ final class StorageCoordinatorTest extends AsyncFreeSpec with Matchers with Insp
   }
 
   /** A coordinator, connected up as it is in its worker */
-  private final class Browser(scope: WorkerScope) {
-    private val coordinator = StorageCoordinator(PlanSubscriptions(FreeLocks), PlanStorage(scope))
+  private final class Browser(scope: WorkerScope, locks: Locks = FreeLocks) {
+    private val coordinator = StorageCoordinator(PlanSubscriptions(locks), PlanStorage(scope))
     private val requests = EventBus[(Tab, ToCoordinator)]()
     requests.events
       .flatMapConcat(coordinator.handle)
@@ -99,6 +121,10 @@ final class StorageCoordinatorTest extends AsyncFreeSpec with Matchers with Insp
       case ToClient.Subscription(_, _, _, plan) => plan
       case other => fail(s"The plan didn't open: $other")
     })
+
+  /** How a change is turned down when the tab that sent it is out of step with the plan */
+  private def refusal(planID: PlanID, lamport: LamportTimestamp): List[ToClient] =
+    List(ToClient.UpdateFailed(planID, lamport, UpdateError.OutOfSync), ToClient.SubscriptionTerminated(planID))
 
   private def answers(message: ToCoordinator)(reply: ToClient): Boolean =
     (message, reply) match {
@@ -220,6 +246,155 @@ final class StorageCoordinatorTest extends AsyncFreeSpec with Matchers with Insp
         "as a file is in use" -> Outcome.Fail("NoModificationAllowedError")
       ).foreach { (reason, outcome) =>
         reason in attemptAll(adding, outcome).flatMap(_ => attemptAll(removing, outcome))
+      }
+    }
+
+    "between tabs with the same plan open" - {
+      def rename(name: String): StepUpdates | Plan.Settings | Rename = Rename(name)
+      val first = LamportTimestamp.initial.increment
+      val second = first.increment
+
+      /** Opens the plan in each tab */
+      def share(browser: Browser, planID: PlanID, tabs: Tab*): Future[Unit] =
+        tabs.foldLeft(Future.unit)((previous, tab) =>
+          previous.flatMap(_ => browser.ask(tab, ToCoordinator.Subscribe(1, planID))).map(
+            _.last should matchPattern { case _: ToClient.Subscription => }: Unit
+          )
+        )
+
+      def nameOf(files: FakeFileSystem, planID: PlanID): Future[String] =
+        read(files, planID).map(_.name)
+
+      "tells the others about each change, and the tab that made it that it's saved" in {
+        val files = FakeFileSystem()
+        val browser = Browser(files.open())
+        val (here, elsewhere) = (Tab(), Tab())
+        for {
+          planID <- create(files)
+          _ <- share(browser, planID, here, elsewhere)
+          _ = elsewhere.received.clear()
+          one <- browser.ask(here, ToCoordinator.Update(planID, first, rename("One")))
+          two <- browser.ask(here, ToCoordinator.Update(planID, second, rename("Two")))
+          saved <- nameOf(files, planID)
+        } yield {
+          (one ++ two) shouldEqual List(ToClient.UpdateSucceeded(planID, first), ToClient.UpdateSucceeded(planID, second))
+          elsewhere.received.toList shouldEqual List(
+            ToClient.Update(planID, first, WireUpdate(rename("One"))),
+            ToClient.Update(planID, second, WireUpdate(rename("Two")))
+          )
+          saved shouldEqual "Two"
+        }
+      }
+
+      "refuses a change from a tab that hasn't seen the latest one, and closes the plan there" in {
+        val files = FakeFileSystem()
+        val browser = Browser(files.open())
+        val (here, elsewhere) = (Tab(), Tab())
+        for {
+          planID <- create(files)
+          _ <- share(browser, planID, here, elsewhere)
+          _ <- browser.ask(elsewhere, ToCoordinator.Update(planID, first, rename("Elsewhere")))
+          late <- browser.ask(here, ToCoordinator.Update(planID, first, rename("Here")))
+          // Even if it catches up, it's no longer subscribed
+          after <- browser.ask(here, ToCoordinator.Update(planID, second, rename("Here")))
+          saved <- nameOf(files, planID)
+        } yield {
+          late should contain theSameElementsAs refusal(planID, first)
+          after should contain theSameElementsAs refusal(planID, second)
+          saved shouldEqual "Elsewhere"
+        }
+      }
+
+      "refuses a change from a tab that hasn't opened the plan" in {
+        val files = FakeFileSystem()
+        val browser = Browser(files.open())
+        for {
+          planID <- create(files)
+          _ <- share(browser, planID, Tab())
+          replies <- browser.ask(Tab(), ToCoordinator.Update(planID, first, rename("Here")))
+          saved <- nameOf(files, planID)
+        } yield {
+          replies should contain theSameElementsAs refusal(planID, first)
+          saved shouldEqual plan.name
+        }
+      }
+
+      "closes the plan in every tab if a change can't be saved, as the files could be in any state" in {
+        val files = FakeFileSystem()
+        var full = false
+        val browser = Browser(files.open((operation, _) =>
+          if (full && operation == "write") Outcome.Fail("QuotaExceededError") else Outcome.Succeed
+        ))
+        val (here, elsewhere) = (Tab(), Tab())
+        for {
+          planID <- create(files)
+          _ <- share(browser, planID, here, elsewhere)
+          _ = elsewhere.received.clear()
+          _ = full = true
+          failed <- browser.ask(here, ToCoordinator.Update(planID, first, rename("One")))
+          _ = full = false
+          told = elsewhere.received.toList
+          after <- browser.ask(elsewhere, ToCoordinator.Update(planID, first, rename("Two")))
+        } yield {
+          failed should contain theSameElementsAs List(
+            ToClient.UpdateFailed(planID, first, UpdateError.FileSystem(FileSystemError.OutOfSpace)),
+            ToClient.SubscriptionTerminated(planID)
+          )
+          told shouldEqual List(ToClient.SubscriptionTerminated(planID))
+          after should contain theSameElementsAs refusal(planID, first)
+        }
+      }
+    }
+
+    "a plan's lock" - {
+      "is let go if the plan can't be read" in {
+        val files = FakeFileSystem()
+        val locks = TrackedLocks()
+        for {
+          planID <- create(files)
+          _ = files.damage(files.files.keys.find(_.endsWith(s"${child.id}.bin")).get)(_ => Array[Byte](1))
+          replies <- Browser(files.open(), locks).ask(Tab(), ToCoordinator.Subscribe(1, planID))
+        } yield {
+          replies.last should matchPattern { case ToClient.SubscriptionFailed(_, _, _: SubscriptionError.FileSystem) => }
+          locks.taken shouldBe 1
+          locks.held shouldBe 0
+        }
+      }
+
+      "is let go if the user stops waiting for the plan" in {
+        val files = FakeFileSystem()
+        val locks = TrackedLocks()
+        var stuck = false
+        val browser = Browser(files.open((_, _) => if (stuck) Outcome.Crash else Outcome.Succeed), locks)
+        val tab = Tab()
+        for {
+          planID <- create(files)
+          // The first request finds the folder, so that only reading the plan is held up
+          _ <- browser.ask(tab, ToCoordinator.ListPlans(1))
+          _ = stuck = true
+          _ <- browser.ask(tab, ToCoordinator.Subscribe(2, planID))
+          _ = locks.held shouldBe 1
+          replies <- browser.ask(tab, ToCoordinator.CancelSubscribe(2))
+        } yield {
+          replies shouldEqual List(ToClient.SubscriptionFailed(2, planID, SubscriptionError.Cancelled))
+          locks.held shouldBe 0
+        }
+      }
+
+      "being taken by another version of the app while the plan is read closes the plan" in {
+        val files = FakeFileSystem()
+        val locks = TrackedLocks()
+        val browser = Browser(
+          files.open { (operation, name) =>
+            if (operation == "getFile" && name == s"${child.id}.bin") locks.loseAll()
+            Outcome.Succeed
+          },
+          locks
+        )
+        for {
+          planID <- create(files)
+          replies <- browser.ask(Tab(), ToCoordinator.Subscribe(1, planID))
+        } yield replies.last shouldEqual ToClient.SubscriptionTakenOver(planID)
       }
     }
   }
