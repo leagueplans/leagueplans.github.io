@@ -1,5 +1,6 @@
 package com.leagueplans.ui.dom.planning.details.repeat
 
+import com.leagueplans.uicommon.dom.form.SelectOnClick
 import com.raquo.airstream.core.{Observer, Signal}
 import com.raquo.airstream.state.Var
 import com.raquo.laminar.api.{L, eventPropToProcessor}
@@ -35,6 +36,7 @@ final class NumberField[T](
       L.typ("text"),
       L.inputMode(inputMode),
       L.aria.label(label),
+      SelectOnClick(),
       L.placeholder <-- placeholder,
       L.value <-- Signal.combine(typed.signal, saved).map((typed, saved) => typed.getOrElse(saved)),
       L.onInput.mapToValue --> (text => typed.set(Some(text))),

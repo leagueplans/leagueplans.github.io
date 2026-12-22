@@ -10,6 +10,7 @@ import com.leagueplans.ui.model.player.item.Depository.Kind
 import com.leagueplans.ui.model.player.item.Depository.Kind.EquipmentSlot
 import com.leagueplans.ui.model.player.item.{ItemIdentity, ItemStack, ItemWikiPage}
 import com.leagueplans.uicommon.dom.Tooltip
+import com.leagueplans.uicommon.dom.form.SelectOnClick
 import com.leagueplans.uicommon.facades.fontawesome.freesolid.FreeSolid
 import com.leagueplans.uicommon.utils.laminar.FontAwesome
 import com.leagueplans.uicommon.utils.scala.IntOps.withCommas
@@ -33,6 +34,7 @@ object ItemCardParts {
         L.tpe("text"),
         L.inputMode("decimal"),
         L.controlled(L.value <-- amountText.signal, L.onInput.mapToValue --> amountText.writer),
+        SelectOnClick(),
         AmountStepKeys(amountText.writer)
       ),
       L.span(

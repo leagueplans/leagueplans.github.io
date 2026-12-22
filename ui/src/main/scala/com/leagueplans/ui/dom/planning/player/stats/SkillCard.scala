@@ -8,6 +8,7 @@ import com.leagueplans.ui.model.plan.{Effect, ExpTarget, Requirement}
 import com.leagueplans.ui.model.player.Player
 import com.leagueplans.ui.model.player.skill.ExpGain.{Problem, TargetKind}
 import com.leagueplans.ui.model.player.skill.{Exp, ExpGain, Level, LevelProgress}
+import com.leagueplans.uicommon.dom.form.SelectOnClick
 import com.leagueplans.uicommon.dom.{ArrowText, Button, Tooltip}
 import com.leagueplans.uicommon.utils.laminar.EventProcessorOps.{handled, handledAs}
 import com.leagueplans.uicommon.utils.scala.IntOps.withCommas
@@ -135,6 +136,7 @@ object SkillCard {
         L.cls(Card.Styles.controls),
         L.input(
           L.cls(Card.Styles.number),
+          SelectOnClick(),
           L.cls(Styles.fromTarget) <-- fromTarget.map(_.nonEmpty),
           L.idAttr(actionsID),
           L.tpe("text"),
@@ -151,6 +153,7 @@ object SkillCard {
         L.span(L.cls(Card.Styles.label), "×"),
         L.input(
           L.cls(Card.Styles.number),
+          SelectOnClick(),
           L.tpe("text"),
           L.inputMode("decimal"),
           L.aria.label("Xp each action gives"),
@@ -164,6 +167,7 @@ object SkillCard {
         L.cls(Card.Styles.controls),
         L.input(
           L.cls(Card.Styles.number),
+          SelectOnClick(),
           L.idAttr(targetID),
           L.tpe("text"),
           L.inputMode("decimal"),
@@ -273,6 +277,7 @@ object SkillCard {
         L.label(L.cls(Card.Styles.label), L.forId(requirementID), "Required level"),
         L.input(
           L.cls(Card.Styles.number, Styles.levelInput),
+          SelectOnClick(),
           L.idAttr(requirementID),
           L.tpe("text"),
           L.inputMode("numeric"),
