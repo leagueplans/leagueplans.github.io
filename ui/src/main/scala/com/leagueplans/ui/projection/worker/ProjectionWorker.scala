@@ -170,7 +170,9 @@ private final class ProjectionWorker(
         .findAsync(s.forest, signal)
         .onComplete {
           case Success(Some(findings)) =>
-            state = state.map(s => s.copy(lastSuccessfulErrorID = Some(s.latestNonFocusID)))
+            // The plan could have changed since the search finished, so this isn't the latest change,
+            // but the one that was searched
+            state = state.map(_.copy(lastSuccessfulErrorID = Some(s.latestNonFocusID)))
             val loops = findings.loops.flatMap((id, passes) => s.forest.get(id).map(step => id -> StepLoop(step.repetitions, passes)))
             port.send(Outbound.ErrorsComputed(s.latestID, findings.errors, loops, findings.timings, findings.endTime))
           case Success(None) => // aborted; newer computation pending
