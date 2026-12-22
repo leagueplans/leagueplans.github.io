@@ -171,6 +171,8 @@ object RowList {
       ),
       Button(_.handledWith(_.sample(index)) --> onDelete).amend(
         L.cls(Styles.deleteButton),
+        // Leaving an edit saves it, which can replace the row, and this button, before the click lands
+        L.onMouseDown.filter(_ => editStatus.now().nonEmpty || detailStatus.now().nonEmpty).preventDefault --> Observer.empty,
         L.aria.label("Delete"),
         FontAwesome.icon(FreeSolid.faTrashCan),
         tooltip.register(
