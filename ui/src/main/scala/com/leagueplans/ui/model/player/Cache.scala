@@ -124,7 +124,20 @@ final case class Cache(
         case (item, noted, quantity) =>
           List.fill(quantity)(ItemStack(item, noted, quantity = 1))
       }
-  
+
+  /** How many slots a place's contents fill, which is how many stacks [[itemise]] gives. Counting
+    * them is much quicker than listing them, as they needn't be sorted. */
+  def slotsFilled(depository: Depository): Int =
+    depository
+      .contents
+      .iterator
+      .map { case ((id, noted), count) =>
+        if (isStacked(items(id), noted, depository.kind)) 1L else math.max(count, 0).toLong
+      }
+      .sum
+      .min(Int.MaxValue)
+      .toInt
+
   private def isStacked(item: Item, noted: Boolean, depository: Depository.Kind): Boolean =
     item.stackable || noted || (
       depository == Depository.Kind.Bank && item.bankable == Item.Bankable.Yes(stacks = true)

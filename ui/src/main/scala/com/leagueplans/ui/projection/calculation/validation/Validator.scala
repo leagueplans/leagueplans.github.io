@@ -20,7 +20,7 @@ object Validator {
     new Validator {
       def apply(player: Player, league: Option[Mode.League], cache: Cache): Either[String, Unit] = {
         val depository = player.get(kind)
-        val spaces = cache.itemise(depository).size
+        val spaces = cache.slotsFilled(depository)
         val capacity = player.capacity(kind)
         Either.cond(
           spaces <= capacity,
