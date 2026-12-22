@@ -1,9 +1,10 @@
 package com.leagueplans.ui.storage.opfs
 
 import com.leagueplans.ui.model.common.forest.Forest
-import com.leagueplans.ui.model.plan.Plan
+import com.leagueplans.ui.model.plan.{Plan, Step}
 import com.leagueplans.ui.model.player.mode.Armageddon
-import com.leagueplans.ui.storage.model.PlanMetadata
+import com.leagueplans.ui.storage.model.{PlanList, PlanMetadata}
+import com.leagueplans.uicommon.wrappers.opfs.FileSystemError.StorageQuotaExceeded
 import com.leagueplans.uicommon.wrappers.opfs.MockDirectoryHandle
 import com.raquo.airstream.core.EventStream
 import com.raquo.airstream.ownership.ManualOwner
@@ -37,6 +38,17 @@ final class PlansDirectoryTest extends AnyFreeSpec with Matchers with EitherValu
         val plans = run(directory.listPlans()).value
         plans.readable.keySet shouldEqual Set(readable)
         plans.unreadable shouldEqual Set(unreadable)
+      }
+    }
+
+    "create" - {
+      "leaves nothing behind if the plan can't be saved in full" in {
+        val step = Step("Step")
+        val steps = Forest.from(Map(step.id -> step), Map.empty, List(step.id))
+        val directory = PlansDirectory(new MockDirectoryHandle(canWrite = _ != s"${step.id}.bin"))
+
+        run(directory.create(PlanMetadata("Too big"), plan.copy(steps = steps))).left.value shouldBe StorageQuotaExceeded
+        run(directory.listPlans()).value shouldEqual PlanList(Map.empty, Set.empty)
       }
     }
   }

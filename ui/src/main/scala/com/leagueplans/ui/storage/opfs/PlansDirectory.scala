@@ -31,7 +31,13 @@ final class PlansDirectory[T : DirectoryHandleLike](underlying: T) {
         underlying
           .acquireSubDirectory(planID)
           .andThen(handle => PlanDirectory(handle).create(metadata, plan))
-          .map(_.map(_ => planID))
+          .flatMapSwitch {
+            case Right(_) =>
+              EventStream.fromValue(Right(planID), emitOnce = true)
+            // Otherwise what was saved would be listed as a plan, but fail to open, and take up space
+            case Left(error) =>
+              underlying.removeDirectory(planID).map(_ => Left(error))
+          }
 
       // This shouldn't ever happen since plan IDs are UUIDs, but just to be sure we
       // don't accidentally overwrite a user's data, let's check
