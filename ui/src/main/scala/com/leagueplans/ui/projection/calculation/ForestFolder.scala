@@ -11,6 +11,7 @@ import org.scalajs.macrotaskexecutor.MacrotaskExecutor.Implicits.global
 import scala.collection.mutable
 import scala.concurrent.Future
 import scala.concurrent.duration.Duration
+import scala.util.control.NonFatal
 
 private[calculation] object ForestFolder {
   type Iteration[ID, T] = (id: ID, value: T, reps: Int)
@@ -62,6 +63,8 @@ private[calculation] object ForestFolder {
     * @param withholdLastRepOf a step whose last repetition is left out of the result, which is
     *                          then the fold as it was before that repetition. For a fixed number
     *                          of repetitions, give the step one fewer instead.
+    * @param checkpoints progress kept from folds of earlier versions of the forest, to pick up from.
+    *                    Everything but the forest and the signal has to be the same as for those.
     */
   def foldLeftAsync[T, ID, Acc](
     forest: Forest[ID, T],
@@ -70,11 +73,16 @@ private[calculation] object ForestFolder {
     looping: Looping[T, Acc],
     elapsed: Option[Duration] = None,
     withholdLastRepOf: Option[ID] = None,
-    yieldInterval: Int = 500
-  )(f: (Acc, T, Int) => Acc): Future[Option[Result[ID, Acc]]] = {
-    val runner = Runner(forest, looping, withholdLastRepOf, yieldInterval, f)
-    val initialState = State[ID, Acc](initialAcc, Map.empty, List.empty, elapsed, List.empty, Map.empty, Map.empty)
-    runner.run(initialState, forest.roots.flatMap(runner.framesFor), signal).map(_.map(state =>
+    yieldInterval: Int = 500,
+    checkpoints: Option[Checkpoints[T, ID, Acc]] = None
+  )(f: (Acc, T, Int) => Acc): Future[Option[Result[ID, Acc]]] = catchingEarly {
+    val recorder = checkpoints.map(_.startOn(forest))
+    val runner = Runner(forest, looping, withholdLastRepOf, yieldInterval, recorder, f)
+    val (from, remaining) = recorder.flatMap(runner.resumeFrom).getOrElse((
+      State[ID, Acc](initialAcc, Map.empty, List.empty, elapsed, List.empty, Map.empty, Map.empty),
+      forest.roots.flatMap(runner.framesFor)
+    ))
+    runner.run(from, remaining, signal).map(_.map(state =>
       Result(state.acc, state.loops, state.loopPlaces, state.timings, state.elapsed)
     ))
   }
@@ -86,7 +94,7 @@ private[calculation] object ForestFolder {
     initialRemaining: List[Iteration[ID, T]],
     signal: dom.AbortSignal,
     yieldInterval: Int
-  )(f: (Acc, T, Int) => Acc): Future[Option[Acc]] = {
+  )(f: (Acc, T, Int) => Acc): Future[Option[Acc]] = catchingEarly {
     val looping = new Looping[Iteration[ID, T], Acc] {
       def repetitions(value: Iteration[ID, T]): Repetitions = Repetitions.Fixed(value.reps)
       def duration(value: Iteration[ID, T]): Option[Duration] = None
@@ -94,11 +102,16 @@ private[calculation] object ForestFolder {
         throw IllegalStateException("A fixed number of repetitions has no condition to check")
       def shortfalls(acc: Acc, value: Iteration[ID, T], reps: Int): Shortfalls = Shortfalls.none
     }
-    val runner = Runner[Iteration[ID, T], ID, Acc](forest, looping, None, yieldInterval, (acc, it, n) => f(acc, it.value, n))
+    val runner = Runner[Iteration[ID, T], ID, Acc](forest, looping, None, yieldInterval, None, (acc, it, n) => f(acc, it.value, n))
     val remaining = initialRemaining.flatMap(it => runner.framesFor(it.id, it, Repetitions.Fixed(it.reps)))
     val initialState = State[ID, Acc](initialAcc, Map.empty, List.empty, None, List.empty, Map.empty, Map.empty)
     runner.run(initialState, remaining, signal).map(_.map(_.acc))
   }
+
+  /** A fold plays its first steps straight away, before there's a future to fail. Anything thrown by
+    * then becomes a failed future too, so that callers only have one kind of failure to handle. */
+  private def catchingEarly[A](fold: => Future[A]): Future[A] =
+    try fold catch { case NonFatal(error) => Future.failed(error) }
 
   /** A pass of a step that has started and not yet finished
     *
@@ -189,11 +202,140 @@ private[calculation] object ForestFolder {
     case Exit(id: ID, value: T, repetitions: Repetitions)
   }
 
+  object Checkpoints {
+    /** The most to keep. Past this, every other one is dropped, and they're saved half as often. */
+    val limit: Int = 32
+
+    private[ForestFolder] val initialSpacing: Int = 50
+
+    /** A fold's progress, either as it was about to start a step, or once it had finished
+      *
+      * Only taken outside of any repetition, so everything before the step has been played, and
+      * nothing after it has.
+      *
+      * @param next the step the fold was about to start, or None if it had finished
+      * @param started how many of the substeps of each open pass had been started, innermost first,
+      *                and then how many of the top-level steps had
+      * @param timed whether each open pass's step takes any time, innermost first
+      * @param played how many repetitions had been played
+      */
+    private[ForestFolder] final case class Checkpoint[ID, Acc](
+      state: State[ID, Acc],
+      next: Option[ID],
+      started: List[Int],
+      timed: List[Boolean],
+      played: Long
+    )
+
+    /** Saves the progress of one fold */
+    private[ForestFolder] final class Recorder[T, ID, Acc](owner: Checkpoints[T, ID, Acc]) {
+      private var played = 0L
+      private var lastSaved = 0L
+
+      /** Latest first */
+      def saved: Iterator[Checkpoint[ID, Acc]] =
+        owner.saved.reverseIterator
+
+      /** Forgets the progress after a checkpoint, or all of it */
+      def rewindTo(maybeCheckpoint: Option[Checkpoint[ID, Acc]]): Unit = {
+        owner.saved = maybeCheckpoint.fold(Vector.empty)(checkpoint => owner.saved.takeWhile(_ ne checkpoint) :+ checkpoint)
+        played = maybeCheckpoint.fold(0L)(_.played)
+        lastSaved = owner.saved.reverseIterator.find(_.next.nonEmpty).fold(0L)(_.played)
+      }
+
+      def play(reps: Int): Unit =
+        played += reps
+
+      def isDue: Boolean =
+        played - lastSaved >= owner.spacing
+
+      def save(state: State[ID, Acc], next: Option[ID], started: List[Int], timed: List[Boolean]): Unit =
+        // A newer fold could have started, if this one hasn't noticed yet that it's been aborted
+        if (owner.current.contains(this)) {
+          val checkpoint = Checkpoint(state, next, started, timed, played)
+          // Where the fold finished is only worth keeping until it finishes somewhere else
+          owner.saved = owner.saved.filter(_.next.nonEmpty) :+ checkpoint
+          if (next.nonEmpty) lastSaved = played
+          if (owner.saved.size > limit) {
+            owner.saved = owner.saved.zipWithIndex.collect { case (kept, i) if i % 2 == 0 => kept }
+            owner.spacing *= 2
+          }
+        }
+    }
+  }
+
+  /** Progress through a fold, kept at points along the way, so that folding the forest again after a
+    * change can start from just before the change instead of from the beginning.
+    *
+    * Checkpoints share most of their contents with each other, so they take much less memory than
+    * their number suggests.
+    *
+    * @param isSame whether folding over two versions of a value comes to the same thing
+    */
+  final class Checkpoints[T, ID, Acc](isSame: (T, T) => Boolean) {
+    import Checkpoints.{Checkpoint, Recorder}
+
+    private var forest = Forest.empty[ID, T]
+    private var saved = Vector.empty[Checkpoint[ID, Acc]]
+    private var spacing = Checkpoints.initialSpacing
+    private var current = Option.empty[Recorder[T, ID, Acc]]
+
+    /** How many checkpoints there are */
+    def size: Int =
+      saved.size
+
+    /** Keeps the checkpoints that hold for a new version of the forest, and records a fold over it */
+    private[ForestFolder] def startOn(updated: Forest[ID, T]): Recorder[T, ID, Acc] = {
+      saved = stillValid(updated)
+      forest = updated
+      val recorder = Recorder(this)
+      current = Some(recorder)
+      recorder
+    }
+
+    /** Walks through both versions of the forest until they differ. A checkpoint reached before
+      * then only depends on what they share. */
+    private def stillValid(updated: Forest[ID, T]): Vector[Checkpoint[ID, Acc]] = {
+      val before = walk(forest)
+      val after = walk(updated)
+      var remaining = saved
+      var valid = Vector.empty[Checkpoint[ID, Acc]]
+      var same = true
+
+      while (same && remaining.nonEmpty) {
+        val maybeEvent = before.nextOption()
+        val reached = maybeEvent match {
+          case Some((id, entering)) => entering && remaining.head.next.contains(id)
+          case None => remaining.head.next.isEmpty
+        }
+        if (reached) {
+          valid = valid :+ remaining.head
+          remaining = remaining.tail
+        }
+        same = maybeEvent.exists { case (id, entering) =>
+          after.nextOption().contains((id, entering)) && (!entering || isSame(forest.nodes(id), updated.nodes(id)))
+        }
+      }
+      valid
+    }
+
+    /** Every step as it's entered and left, depth first. Leaves out missing steps, as the fold does. */
+    private def walk(forest: Forest[ID, T]): Iterator[(ID, Boolean)] =
+      Iterator.unfold(forest.roots.filter(forest.contains).map((_, true))) {
+        case Nil => None
+        case (event @ (id, true)) :: rest =>
+          Some((event, forest.toChildren.getOrElse(id, List.empty).filter(forest.contains).map((_, true)) ++ ((id, false) :: rest)))
+        case event :: rest =>
+          Some((event, rest))
+      }
+  }
+
   private final class Runner[T, ID, Acc](
     forest: Forest[ID, T],
     looping: Looping[T, Acc],
     withholdLastRepOf: Option[ID],
     yieldInterval: Int,
+    recorder: Option[Checkpoints.Recorder[T, ID, Acc]],
     f: (Acc, T, Int) => Acc
   ) {
     def framesFor(id: ID): List[Frame[ID, T, Acc]] =
@@ -209,6 +351,49 @@ private[calculation] object ForestFolder {
 
     private def childIDs(id: ID): List[ID] =
       forest.toChildren.getOrElse(id, List.empty).filter(forest.nodes.contains)
+
+    private lazy val rootIDs: List[ID] =
+      forest.roots.filter(forest.nodes.contains)
+
+    /** Saves the fold's progress when it's due, unless the fold is part-way through a step that
+      * repeats */
+    private def maybeSave(state: State[ID, Acc], next: Option[ID]): Unit =
+      recorder.filter(recorder => next.isEmpty || recorder.isDue).foreach { recorder =>
+        if (state.tallies.isEmpty && state.open.forall(pass => forest.get(pass.id).exists(playsOnce)))
+          recorder.save(state, next, startedBefore(state, next), state.open.map(pass => timed(pass.id)))
+      }
+
+    private def playsOnce(value: T): Boolean =
+      looping.repetitions(value) == Repetitions.once
+
+    private def startedBefore(state: State[ID, Acc], next: Option[ID]): List[Int] =
+      next match {
+        case None =>
+          List(rootIDs.size)
+        case Some(id) =>
+          val path = state.open.map(_.id)
+          val siblings = path.map(childIDs) :+ rootIDs
+          // The step about to start hasn't been started, but the open passes have
+          siblings.head.indexOf(id) :: siblings.tail.zip(path).map((ids, open) => ids.indexOf(open) + 1)
+      }
+
+    /** The latest progress to carry on from, along with what's left to play after it */
+    def resumeFrom(recorder: Checkpoints.Recorder[T, ID, Acc]): Option[(State[ID, Acc], List[Frame[ID, T, Acc]])] = {
+      val maybeCheckpoint = recorder.saved.find(checkpoint =>
+        // The plan's clock starts with the first step that has anything in it that takes time, which
+        // for a step that's still open can be after the checkpoint
+        checkpoint.state.elapsed.nonEmpty || checkpoint.state.open.map(pass => timed(pass.id)) == checkpoint.timed
+      )
+      recorder.rewindTo(maybeCheckpoint)
+      maybeCheckpoint.map { checkpoint =>
+        val path = checkpoint.state.open.map(_.id)
+        val restOfOpen = path.zip(checkpoint.started).flatMap((id, started) =>
+          childIDs(id).drop(started).flatMap(framesFor) ++
+            (Frame.FirstRepDone[ID, T, Acc]() :: forest.get(id).toList.map(value => Frame.Exit[ID, T, Acc](id, value, looping.repetitions(value))))
+        )
+        (checkpoint.state, restOfOpen ++ rootIDs.drop(checkpoint.started.last).flatMap(framesFor))
+      }
+    }
 
     // How long a step's repetition would take with every step played as many times as it says,
     // and a step that repeats until a condition is met played once
@@ -237,8 +422,10 @@ private[calculation] object ForestFolder {
 
       while (remaining.nonEmpty && repsUntilYield > 0 && !signal.aborted) {
         val (h, t) = (remaining.head, remaining.tail)
+        val repsBefore = repsUntilYield
         h match {
           case Frame.Enter(id) =>
+            maybeSave(state, next = Some(id))
             state = enter(state, id)
             remaining = t
 
@@ -248,7 +435,8 @@ private[calculation] object ForestFolder {
           case Frame.Visit(id, value, reps, played) =>
             val children = childIDs(id)
             if (children.isEmpty) {
-              val batch = math.min(reps, repsUntilYield)
+              // At least two of several, so that `f` can always tell that a value repeats
+              val batch = math.min(reps, math.max(repsUntilYield, 2))
               state = play(state, value, batch)
               if (played == 0) state = firstRepDone(state, looping.duration(value))
               remaining = if (batch < reps) Frame.Visit(id, value, reps - batch, played + batch) +: t else t
@@ -291,10 +479,14 @@ private[calculation] object ForestFolder {
             state = exit(state, id, value, repetitions)
             remaining = t
         }
+        recorder.foreach(_.play(repsBefore - repsUntilYield))
       }
 
       if (signal.aborted) Future.successful(None)
-      else if (remaining.isEmpty) Future.successful(Some(state))
+      else if (remaining.isEmpty) {
+        maybeSave(state, next = None)
+        Future.successful(Some(state))
+      }
       else Future.unit.flatMap(_ => run(state, remaining, signal))
     }
 
