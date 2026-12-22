@@ -52,7 +52,7 @@ final class ForestDiffTest
       }
       val updated = ForestResolver.resolve(forest, update)
       withClue(s"After applying $update to $forest:") {
-        Forest.acyclic(updated.nodes, updated.toChildren, updated.roots).isRight shouldBe true
+        Forest.validated(updated.nodes, updated.toChildren, updated.roots).isRight shouldBe true
       }
       updated
     }

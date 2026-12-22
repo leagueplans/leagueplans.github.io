@@ -55,38 +55,35 @@ final class ExportedPlanDecoderTest extends AnyFreeSpec with Matchers with Eithe
   "ExportedPlanDecoder" - {
     "decodes a plan" in {
       run(ExportedPlanDecoder.decode(exportAfter(_ => ()))).value._2 shouldEqual plan
-      run(ExportedPlanDecoder.decodeImport(exportAfter(_ => ()))).value._2 shouldEqual plan
     }
 
     "ignores steps that the plan's structure doesn't mention" in {
       run(ExportedPlanDecoder.decode(withStrayStep)).value._2 shouldEqual plan
-      run(ExportedPlanDecoder.decodeImport(withStrayStep)).value._2 shouldEqual plan
     }
 
     "ignores steps that the plan's structure only lists as having no substeps" in {
       run(ExportedPlanDecoder.decode(withStrayInStructure)).value._2 shouldEqual plan
-      run(ExportedPlanDecoder.decodeImport(withStrayInStructure)).value._2 shouldEqual plan
-    }
-
-    "still refuses a structure that isn't a tree of steps" in {
-      val cyclic = Encoder.encode(StepMappings(Map(parent.id -> List(child.id), child.id -> List(parent.id)), List.empty))
-      run(ExportedPlanDecoder.decode(exportAfter(_ => ()).copy(mappings = cyclic))) shouldBe a[Left[?, ?]]
-      run(ExportedPlanDecoder.decodeImport(exportAfter(_ => ()).copy(mappings = cyclic))) shouldBe a[Left[?, ?]]
     }
 
     "ignores them even if they can't be decoded" in {
       run(ExportedPlanDecoder.decode(withUnreadableStray)).value._2 shouldEqual plan
-      run(ExportedPlanDecoder.decodeImport(withUnreadableStray)).value._2 shouldEqual plan
+    }
+
+    "reconciles a damaged structure" in {
+      val listedTwice = StepMappings(Map(parent.id -> List(child.id, child.id)), List(parent.id, child.id))
+      val cyclic = StepMappings(Map(parent.id -> List(child.id), child.id -> List(parent.id)), List(parent.id))
+      List(listedTwice, cyclic).foreach { mappings =>
+        val damaged = exportAfter(_ => ()).copy(mappings = Encoder.encode(mappings))
+        run(ExportedPlanDecoder.decode(damaged)).value._2 shouldEqual plan
+      }
     }
 
     "refuses a plan with a step missing, which couldn't be opened once it was saved again" in {
       run(ExportedPlanDecoder.decode(withMissingStep)) shouldBe a[Left[?, ?]]
-      run(ExportedPlanDecoder.decodeImport(withMissingStep)) shouldBe a[Left[?, ?]]
     }
 
     "refuses a plan with a step that can't be read, rather than leave the step out" in {
       run(ExportedPlanDecoder.decode(withUnreadableStep)) shouldBe a[Left[?, ?]]
-      run(ExportedPlanDecoder.decodeImport(withUnreadableStep)) shouldBe a[Left[?, ?]]
     }
   }
 }

@@ -1,7 +1,6 @@
 package com.leagueplans.ui.storage.opfs
 
 import com.leagueplans.codec.Encoding
-import com.leagueplans.codec.decoding.DecodingFailure
 import com.leagueplans.ui.model.common.forest.Forest
 import com.leagueplans.ui.model.common.forest.Forest.Update
 import com.leagueplans.ui.model.plan.{Plan, Step}
@@ -32,8 +31,25 @@ final class PlanDirectory[T : DirectoryHandleLike](underlying: T) {
   private def writeSettings(settings: Plan.Settings): EventStream[Either[FileSystemError, ?]] =
     underlying.replaceFileContent(settingsFileName, settings)
 
+  /** Reconciles the mappings on every read, rather than saving them when a plan is opened, so that
+    * only an edit to the plan's structure overwrites what was there. Both the plan that's opened and
+    * the mappings that edits are applied to come from here, so the two always match. */
   private def readMappings(): EventStream[Either[FileSystemError, StepMappings]] =
-    underlying.read(parentChildMappingsFileName)
+    underlying
+      .read[StepMappings](parentChildMappingsFileName)
+      .andThen(withoutLostRoots)
+      .map(_.map(_.reconciled))
+
+  /** Until December 2026, updating or copying a plan could lose a root whose file couldn't be read,
+    * along with its list of substeps, but keep its place in the list of roots. Those plans open
+    * without the root, rather than being refused for a missing step. */
+  private def withoutLostRoots(mappings: StepMappings): EventStream[Either[FileSystemError, StepMappings]] =
+    if (mappings.roots.forall(mappings.toChildren.contains))
+      EventStream.fromValue(Right(mappings), emitOnce = true)
+    else
+      acquireStepsDirectory().andThen(_.list()).map(_.map(saved =>
+        mappings.copy(roots = mappings.roots.filter(id => mappings.toChildren.contains(id) || saved.contains(id)))
+      ))
 
   private def writeMappings(mappings: StepMappings): EventStream[Either[FileSystemError, ?]] =
     underlying.replaceFileContent(parentChildMappingsFileName, mappings)
@@ -67,15 +83,13 @@ final class PlanDirectory[T : DirectoryHandleLike](underlying: T) {
         readMappings().andThen(mappings =>
           acquireStepsDirectory()
             .andThen { steps =>
-              val ids = mappings.toChildren.keySet ++ mappings.toChildren.values.flatten
+              val ids = mappings.toChildren.keySet
               var stepsRead = 0
               onProgress(stepsRead, ids.size)
               steps.read(ids, () => { stepsRead += 1; onProgress(stepsRead, ids.size) })
             }
-            .map(_.flatMap(steps =>
-              Forest.acyclic(steps, mappings.toChildren, mappings.roots)
-                .left.map(reason => DecodingError(parentChildMappingsFileName, DecodingFailure(reason)))
-                .map(Plan(metadata.name, _, settings))
+            .map(_.map(steps =>
+              Plan(metadata.name, Forest.from(steps, mappings.toChildren, mappings.roots), settings)
             ))
         )
       )

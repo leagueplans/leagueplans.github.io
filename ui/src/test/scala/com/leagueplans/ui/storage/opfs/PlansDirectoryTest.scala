@@ -4,7 +4,7 @@ import com.leagueplans.ui.model.common.forest.Forest
 import com.leagueplans.ui.model.common.forest.Forest.Update
 import com.leagueplans.ui.model.plan.{Plan, Step}
 import com.leagueplans.ui.model.player.mode.{Annihilation, Armageddon}
-import com.leagueplans.ui.storage.model.{PlanID, PlanList, PlanMetadata, Rename, SchemaVersion, StepMappings, StepUpdates}
+import com.leagueplans.ui.storage.model.{PlanID, PlanList, PlanMetadata, Rename, SchemaVersion, StepUpdates}
 import com.leagueplans.uicommon.wrappers.opfs.FileSystemError.StorageQuotaExceeded
 import com.leagueplans.uicommon.wrappers.opfs.{FileSystemError, MockDirectoryHandle}
 import com.raquo.airstream.core.EventStream
@@ -90,13 +90,6 @@ final class PlansDirectoryTest extends AnyFreeSpec with Matchers with EitherValu
       "refuses a plan with a step that can't be read" in {
         val saved = Saved()
         run(saved.stepFiles.replaceFileContent(s"${child.id}.bin", "Not a step")).value
-        saved.read().isLeft shouldBe true
-      }
-
-      "refuses a plan whose steps form a cycle, which would hang the app" in {
-        val saved = Saved()
-        val cycle = StepMappings(Map(parent.id -> List(child.id), child.id -> List(parent.id)), List(parent.id))
-        run(saved.files.replaceFileContent("step-mappings.bin", cycle)).value
         saved.read().isLeft shouldBe true
       }
     }

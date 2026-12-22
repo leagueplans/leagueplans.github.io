@@ -167,7 +167,7 @@ object PlanFileImport {
   /** Saves the plan as it was made: its name and settings come from the file. The plan manager
     * opens it, and gives it a number if its name is taken. */
   def save(manager: PlanManager, plan: PlanExport): EventStream[Either[String, Unit]] =
-    ExportedPlanDecoder.decodeImport(plan).flatMapSwitch {
+    ExportedPlanDecoder.decode(plan).flatMapSwitch {
       case Left(error: DecodingFailure) =>
         EventStream.fromValue(Left(s"$notAPlan (${error.getMessage})"))
 

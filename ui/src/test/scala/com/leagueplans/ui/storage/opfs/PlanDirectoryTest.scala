@@ -1,6 +1,6 @@
 package com.leagueplans.ui.storage.opfs
 
-import com.leagueplans.ui.model.common.forest.Forest
+import com.leagueplans.ui.model.common.forest.{Forest, ForestInterpreter, ForestResolver}
 import com.leagueplans.ui.model.common.forest.Forest.Update
 import com.leagueplans.ui.model.plan.{Plan, Step}
 import com.leagueplans.ui.model.player.mode.Armageddon
@@ -16,7 +16,9 @@ import scala.collection.mutable
 import scala.util.Using
 
 final class PlanDirectoryTest extends AnyFreeSpec with Matchers with EitherValues with OptionValues {
+  private val mappingsFileName = "step-mappings.bin"
   private val steps = List(Step("1"), Step("2"), Step("3"))
+  private val List(id1, id2, id3) = steps.map(_.id): @unchecked
 
   private val plan = Plan(
     "Original",
@@ -38,6 +40,15 @@ final class PlanDirectoryTest extends AnyFreeSpec with Matchers with EitherValue
     directory
   }
 
+  /** A plan whose steps are all saved, but whose structure has been replaced */
+  private def createDamagedDirectory(mappings: StepMappings): (MockDirectoryHandle, PlanDirectory[MockDirectoryHandle]) = {
+    val underlying = new MockDirectoryHandle
+    val directory = PlanDirectory(underlying)
+    run(directory.create(PlanMetadata(plan.name), plan)).value
+    run(underlying.replaceFileContent(mappingsFileName, mappings)).value
+    (underlying, directory)
+  }
+
   "PlanDirectory" - {
     "readPlan" - {
       "reports the number of steps before reading any, then as each is read" in {
@@ -46,6 +57,35 @@ final class PlanDirectoryTest extends AnyFreeSpec with Matchers with EitherValue
 
         run(directory.readPlan((read, total) => progress += read -> total)).value
         progress.toList shouldEqual List(0 -> 3, 1 -> 3, 2 -> 3, 3 -> 3)
+      }
+
+      "reconciles a damaged structure, without saving it" in {
+        val damaged = StepMappings(Map(id1 -> List(id3, id3), id2 -> List(id3), id3 -> List.empty), List(id1, id2))
+        val (underlying, directory) = createDamagedDirectory(damaged)
+
+        val opened = run(directory.readPlan((_, _) => ())).value.steps
+        opened shouldEqual Forest.from(plan.steps.nodes, Map(id1 -> List(id3)), List(id1, id2))
+        run(underlying.read[StepMappings](mappingsFileName)).value shouldEqual damaged
+      }
+
+      "opens without a root whose file is missing, if its list of substeps is too" in {
+        val missing = Step.ID.fromString("missing")
+        val (_, directory) = createDamagedDirectory(
+          StepMappings(plan.steps.toChildren, missing +: plan.steps.roots)
+        )
+        run(directory.readPlan((_, _) => ())).value.steps shouldEqual plan.steps
+      }
+
+      "refuses a plan with the file of any other step missing" in {
+        val missing = Step.ID.fromString("missing")
+        val (_, asRoot) = createDamagedDirectory(
+          StepMappings(plan.steps.toChildren + (missing -> List.empty), missing +: plan.steps.roots)
+        )
+        run(asRoot.readPlan((_, _) => ())) shouldBe a[Left[?, ?]]
+        val (_, asSubstep) = createDamagedDirectory(
+          StepMappings(plan.steps.toChildren + (id1 -> List(missing)), plan.steps.roots)
+        )
+        run(asSubstep.readPlan((_, _) => ())) shouldBe a[Left[?, ?]]
       }
     }
 
@@ -67,18 +107,33 @@ final class PlanDirectoryTest extends AnyFreeSpec with Matchers with EitherValue
       }
 
       "adds a substep to a step that a damaged plan doesn't list" in {
-        val underlying = new MockDirectoryHandle
-        val directory = PlanDirectory(underlying)
-        run(directory.create(PlanMetadata(plan.name), plan)).value
         // The plan still opens, as all its steps are there
-        val mappings = StepMappings(Map(steps.head.id -> List(steps(1).id)), List(steps.head.id, steps(2).id))
-        run(underlying.replaceFileContent("step-mappings.bin", mappings)).value
+        val (_, directory) = createDamagedDirectory(StepMappings(Map(id1 -> List(id2)), List(id1, id3)))
+        run(directory.readPlan((_, _) => ())).value.steps shouldEqual
+          Forest.from(plan.steps.nodes, Map(id1 -> List(id2)), List(id1, id3))
 
         val update = StepUpdates(List(Update.RemoveLink(steps(1).id, steps.head.id), Update.AddLink(steps(1).id, steps(2).id)))
         run(directory.applyUpdate(update)).value
         val saved = run(directory.readPlan((_, _) => ())).value.steps
         saved.toChildren(steps.head.id) shouldEqual List.empty
         saved.toChildren(steps(2).id) shouldEqual List(steps(1).id)
+      }
+
+      "applies an edit to the same structure as the plan was opened with" in {
+        // 3 is opened beneath 1. Moving it has to take it from 2 as well, or it would go back there
+        // the next time the plan was opened.
+        val (underlying, directory) = createDamagedDirectory(
+          StepMappings(Map(id1 -> List(id3), id2 -> List(id3), id3 -> List.empty), List(id1, id2))
+        )
+        val opened = run(directory.readPlan((_, _) => ())).value.steps
+        val updates = ForestInterpreter(opened).move(id3, None)
+
+        run(directory.applyUpdate(StepUpdates(updates))).value
+        val expected = ForestResolver.resolve(opened, updates)
+        expected.roots shouldEqual List(id1, id2, id3)
+        run(directory.readPlan((_, _) => ())).value.steps shouldEqual expected
+        run(underlying.read[StepMappings](mappingsFileName)).value shouldEqual
+          StepMappings(expected.toChildren, expected.roots)
       }
     }
   }

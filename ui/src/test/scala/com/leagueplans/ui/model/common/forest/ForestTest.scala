@@ -137,34 +137,6 @@ final class ForestTest extends CodecSpec {
       }
     }
 
-    "acyclic" - {
-      val nodes = Map(1 -> "root1", 2 -> "root2", 3 -> "child", 4 -> "grandchild")
-
-      "accepts a well-formed forest" in {
-        Forest.acyclic(nodes, Map(1 -> List(3), 3 -> List(4)), List(1, 2)) shouldEqual
-          Right(Forest.from(nodes, Map(1 -> List(3), 3 -> List(4)), List(1, 2)))
-      }
-
-      "tolerates faults other than cycles" in {
-        // 4 has two parents, 2 is neither a root nor a child, and 5 does not exist
-        val parentsToChildren = Map(1 -> List(3, 4, 5), 3 -> List(4))
-        Forest.acyclic(nodes, parentsToChildren, List(1)) shouldEqual
-          Right(Forest.from(nodes, parentsToChildren, List(1)))
-      }
-
-      "rejects a cycle reachable from the roots" in {
-        Forest.acyclic(nodes, Map(1 -> List(3), 3 -> List(4), 4 -> List(3)), List(1, 2)).isLeft shouldBe true
-      }
-
-      "rejects a cycle that is not reachable from the roots" in {
-        Forest.acyclic(nodes, Map(3 -> List(4), 4 -> List(3)), List(1, 2)).isLeft shouldBe true
-      }
-
-      "rejects a step that is its own parent" in {
-        Forest.acyclic(nodes, Map(4 -> List(4)), List(1, 2, 3)).isLeft shouldBe true
-      }
-    }
-
     "children" - {
       val forest = Forest.from(
         nodes = Map(1 -> "root", 2 -> "child1", 3 -> "child2", 4 -> "grandchild"),
