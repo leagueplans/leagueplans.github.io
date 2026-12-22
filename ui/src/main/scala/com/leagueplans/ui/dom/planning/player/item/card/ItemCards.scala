@@ -58,6 +58,10 @@ final class ItemCards(
 
   private val addDraft = AddItemCard.Draft()
 
+  /** Where the card for adding an item is set to put it */
+  val addsTo: Signal[Kind] =
+    addDraft.target.signal
+
   /** For the bank search's results: clicking one opens a card that adds the item */
   def addTrigger(item: Item): L.Modifier[L.HtmlElement] =
     L.inContext(node =>
