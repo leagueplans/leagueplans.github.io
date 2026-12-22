@@ -38,7 +38,7 @@ object ProductDecoderDeriver {
         encodings match {
           case single :: Nil => decoder.decode(single)
           case Nil => Left(DecodingFailure(s"No data for field \"$fieldName\""))
-          case many => Left(DecodingFailure(s"Ambiguous data for field \"$fieldName\": [$many]"))
+          case many => Left(DecodingFailure(s"Expected one value for field \"$fieldName\" but instead found ${many.size}"))
         }
 
       case decoder: CollectionDecoder[T] =>

@@ -44,6 +44,6 @@ object CollectionDecoder {
     iterableOnceDecoder[List, T].emap {
       case t :: Nil => Right(Some(t))
       case Nil => Right(None)
-      case many => Left(DecodingFailure(s"Expected at most one value but instead found [$many]"))
+      case many => Left(DecodingFailure(s"Expected at most one value but instead found ${many.size}"))
     }
 }

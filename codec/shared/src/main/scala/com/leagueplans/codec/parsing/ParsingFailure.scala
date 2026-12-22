@@ -17,7 +17,7 @@ object ParsingFailure {
     )
     
     case FailedToParseFieldNumber(binary: String) extends Cause(
-      s"Could not parse field number - binary: [$binary]"
+      s"Could not parse field number, which has ${binary.length} bits"
     )
     
     case UnrecognisedDiscriminant(ord: Int) extends Cause(
@@ -33,15 +33,17 @@ object ParsingFailure {
     )
     
     case FailedToParseLength(binary: String, discriminant: Discriminant) extends Cause(
-      s"Could not parse length of $discriminant - binary: [$binary]"
+      s"Could not parse length of $discriminant, which has ${binary.length} bits"
     )
   }
 }
 
+/** The message says how many bytes there were rather than what they were, as there can be hundreds of
+  * thousands, and the app shows it when a saved plan can't be read */
 final case class ParsingFailure(
   position: Int,
   cause: ParsingFailure.Cause,
   bytes: Array[Byte]
 ) extends RuntimeException(
-  s"Parsing failed at position $position because: [$cause], bytes: [${bytes.mkString(" ")}]"
+  s"Parsing failed at position $position of ${bytes.length} bytes: ${cause.description}"
 )

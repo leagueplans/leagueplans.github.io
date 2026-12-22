@@ -64,7 +64,17 @@ object Decoder {
     Decoder {
       case enc: Enc => Right(enc)
       case other =>
-        Left(DecodingFailure(s"Expected an instance of $name, but found a [$other]"))
+        Left(DecodingFailure(s"Expected an instance of $name, but found ${nameOf(other)}"))
+    }
+
+  /** Leaves out what the encoding holds, which for a message can be a whole plan */
+  private def nameOf(encoding: Encoding): String =
+    encoding match {
+      case _: Encoding.Varint => "Encoding.Varint"
+      case _: Encoding.I64 => "Encoding.I64"
+      case _: Encoding.I32 => "Encoding.I32"
+      case _: Encoding.Len => "Encoding.Len"
+      case _: Encoding.Message => "Encoding.Message"
     }
 
   val unsignedLongDecoder: Decoder[Long] =
