@@ -48,8 +48,9 @@ enum Effect {
     * replayed, so it keeps up with changes earlier in the plan.
     *
     * With `expEach`, the gain is however many actions of that much base exp it takes, so the last
-    * action can carry the skill past the target. Without it, the gain is exactly the exp needed. A
-    * skill already at the target gains nothing. */
+    * action can carry the skill past the target. Without it, the gain is the least that reaches the
+    * target, which the multiplier can still carry a little past it. A skill already at the target
+    * gains nothing. */
   case GainExpToTarget(skill: Skill, target: ExpTarget, expEach: Option[Exp])
 }
 

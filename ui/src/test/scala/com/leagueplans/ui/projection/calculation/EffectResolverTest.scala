@@ -46,8 +46,15 @@ final class EffectResolverTest extends AnyFreeSpec with Matchers {
           .stats(Skill.Attack) shouldBe Exp(1200)
       }
 
-      "gains exactly what reaches it with no exp each" in {
+      "gains the least that reaches it with no exp each" in {
         resolver(5).resolve(player, toLevel(10, None)).stats(Skill.Attack) shouldBe Exp(1154)
+        // 27.7 base xp, as 27.6 comes to 82.8 at 3× and level 2 is 83
+        resolver(3).resolve(player, toLevel(2, None)).stats(Skill.Attack) shouldBe Exp.tenths(831)
+      }
+
+      "stops at 200M exp, though the least that reaches it would pass it" in {
+        val toMax = Effect.GainExpToTarget(Skill.Attack, ExpTarget.AtExp(Exp.max), None)
+        resolver(3).resolve(player, toMax).stats(Skill.Attack) shouldBe Exp.max
       }
 
       "gains nothing once it's reached" in {

@@ -63,12 +63,16 @@ final class ExpGainTest extends AnyFreeSpec with Matchers with EitherValues {
         gain(actions = "500", each = "83", target = "2").value.base shouldBe Exp(83)
       }
 
-      "gains exactly the exp that reaches it when there's no exp each, rounded up" in {
+      "gains the least exp that reaches it when there's no exp each" in {
         // Level 10 needs 1,154 exp
         gain(target = "10", current = Exp(154)).value.base shouldBe Exp(1000)
         gain(target = "10", current = Exp(154), multiplier = 5).value.base shouldBe Exp(200)
+      }
+
+      "passes it when no base exp comes to exactly what it needs" in {
+        // 83 exp to level 2, but base exp comes in tenths, so at 3× it's gained 0.3 at a time
         val result = gain(target = "2", multiplier = 3).value
-        result.gained.raw should be >= Exp(83).raw
+        (result.base, result.gained) shouldBe (Exp.tenths(277), Exp.tenths(831))
       }
 
       "accepts a level that's already reached, saying that it gains nothing" in {
@@ -122,6 +126,9 @@ final class ExpGainTest extends AnyFreeSpec with Matchers with EitherValues {
     "refuses a gain that would pass 200M exp" in {
       gain(actions = "1000", each = "1000000") shouldBe a[Left[Problem.Invalid, ?]]
       gain(each = "150000000", current = Exp(100000000)) shouldBe a[Left[Problem.Invalid, ?]]
+      // Past what an Int holds in tenths
+      gain(each = "500000000") shouldBe a[Left[Problem.Invalid, ?]]
+      gain(each = "500000000", target = "10") shouldBe a[Left[Problem.Invalid, ?]]
     }
   }
 }
