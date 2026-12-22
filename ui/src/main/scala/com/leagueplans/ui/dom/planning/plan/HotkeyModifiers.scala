@@ -33,16 +33,19 @@ object HotkeyModifiers {
 
   /** D shows or hides the step details */
   def detailsToggle(enabled: Signal[Boolean], toggle: () => Unit): Binder.Base =
-    keyUps(enabled)
-      .filterNot(shouldIgnore)
-      .filter(event => !event.ctrlKey && !event.metaKey && !event.altKey)
+    singleKeyPresses(enabled)
       .filter(_.key.toLowerCase == "d") --> (_ => toggle())
 
   private def keyDowns(enabled: Signal[Boolean]): EventStream[KeyboardEvent] =
     L.documentEvents(_.onKeyDown).compose(whileEnabled(enabled))
 
-  private def keyUps(enabled: Signal[Boolean]): EventStream[KeyboardEvent] =
-    L.documentEvents(_.onKeyUp).compose(whileEnabled(enabled))
+  /** Presses of a key on its own, once each however long it's held. Shortcuts listen for the press
+    * rather than the release, since a key pressed in a text box can be released outside it: when
+    * typing quickly, Enter can close the box before the last letter is let go. */
+  private def singleKeyPresses(enabled: Signal[Boolean]): EventStream[KeyboardEvent] =
+    keyDowns(enabled)
+      .filterNot(shouldIgnore)
+      .filter(event => !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey)
 
   private def whileEnabled(enabled: Signal[Boolean])(events: EventStream[KeyboardEvent]): EventStream[KeyboardEvent] =
     events.withCurrentValueOf(enabled).collect { case (event, true) => event }
@@ -121,15 +124,20 @@ object HotkeyModifiers {
     editDescription: Step.ID => Unit,
     rowSelection: RowSelection
   ): Binder.Base =
-    keyUps(enabled)
-      .filterNot(shouldIgnore)
-      .map(_.key)
-      .compose(_.withCurrentValueOf(focusSignal)) --> {
-        case ("n" | "N", focus) => newStepDraft.open(focus)
-        case ("e" | "E", Some(step)) => editDescription(step)
-        case (KeyValue.Delete | KeyValue.Backspace, _) if rowSelection.send(RowSelection.Command.Delete) => ()
-        case (KeyValue.Delete | KeyValue.Backspace, Some(step)) => stepDeleter.delete(step)
-        case _ => /* Do nothing */
+    singleKeyPresses(enabled)
+      .compose(_.withCurrentValueOf(focusSignal)) --> { (event, focus) =>
+        (event.key, focus) match {
+          case ("n" | "N", focus) =>
+            // The text box takes the focus straight away, so the letter would be typed into it
+            event.preventDefault()
+            newStepDraft.open(focus)
+          case ("e" | "E", Some(step)) =>
+            event.preventDefault()
+            editDescription(step)
+          case (KeyValue.Delete | KeyValue.Backspace, _) if rowSelection.send(RowSelection.Command.Delete) => ()
+          case (KeyValue.Delete | KeyValue.Backspace, Some(step)) => stepDeleter.delete(step)
+          case _ => /* Do nothing */
+        }
       }
 
   /** Enter edits the selected effect or requirement's amount. Enter on a button or a step keeps
