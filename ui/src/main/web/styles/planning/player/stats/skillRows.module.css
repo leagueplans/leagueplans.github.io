@@ -83,8 +83,8 @@ button.row:hover, button.row:focus-visible {
 .gainFill {
   background: repeating-linear-gradient(
     135deg,
-    color-mix(in srgb, var(--c) 78%, #fff) 0 3px,
-    color-mix(in srgb, var(--c) 88%, #fff) 3px 6px
+    color-mix(in srgb, var(--c) 88%, #fff) 0 3px,
+    color-mix(in srgb, var(--c) 94%, #fff) 3px 6px
   );
   box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.25);
 }
@@ -188,7 +188,7 @@ button.row:hover, button.row:focus-visible {
 
 .gain {
   overflow: hidden;
-  color: rgba(255, 255, 255, 0.72);
+  color: rgba(255, 255, 255, 0.92);
   font-size: 0.7rem;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -213,13 +213,13 @@ button.row:hover, button.row:focus-visible {
 }
 
 .nextAmount small {
-  color: rgba(255, 255, 255, 0.72);
+  color: rgba(255, 255, 255, 0.92);
   font-size: 0.7rem;
   font-weight: 500;
 }
 
 .nextLabel {
-  color: rgba(255, 255, 255, 0.72);
+  color: rgba(255, 255, 255, 0.92);
   font-size: 0.7rem;
   white-space: nowrap;
 }
