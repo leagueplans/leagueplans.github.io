@@ -24,12 +24,6 @@ final case class Stats(raw: Map[Skill, Exp]) {
       .map(Level.of(_).raw)
       .sum
 
-  lazy val totalExp: Exp =
-    Skill
-      .values
-      .map(apply)
-      .reduce(_ + _)
-
   lazy val combatLevel: Double = {
     val attack = Level.of(this(Attack)).raw
     val strength = Level.of(this(Strength)).raw
