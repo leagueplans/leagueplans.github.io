@@ -45,7 +45,15 @@ final class StepErrorFinder(settings: Plan.Settings, initialPlayer: Player, reso
   private val maybeLeague = settings.maybeLeaguePointScoring.map(_.league)
   private type Acc = (Map[Step.ID, List[StepError]], Map[Effect, Step.ID], Map[Step.ID, Int], Player)
   private val looping = StepLooping[Acc](resolver, cache, _._4)
+  // Most edits are to a step some way into the plan, and everything before it stays as it was
+  private val checkpoints = ForestFolder.Checkpoints[Step, Step.ID, Acc](playsTheSame)
 
+  /** Whether two versions of a step differ only in what doesn't affect how the plan plays out */
+  private def playsTheSame(a: Step, b: Step): Boolean =
+    a == b || a.deepCopy(description = b.description, location = b.location) == b
+
+  /** Keeps its progress, so that finding a plan's errors again after a change is quicker the later
+    * in the plan the change is. Abort the last search before starting another. */
   def findAsync(
     forest: Forest[Step.ID, Step],
     signal: dom.AbortSignal
@@ -54,7 +62,8 @@ final class StepErrorFinder(settings: Plan.Settings, initialPlayer: Player, reso
       forest,
       (Map.empty[Step.ID, List[StepError]], Map.empty[Effect, Step.ID], Map.empty[Step.ID, Int], initialPlayer),
       signal,
-      looping
+      looping,
+      checkpoints = Some(checkpoints)
     ) { case ((errors, completionOwners, processedReps, player), step, reps) =>
       val priorReps = processedReps.getOrElse(step.id, 0)
       val newProcessedReps = processedReps + (step.id -> (priorReps + reps))
@@ -79,7 +88,7 @@ final class StepErrorFinder(settings: Plan.Settings, initialPlayer: Player, reso
       val loopErrors = loops.flatMap((id, runs) => forest.get(id).map(step => id -> loopProblems(step, runs)))
       val conflicts = forest.nodes.map((id, step) => id -> targetConflicts(step)).filter(_._2.nonEmpty)
       Findings(
-        errors = (errors.keySet ++ loopErrors.keySet ++ conflicts.keySet).flatMap(id =>
+        errors = (errors.keySet ++ loopErrors.keySet ++ conflicts.keySet).iterator.flatMap(id =>
           Option(loopErrors.getOrElse(id, List.empty) ++ conflicts.getOrElse(id, List.empty) ++ errors.getOrElse(id, List.empty))
             .filter(_.nonEmpty)
             .map(id -> _)
@@ -89,7 +98,6 @@ final class StepErrorFinder(settings: Plan.Settings, initialPlayer: Player, reso
         endTime = elapsed.getOrElse(Duration.Zero)
       )
     })
-
 
   /** Names where each pass was played, by the repetitions of the steps around it that repeat */
   private def placed(
