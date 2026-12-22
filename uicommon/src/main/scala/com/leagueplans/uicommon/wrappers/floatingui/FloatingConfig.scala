@@ -3,6 +3,8 @@ package com.leagueplans.uicommon.wrappers.floatingui
 import com.leagueplans.uicommon.facades.floatingui.*
 import com.raquo.laminar.api.L
 
+import scala.scalajs.js
+
 object FloatingConfig {
   final case class Arrow(size: Double, padding: Option[Padding] = None)
 
@@ -52,7 +54,7 @@ final case class FloatingConfig(
   anchor: Option[L.Element] = None,
   placement: Option[Placement] = None,
   offset: Option[Double | OffsetOptions] = None,
-  flip: Option[FlipOptions] = None,
+  flip: Option[FlipOptions | js.Function1[MiddlewareState, FlipOptions]] = None,
   shift: Option[ShiftOptions] = None,
   arrow: Option[FloatingConfig.Arrow] = None,
   fadeIn: Boolean = true

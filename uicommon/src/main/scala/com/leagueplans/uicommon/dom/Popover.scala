@@ -1,6 +1,6 @@
 package com.leagueplans.uicommon.dom
 
-import com.leagueplans.uicommon.facades.floatingui.{Boundary, FlipOptions, OffsetOptions, Placement, ShiftOptions}
+import com.leagueplans.uicommon.facades.floatingui.{Boundary, FlipOptions, MiddlewareState, OffsetOptions, Placement, Rect, ShiftOptions}
 import com.leagueplans.uicommon.utils.laminar.LaminarOps.onKey
 import com.leagueplans.uicommon.wrappers.floatingui.{Floating, FloatingConfig}
 import com.raquo.airstream.core.{Observer, Signal}
@@ -9,6 +9,7 @@ import com.raquo.laminar.api.{L, enrichSource, eventPropToProcessor}
 import org.scalajs.dom.{Element, KeyValue}
 
 import scala.scalajs.js
+import scala.scalajs.js.JSConverters.JSRichOption
 import scala.scalajs.js.annotation.JSImport
 
 /** A card anchored to an element, such as the card that opens beside an item. One card is open
@@ -31,6 +32,22 @@ object Popover {
 
   private final case class Open(anchor: Element, card: L.HtmlElement)
 
+  /** The space between a card and its anchor */
+  private def gap(below: Boolean): Double =
+    if (below) 4 else 8
+
+  /** Whether a card fits on either side of its anchor without leaving the boundary. Everything is
+    * measured along the axis that the card opens on.
+    *
+    * @param size the card's size, with the gap between it and the anchor
+    */
+  private[dom] def fitsWithin(
+    boundary: (start: Double, end: Double),
+    anchor: (start: Double, end: Double),
+    size: Double
+  ): Boolean =
+    anchor.end + size <= boundary.end || anchor.start - size >= boundary.start
+
   @js.native @JSImport("/styles/common/popover.module.css", JSImport.Default)
   private object Styles extends js.Object {
     val container: String = js.native
@@ -47,7 +64,9 @@ final class Popover private[Popover](status: Var[Option[Popover.Open]]) {
     * clicks outside it doesn't see the click that opened it.
     *
     * @param boundary the area the card should prefer to stay within, such as the column the
-    *                 anchor sits in, so that the card doesn't cover the rest of the page
+    *                 anchor sits in, so that the card doesn't cover the rest of the page. It's
+    *                 ignored where it has no room for the card on either side of the anchor, so
+    *                 that the card isn't pushed off the page instead.
     * @param below whether to open below the anchor rather than beside it
     * @param alignStart whether a card opened below the anchor lines up with the anchor's left
     *                   edge, rather than its right
@@ -89,10 +108,14 @@ final class Popover private[Popover](status: Var[Option[Popover.Open]]) {
     below: Boolean,
     alignStart: Boolean
   ): L.HtmlElement = {
-    val flipBoundary: js.UndefOr[Boundary] = maybeBoundary match {
-      case Some(element) => element
-      case None => js.undefined
-    }
+    // Worked out each time the card is placed, as it depends on the card's size
+    def flipBoundary(card: Rect): js.UndefOr[Boundary] =
+      maybeBoundary.filter { element =>
+        val area = element.getBoundingClientRect()
+        val target = anchor.getBoundingClientRect()
+        if (below) Popover.fitsWithin((area.top, area.bottom), (target.top, target.bottom), card.height + Popover.gap(below))
+        else Popover.fitsWithin((area.left, area.right), (target.left, target.right), card.width + Popover.gap(below))
+      }.orUndefined
     val config =
       FloatingConfig(
         placement = Some(
@@ -100,14 +123,14 @@ final class Popover private[Popover](status: Var[Option[Popover.Open]]) {
           else if (alignStart) Placement.bottomStart
           else Placement.bottomEnd
         ),
-        offset = Some(new OffsetOptions { mainAxis = if (below) 4 else 8 }),
-        flip = Some(new FlipOptions {
+        offset = Some(new OffsetOptions { mainAxis = Popover.gap(below) }),
+        flip = Some((state: MiddlewareState) => new FlipOptions {
           fallbackPlacements = js.Array(
             if (!below) Placement.leftStart
             else if (alignStart) Placement.topStart
             else Placement.topEnd
           )
-          boundary = flipBoundary
+          boundary = flipBoundary(state.rects.floating)
         }),
         shift = Some(new ShiftOptions { padding = 8 }),
         fadeIn = false
