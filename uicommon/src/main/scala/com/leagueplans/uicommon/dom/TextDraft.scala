@@ -1,5 +1,6 @@
 package com.leagueplans.uicommon.dom
 
+import com.leagueplans.uicommon.utils.dom.InputMethod
 import com.raquo.airstream.core.{Observer, Signal}
 import com.raquo.airstream.state.Var
 import com.raquo.laminar.api.{L, eventPropToProcessor, seqToModifier}
@@ -46,6 +47,7 @@ final class TextDraft[T](
       L.aria.invalid <-- status.map(s => if (s.exists(_.isLeft)) "true" else "false"),
       L.onKeyDown --> { event =>
         event.key match {
+          case _ if InputMethod.isUsing(event) => ()
           case KeyValue.Enter =>
             event.preventDefault()
             event.stopPropagation()

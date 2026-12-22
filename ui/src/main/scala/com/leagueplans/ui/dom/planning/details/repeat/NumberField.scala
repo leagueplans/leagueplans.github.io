@@ -1,6 +1,7 @@
 package com.leagueplans.ui.dom.planning.details.repeat
 
 import com.leagueplans.uicommon.dom.form.SelectOnClick
+import com.leagueplans.uicommon.utils.dom.InputMethod
 import com.raquo.airstream.core.{Observer, Signal}
 import com.raquo.airstream.state.Var
 import com.raquo.laminar.api.{L, eventPropToProcessor}
@@ -43,6 +44,7 @@ final class NumberField[T](
       L.aria.invalid <-- error.map(e => if (e.nonEmpty) "true" else "false"),
       L.onKeyDown --> { event =>
         event.key match {
+          case _ if InputMethod.isUsing(event) => ()
           case KeyValue.Enter =>
             event.preventDefault()
             commit(enter = true)

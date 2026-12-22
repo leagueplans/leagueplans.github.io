@@ -6,6 +6,7 @@ import com.leagueplans.ui.dom.planning.details.repeat.ConditionDefaults.{OwnItem
 import com.leagueplans.ui.model.player.Player
 import com.leagueplans.ui.model.player.item.{Depository, ItemMatcher, ItemStack}
 import com.leagueplans.ui.model.player.skill.Level
+import com.leagueplans.uicommon.utils.dom.InputMethod
 import com.leagueplans.uicommon.utils.scala.IntOps.withCommas
 import com.raquo.airstream.core.Signal
 import com.raquo.airstream.state.Var
@@ -179,6 +180,7 @@ object ConditionPicker {
       L.inContext(node =>
         L.onKeyDown --> { event =>
           event.key match {
+            case _ if InputMethod.isUsing(event) => ()
             case KeyValue.ArrowDown =>
               event.preventDefault()
               move(1, node.ref)
