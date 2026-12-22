@@ -45,5 +45,26 @@ final class StatsTest extends CodecSpec {
           Array[Byte](0b1000) ++ exp2Enc
       )
     }
+
+    "working out the combat level" - {
+      def test(expected: Double)(levels: (Skill, Int)*): Assertion =
+        Stats(levels.map((skill, level) => skill -> Level(level).bound)*).combatLevel shouldEqual (expected +- 0.0001)
+
+      "of a new account" in test(3.4)(Skill.Hitpoints -> 10)
+
+      "of a maxed account" in test(126.1)(Skill.combats.toList.map(_ -> 99)*)
+
+      "rounds down half of the prayer level" in {
+        test(3.65)(Skill.Hitpoints -> 10, Skill.Prayer -> 3): Unit
+        test(3.9)(Skill.Hitpoints -> 10, Skill.Prayer -> 4)
+      }
+
+      // One and a half times 75 is 112.5, which would give 40.0625
+      "rounds down one and a half times the ranged level" in
+        test(39.9)(Skill.Hitpoints -> 13, Skill.Ranged -> 75)
+
+      "rounds down one and a half times the magic level" in
+        test(39.9)(Skill.Hitpoints -> 13, Skill.Magic -> 75)
+    }
   }
 }
