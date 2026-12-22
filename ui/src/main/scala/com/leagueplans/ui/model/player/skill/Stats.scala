@@ -41,8 +41,9 @@ final case class Stats(raw: Map[Skill, Exp]) {
 
     val base = 0.25 * (defence + hitpoints + Math.floor(prayer / 2.0))
     val melee = attack + strength
-    val range = ranged * 3.0 / 2.0
-    val mage = magic * 3.0 / 2.0
+    // The game rounds these down, as it does half of the prayer level
+    val range = Math.floor(ranged * 3 / 2.0)
+    val mage = Math.floor(magic * 3 / 2.0)
 
     base + (13.0 / 40.0 * Math.max(Math.max(melee.toDouble, range), mage))
   }
