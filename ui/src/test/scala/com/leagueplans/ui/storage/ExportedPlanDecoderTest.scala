@@ -49,6 +49,7 @@ final class ExportedPlanDecoderTest extends AnyFreeSpec with Matchers with Eithe
     val stray = Step.ID.fromString("stray")
     exported.copy(mappings = Encoder.encode(StepMappings(plan.steps.toChildren + (stray -> List.empty), plan.steps.roots)))
   }
+  private val withUnreadableStep = exportAfter(steps => run(steps.replaceFileContent(s"${child.id}.bin", "Not a step")).value: Unit)
   private val withMissingStep = exportAfter(steps => run(steps.removeFile(s"${child.id}.bin")).value)
 
   "ExportedPlanDecoder" - {
@@ -69,6 +70,7 @@ final class ExportedPlanDecoderTest extends AnyFreeSpec with Matchers with Eithe
 
     "still refuses a structure that isn't a tree of steps" in {
       val cyclic = Encoder.encode(StepMappings(Map(parent.id -> List(child.id), child.id -> List(parent.id)), List.empty))
+      run(ExportedPlanDecoder.decode(exportAfter(_ => ()).copy(mappings = cyclic))) shouldBe a[Left[?, ?]]
       run(ExportedPlanDecoder.decodeImport(exportAfter(_ => ()).copy(mappings = cyclic))) shouldBe a[Left[?, ?]]
     }
 
@@ -80,6 +82,11 @@ final class ExportedPlanDecoderTest extends AnyFreeSpec with Matchers with Eithe
     "refuses a plan with a step missing, which couldn't be opened once it was saved again" in {
       run(ExportedPlanDecoder.decode(withMissingStep)) shouldBe a[Left[?, ?]]
       run(ExportedPlanDecoder.decodeImport(withMissingStep)) shouldBe a[Left[?, ?]]
+    }
+
+    "refuses a plan with a step that can't be read, rather than leave the step out" in {
+      run(ExportedPlanDecoder.decode(withUnreadableStep)) shouldBe a[Left[?, ?]]
+      run(ExportedPlanDecoder.decodeImport(withUnreadableStep)) shouldBe a[Left[?, ?]]
     }
   }
 }
