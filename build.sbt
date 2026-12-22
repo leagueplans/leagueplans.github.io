@@ -8,6 +8,9 @@ ThisBuild / scalacOptions ++= List(
   "-encoding", "utf-8",
   "-feature",
   "-unchecked",
+  "-Wenum-comment-discard",
+  "-Wimplausible-patterns",
+  "-Wrecurse-with-default",
   "-Wsafe-init",
   "-Wunused:all",
   "-Wvalue-discard"
