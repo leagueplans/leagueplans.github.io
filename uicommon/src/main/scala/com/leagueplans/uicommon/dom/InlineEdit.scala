@@ -1,5 +1,6 @@
 package com.leagueplans.uicommon.dom
 
+import com.leagueplans.uicommon.utils.dom.InputMethod
 import com.leagueplans.uicommon.utils.laminar.EventProcessorOps.handledWith
 import com.raquo.airstream.core.{EventStream, Observer, Signal}
 import com.raquo.laminar.api.{L, enrichSource, eventPropToProcessor}
@@ -53,6 +54,7 @@ object InlineEdit {
             L.inContext(node =>
               L.onKeyDown.compose(_.withCurrentValueOf(value)) --> { (event, original) =>
                 val by = event.key match {
+                  case _ if InputMethod.isUsing(event) => 0
                   case KeyValue.ArrowUp => 1
                   case KeyValue.ArrowDown => -1
                   case _ => 0

@@ -1,5 +1,6 @@
 package com.leagueplans.uicommon.utils.laminar
 
+import com.leagueplans.uicommon.utils.dom.InputMethod
 import com.leagueplans.uicommon.wrappers.animation.Animation
 import com.raquo.laminar.api.{Laminar, eventPropToProcessor}
 import com.raquo.laminar.defs.eventProps.GlobalEventProps
@@ -8,8 +9,9 @@ import org.scalajs.dom.*
 
 object LaminarOps {
   extension (self: GlobalEventProps) {
+    /** Presses of a key, apart from those that an input method is using */
     def onKey(key: String): EventProcessor[KeyboardEvent, KeyboardEvent] =
-      self.onKeyDown.filter(_.key == key)
+      self.onKeyDown.filter(event => event.key == key && !InputMethod.isUsing(event))
   }
   
   extension (self: Laminar) {

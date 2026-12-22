@@ -1,6 +1,7 @@
 package com.leagueplans.ui.dom.planning.player.item
 
 import com.leagueplans.ui.model.plan.ItemQuantity
+import com.leagueplans.uicommon.utils.dom.InputMethod
 import com.raquo.airstream.core.Observer
 import com.raquo.laminar.api.{L, eventPropToProcessor}
 import org.scalajs.dom.KeyValue
@@ -13,6 +14,7 @@ object AmountStepKeys {
     L.inContext(node =>
       L.onKeyDown --> { event =>
         val by = event.key match {
+          case _ if InputMethod.isUsing(event) => 0
           case KeyValue.ArrowUp => 1
           case KeyValue.ArrowDown => -1
           case _ => 0

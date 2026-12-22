@@ -3,6 +3,7 @@ package com.leagueplans.ui.dom.planning.plan
 import com.leagueplans.ui.dom.planning.forest.Forester
 import com.leagueplans.ui.model.common.forest.Forest
 import com.leagueplans.ui.model.plan.Step
+import com.leagueplans.uicommon.utils.dom.InputMethod
 import com.raquo.airstream.core.Signal
 import com.raquo.airstream.state.{StrictSignal, Var}
 import com.raquo.laminar.api.{L, eventPropToProcessor, textToTextNode}
@@ -71,6 +72,7 @@ final class NewStepDraft(forester: Forester[Step.ID, Step]) {
     // Enter, for example, toggles the step's focus and cancels the new line from Shift+Enter.
     event.stopPropagation()
     val action: Option[() => Unit] = event.key match {
+      case _ if InputMethod.isUsing(event) => None
       // Shift+Enter is left to the box, which starts a new line
       case KeyValue.Enter if !event.shiftKey => Some(() => add())
       case KeyValue.Escape => Some(() => close())

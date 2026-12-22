@@ -2,6 +2,7 @@ package com.leagueplans.ui.dom.planning.details
 
 import com.leagueplans.ui.dom.planning.forest.Forester
 import com.leagueplans.ui.model.plan.Step
+import com.leagueplans.uicommon.utils.dom.InputMethod
 import com.raquo.airstream.core.{EventStream, Signal}
 import com.raquo.laminar.api.{L, enrichSource, eventPropToProcessor, seqToModifier}
 import org.scalajs.dom.{HTMLTextAreaElement, KeyValue}
@@ -33,6 +34,7 @@ object DescriptionField {
           L.onInput --> (_ => fitHeight(ctx.ref)),
           L.onKeyDown.compose(_.withCurrentValueOf(description)) --> { (event, current) =>
             event.key match {
+              case _ if InputMethod.isUsing(event) => ()
               case KeyValue.Enter if !event.shiftKey =>
                 event.preventDefault()
                 ctx.ref.blur()

@@ -10,6 +10,7 @@ import com.leagueplans.uicommon.dom.Tooltip
 import com.leagueplans.uicommon.facades.floatingui.Placement
 import com.leagueplans.uicommon.facades.fontawesome.freesolid.FreeSolid
 import com.leagueplans.uicommon.utils.laminar.FontAwesome
+import com.leagueplans.uicommon.utils.laminar.LaminarOps.onKey
 import com.leagueplans.uicommon.utils.scala.IntOps.withCommas
 import com.leagueplans.uicommon.wrappers.floatingui.FloatingConfig
 import com.raquo.airstream.core.Signal
@@ -148,8 +149,8 @@ object BankFooter {
       AmountStepKeys(),
       L.inContext(node =>
         List(
-          L.onKeyDown.filter(_.key == KeyValue.Enter) --> (_ => node.ref.blur()),
-          L.onKeyDown.filter(_.key == KeyValue.Escape) --> { event =>
+          L.onKey(KeyValue.Enter) --> (_ => node.ref.blur()),
+          L.onKey(KeyValue.Escape) --> { event =>
             event.stopPropagation()
             node.ref.value = ""
             node.ref.blur()
