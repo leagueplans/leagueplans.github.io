@@ -134,7 +134,9 @@ object ItemEffects {
   private def change(player: Player, kind: Depository.Kind, item: Item.ID, noted: Boolean, by: Int): Player = {
     val depository = player.get(kind)
     val key = (item, noted)
-    val updated = depository.count(item, noted) + by
+    // Added as Longs, since two large stacks could pass what an Int holds, which is also the most
+    // the game lets a stack hold
+    val updated = (depository.count(item, noted).toLong + by).min(Int.MaxValue).toInt
     val contents = if (updated <= 0) depository.contents - key else depository.contents + (key -> updated)
     player.copy(depositories = player.depositories + (kind -> depository.copy(contents = contents)))
   }

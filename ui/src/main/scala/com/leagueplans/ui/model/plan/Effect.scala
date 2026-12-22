@@ -71,9 +71,9 @@ object Effect {
   }
 
   extension (gain: GainExp) {
-    /** The exp before the multiplier */
+    /** The exp before the multiplier, up to the most a skill can have */
     def baseExp: Exp =
-      gain.expEach * gain.actions
+      Exp.tenths((gain.expEach.raw.toLong * gain.actions).min(Exp.max.raw).toInt)
   }
 
   given Encoder[Effect] = Encoder.derived
