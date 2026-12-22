@@ -36,14 +36,7 @@ object AddResults {
       L.cls(Styles.results),
       L.p(
         L.cls(Styles.summary),
-        L.text <-- matches.map(matches =>
-          matches.size match {
-            case 0 => "No items match."
-            case 1 => "Add to the inventory: 1 item matches."
-            case n if n <= limit => s"Add to the inventory: $n items match."
-            case n => s"Add to the inventory: $n items match, showing the first $limit."
-          }
-        )
+        L.text <-- Signal.combine(matches.map(_.size), itemCards.addsTo).map(summary)
       ),
       L.ol(
         L.cls(Styles.tiles),
@@ -52,6 +45,20 @@ object AddResults {
         )
       )
     )
+  }
+
+  /** @param target where the add card is set to put items, which is remembered between them */
+  private[bank] def summary(matches: Int, target: Depository.Kind): String = {
+    val place = target match {
+      case Depository.Kind.Bank => "bank"
+      case _ => "inventory"
+    }
+    matches match {
+      case 0 => "No items match."
+      case 1 => s"Add to the $place: 1 item matches."
+      case n if n <= limit => s"Add to the $place: $n items match."
+      case n => s"Add to the $place: $n items match, showing the first $limit."
+    }
   }
 
   /** A tile with the item's icon and name, and its variant beneath. The examine text and held
