@@ -253,21 +253,27 @@ object RepeatRow {
         )
       }
 
+    // Each step has rows of its own, so that text that can't be read stays with the step it was typed for
     val savedRows =
-      group.map(_._1.fold(List.empty)(_._1).zipWithIndex).split((leaf, index) => (index, kind(leaf))) {
-        (key, initialAndIndex, leafAndIndex) =>
-          val (index, initial) = (key._1, initialAndIndex._1)
-          val replace = Observer[Leaf](leaf => editGroup((leaves, c, max) => (leaves.updated(index, leaf), c, max)))
+      Signal.combine(stepID, group).map { case (id, (group, _)) =>
+        group.fold(List.empty)(_._1).zipWithIndex.map((leaf, index) => (id, index, leaf))
+      }.split((id, index, leaf) => (id, index, kind(leaf))) {
+        case ((id, index, _), (_, _, initial), row) =>
+          val leaf = row.map(_._3)
+          // The box can save as it goes, by when another step can have the focus
+          def edit(f: (List[Leaf], Combinator, Option[Int]) => (List[Leaf], Combinator, Option[Int])): Unit =
+            if (current.exists(_.id == id)) editGroup(f)
+          val replace = Observer[Leaf](leaf => edit((leaves, c, max) => (leaves.updated(index, leaf), c, max)))
           ConditionRow(
             initial,
-            leafAndIndex.map(_._1),
+            leaf,
             isDraft = false,
             cache.items,
             onChange = replace,
             onCommit = replace,
-            onRemove = () => editGroup((leaves, c, max) => (leaves.patch(index, Nil, 1), c, max)),
+            onRemove = () => edit((leaves, c, max) => (leaves.patch(index, Nil, 1), c, max)),
             subjectPicker(replace.onNext),
-            problemsOf(leafAndIndex.map(_._1)),
+            problemsOf(leaf),
             popover
           )
       }
@@ -331,21 +337,22 @@ object RepeatRow {
           L.children <-- draftRows,
           L.child.maybe <-- Signal.combine(stepSignal, limitDraft.signal).map((step, draft) =>
             step.repetitions match {
-              case Repetitions.Until(_, Some(_)) => Some(false)
-              case Repetitions.Until(_, None) if draft.contains(step.id) => Some(true)
+              case Repetitions.Until(_, Some(_)) => Some((step.id, false))
+              case Repetitions.Until(_, None) if draft.contains(step.id) => Some((step.id, true))
               case _ => None
             }
-          ).distinct.map(_.map(isDraft =>
+          ).distinct.map(_.map((id, isDraft) =>
             ConditionRow.limit(
               stepSignal.map(_.repetitions match {
                 case Repetitions.Until(_, Some(max)) => max.toString
                 case _ => ""
               }),
               isDraft,
-              onCommit = max => {
-                if (max.nonEmpty) limitDraft.set(None)
-                editGroup((leaves, c, _) => (leaves, c, max))
-              },
+              onCommit = max =>
+                if (current.exists(_.id == id)) {
+                  if (max.nonEmpty) limitDraft.set(None)
+                  editGroup((leaves, c, _) => (leaves, c, max))
+                },
               onRemove = () => {
                 limitDraft.set(None)
                 if (!isDraft) editGroup((leaves, c, _) => (leaves, c, None))
