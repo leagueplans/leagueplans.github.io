@@ -55,8 +55,8 @@ object LeaguesVI extends Mode.League {
           base = 5.0,
           thresholds = List(
             8.0 -> ExpMultiplier.Condition.LeaguePoints(600),
-            12.0 -> ExpMultiplier.Condition.LeaguePoints(5200),
-            16.0 -> ExpMultiplier.Condition.LeaguePoints(16500),
+            12.0 -> ExpMultiplier.Condition.LeaguePoints(2600),
+            16.0 -> ExpMultiplier.Condition.LeaguePoints(8500),
           )
         ),
         ExpMultiplier(
