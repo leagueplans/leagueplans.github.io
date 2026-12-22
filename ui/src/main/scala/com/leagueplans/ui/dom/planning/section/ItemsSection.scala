@@ -15,8 +15,9 @@ import scala.scalajs.js
 import scala.scalajs.js.annotation.JSImport
 
 /** The bank sits on the left, taking the space that equipment and the inventory leave it on the
-  * right at their in-game sizes. It's as tall as its contents, from the inventory's height up to
-  * the view's, and then scrolls on its own. Clicking any stack opens its card.
+  * right at their in-game sizes. In a narrow section, they go beneath it instead. The bank is as
+  * tall as its contents, from the inventory's height up to the view's, and then scrolls on its
+  * own. Clicking any stack opens its card.
   *
   * Stacks can be dragged between the panels, and shift-clicked to move a whole stack.
   *
@@ -54,9 +55,10 @@ object ItemsSection {
 
     val depositInventory = ItemActions.depositInventory(_, ctx.cache.items)
 
-    // The outer element is the section's scroller, which scrolls when the view is too short or
-    // narrow for the layout's minimum size
+    // The outer element is the section's scroller, which scrolls when the view is too short for
+    // the layout's minimum size
     L.div(
+      L.cls(Styles.section),
       L.div(
         L.cls(Styles.layout),
         L.onMountUnmountCallback(ctx => section = Some(ctx.thisNode.ref), _ => section = None),
@@ -105,6 +107,7 @@ object ItemsSection {
 
   @js.native @JSImport("/styles/planning/section/itemsSection.module.css", JSImport.Default)
   private object Styles extends js.Object {
+    val section: String = js.native
     val layout: String = js.native
     val worn: String = js.native
     val equipment: String = js.native

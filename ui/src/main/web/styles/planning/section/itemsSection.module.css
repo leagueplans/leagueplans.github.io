@@ -1,3 +1,8 @@
+/* The panels lay themselves out by the section's width */
+.section {
+  container-type: inline-size;
+}
+
 /* As tall as the taller of the two sides, up to the section's height. The bank stretches to
    match, so an empty bank lines up with the bottom of the inventory, and a fuller one grows
    until it fills the view and then scrolls. */
@@ -15,10 +20,16 @@
 /* The equipment and inventory panels share the column's width */
 .worn {
   flex: none;
+  align-self: flex-start;
 
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
+
+  /* When the section scrolls, this keeps its usual gap beneath the inventory. The margin stops it
+     from adding to the layout's height. */
+  padding-bottom: 0.5rem;
+  margin-bottom: -0.5rem;
 }
 
 .worn > .equipment,
@@ -35,4 +46,33 @@
   height: auto;
   max-height: none;
   min-height: 0;
+}
+
+/* Too narrow for the bank to have the others beside it, so they go beneath it, next to each other.
+   The bank gives up height first, and then the section scrolls. The widths here leave room for the
+   section's scrollbar. */
+@container (width < 33.5rem) {
+  .layout {
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .layout > .bank {
+    flex: 0 1 auto;
+    min-width: 0;
+    min-height: 18rem;
+  }
+
+  .worn {
+    flex-direction: row;
+    align-self: center;
+  }
+}
+
+/* Too narrow for equipment and the inventory to be next to each other, so they share a column's
+   width, as they do beside the bank */
+@container (width < 23.5rem) {
+  .worn {
+    flex-direction: column;
+  }
 }

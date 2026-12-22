@@ -29,7 +29,7 @@ object DOM {
 
   // https://github.com/floating-ui/floating-ui/blob/d729054f1ebcf1d7c3e85c0967d455f816985671/packages/dom/src/middleware.ts#L81
   @js.native @JSImport("@floating-ui/dom", "flip")
-  def flip(options: FlipOptions): Middleware = js.native
+  def flip(options: FlipOptions | js.Function1[MiddlewareState, FlipOptions]): Middleware = js.native
 
   // https://github.com/floating-ui/floating-ui/blob/d729054f1ebcf1d7c3e85c0967d455f816985671/packages/dom/src/middleware.ts#L54
   @js.native @JSImport("@floating-ui/dom", "offset")
