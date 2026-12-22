@@ -2,7 +2,7 @@ package com.leagueplans.ui.projection.calculation
 
 import com.leagueplans.ui.model.common.forest.Forest
 import com.leagueplans.ui.model.plan.Effect
-import com.leagueplans.ui.model.plan.Effect.{CompleteDiaryTask, CompleteGridTile, CompleteLeagueTask}
+import com.leagueplans.ui.model.plan.Effect.{CompleteDiaryTask, CompleteGridTile, CompleteLeagueTask, CompleteQuest}
 import com.leagueplans.ui.model.plan.{ExpTarget, Plan, Repetitions, Step, StopCondition}
 import com.leagueplans.ui.model.player.{Cache, Player}
 import com.leagueplans.ui.projection.calculation.StepErrorFinder.Findings
@@ -178,7 +178,7 @@ final class StepErrorFinder(settings: Plan.Settings, initialPlayer: Player, reso
     owners: Map[Effect, Step.ID]
   ): Map[Effect, Step.ID] =
     effect match {
-      case _: CompleteLeagueTask | _: CompleteDiaryTask | _: CompleteGridTile if !owners.contains(effect) =>
+      case _: CompleteQuest | _: CompleteLeagueTask | _: CompleteDiaryTask | _: CompleteGridTile if !owners.contains(effect) =>
         owners + (effect -> stepId)
       case _ => owners
     }
