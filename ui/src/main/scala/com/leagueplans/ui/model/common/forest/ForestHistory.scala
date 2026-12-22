@@ -101,11 +101,18 @@ final case class ForestHistory[ID, T](
     for {
       _ <- Option.when(Slice.capture(current, entry.touched) == from)(())
       target = Slice.patch(current, to)
-      // The checks below should always pass when the current forest matches the starting slice
-      if isConsistent(target)
+      // The checks below should always pass when the current forest matches the starting slice,
+      // unless the forest already had faults, such as a saved plan that lists a step twice. Those
+      // faults don't stop an undo, but it has to put back exactly what was there.
+      if isConsistent(target) || (!isConsistent(current) && isAcyclic(target))
       updates <- ForestDiff.diff(current, target, entry.touched).toOption
+      if ForestResolver.resolve(current, updates) == target
     } yield updates
 
   private def isConsistent(forest: Forest[ID, T]): Boolean =
     Forest.validated(forest.nodes, forest.toChildren, forest.roots).contains(forest)
+
+  /** Traversals of a forest with a cycle would never end */
+  private def isAcyclic(forest: Forest[ID, T]): Boolean =
+    Forest.acyclic(forest.nodes, forest.toChildren, forest.roots).isRight
 }

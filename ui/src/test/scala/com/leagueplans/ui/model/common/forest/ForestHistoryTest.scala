@@ -142,6 +142,29 @@ final class ForestHistoryTest
       history.undoStack should have size 1
     }
 
+    "when the forest already had faults" - {
+      /** Lists 3 twice under 1 */
+      val listedTwice = Forest.from(sample.nodes, sample.toChildren + (1 -> List(2, 3, 3, 4)), sample.roots)
+      /** 1 and its children exist, but aren't reachable from the roots */
+      val unreachable = Forest.from(sample.nodes, sample.toChildren, roots = List(5))
+
+      "undoes and redoes a change elsewhere" in {
+        val (history, changed) = change(noHistory, listedTwice, AddNode(9, 'j'), AddLink(9, 5))
+        val (afterUndo, undone) = applied(history.undo(changed), changed)
+        undone shouldEqual listedTwice
+        val (_, redone) = applied(afterUndo.redo(undone), undone)
+        redone shouldEqual changed
+      }
+
+      "refuses to undo a change that can't be put back as it was" in {
+        val (afterMove, moved) = change(noHistory, listedTwice, RemoveLink(3, 1), AddLink(3, 5))
+        afterMove.undo(moved) shouldBe a[Result.Conflict[?, ?]]
+
+        val (afterRemoval, removed) = change(noHistory, unreachable, RemoveLink(3, 1), RemoveNode(3))
+        afterRemoval.undo(removed) shouldBe a[Result.Conflict[?, ?]]
+      }
+    }
+
     "on conflict" - {
       "refuses to undo when a touched node has changed since" in {
         val (history, forest) = change(noHistory, sample, UpdateData(3, 'z'))
