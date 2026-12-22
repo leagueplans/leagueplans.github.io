@@ -65,14 +65,7 @@ object ConditionRow {
       autofocus = isDraft
     ).amend(L.cls(Styles.number), L.when(initial.isInstanceOf[StopCondition.TimeElapsed])(L.cls(Styles.wide)))
 
-    val remove =
-      L.button(
-        L.cls(Styles.remove),
-        L.typ("button"),
-        L.aria.label("Remove condition"),
-        "✕",
-        L.onClick --> (_ => onRemove())
-      )
+    val remove = removeButton("Remove condition", number, onRemove)
 
     val stopBefore =
       L.label(
@@ -238,13 +231,7 @@ object ConditionRow {
           "stop after at most",
           number.input("Most times", "numeric", autofocus = isDraft).amend(L.cls(Styles.number), L.cls(Styles.wide)),
           "times",
-          L.button(
-            L.cls(Styles.remove),
-            L.typ("button"),
-            L.aria.label("Remove the limit"),
-            "✕",
-            L.onClick --> (_ => onRemove())
-          )
+          removeButton("Remove the limit", number, onRemove)
         )
       ),
       L.child <-- number.error.map {
@@ -254,6 +241,20 @@ object ConditionRow {
       }
     )
   }
+
+  private def removeButton(label: String, number: NumberField[?], onRemove: () => Unit): L.Button =
+    L.button(
+      L.cls(Styles.remove),
+      L.typ("button"),
+      L.aria.label(label),
+      "✕",
+      // Leaving the row's number would save it, adding a draft instead of throwing it away
+      L.onMouseDown.filter(_ => number.isFocused).preventDefault --> Observer.empty,
+      L.onClick --> { _ =>
+        number.discard()
+        onRemove()
+      }
+    )
 
   /** The condition's skill or item, which opens a list to change it */
   private def subject(

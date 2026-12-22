@@ -25,6 +25,14 @@ final class NumberField[T](
   onEscape: () => Unit
 ) {
   private val typed = Var(Option.empty[String])
+  private var focused = false
+
+  def isFocused: Boolean =
+    focused
+
+  /** Throws away what's typed, so that leaving the box doesn't save it */
+  def discard(): Unit =
+    typed.set(None)
 
   /** Why what's typed can't be saved, if it can't */
   val error: Signal[Option[String]] =
@@ -56,7 +64,11 @@ final class NumberField[T](
           case _ => ()
         }
       },
-      L.onBlur --> (_ => commit(enter = false)),
+      L.onFocus --> (_ => focused = true),
+      L.onBlur --> { _ =>
+        focused = false
+        commit(enter = false)
+      },
       L.onMountCallback[L.Input](ctx => if (autofocus) ctx.thisNode.ref.focus())
     )
 
