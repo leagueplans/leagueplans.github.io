@@ -29,6 +29,8 @@ object ExpGain {
     *               applies
     * @param expEach the exp each action gives, if it was typed
     * @param gained the exp after the multiplier
+    * @param nothingYet why the gain adds nothing as the plan stands, if its target has already been
+    *                   reached. It can still be added, as an earlier step could change.
     */
   final case class Gain(
     base: Exp,
@@ -38,7 +40,8 @@ object ExpGain {
     expEach: Option[Exp],
     gained: Exp,
     from: Level,
-    to: Level
+    to: Level,
+    nothingYet: Option[String]
   )
 
   /** Why the form can't add anything yet */
@@ -52,8 +55,11 @@ object ExpGain {
     for {
       _ <- Either.cond(multiplier > 0, (), Problem.Invalid(s"$skill gains no xp."))
       each <- expEach(draft.expEach)
-      target <- target(draft, skill, current)
+      target <- target(draft)
+      reached = target.filter(_.goal.raw <= current.raw)
       (base, actions, fromTarget) <- (each, target.map(_.goal)) match {
+        case (each, Some(_)) if reached.nonEmpty =>
+          Right((0L, if (each.isEmpty) 1 else 0, each.map(_ => 0)))
         case (Some(each), Some(target)) =>
           val n = actionsUntil(target, current, each, multiplier)
           Right((each.raw.toLong * n, n, Some(n)))
@@ -68,7 +74,19 @@ object ExpGain {
       // stops at anyway
       gain <- withinLimits(skill, base, current, multiplier, checkTotal = target.isEmpty)
     } yield {
-      gain.copy(actions = actions, actionsToTarget = fromTarget, target = target, expEach = each)
+      gain.copy(
+        actions = actions,
+        actionsToTarget = fromTarget,
+        target = target,
+        expEach = each,
+        nothingYet = reached.map(describeReached(_, skill, current))
+      )
+    }
+
+  private def describeReached(target: ExpTarget, skill: Skill, current: Exp): String =
+    target match {
+      case ExpTarget.AtLevel(_) => s"$skill is already level ${Level.of(current)}, so this gains nothing for now."
+      case ExpTarget.AtExp(_) => s"$skill already has ${(current.raw / 10).withCommas} xp, so this gains nothing for now."
     }
 
   /** What an effect aiming for a target gains where it applies
@@ -109,26 +127,24 @@ object ExpGain {
   private def actionCount(text: String): Either[Problem, Int] =
     cleaned(text).toIntOption.filter(_ >= 1).toRight(Problem.Invalid("Type a number of actions from 1."))
 
-  /** The target, as typed. Blank is no target. */
-  private def target(draft: Draft, skill: Skill, current: Exp): Either[Problem, Option[ExpTarget]] = {
+  /** The target, as typed. Blank is no target. Targets that every skill starts at are refused, as
+    * no change to the plan could make them gain anything. */
+  private def target(draft: Draft): Either[Problem, Option[ExpTarget]] = {
     val text = cleaned(draft.target)
     if (text.isEmpty) Right(None)
     else
       draft.targetKind match {
         case TargetKind.Level =>
           text.toIntOption match {
-            case None => Left(Problem.Invalid("Type a level from 2 to 99, such as 30."))
             case Some(n) if n > 99 => Left(Problem.Invalid("Levels stop at 99. Switch the target to xp to aim past it."))
-            case Some(n) if n <= Level.of(current).raw => Left(Problem.Invalid(s"$skill is already level ${Level.of(current)}."))
-            case Some(n) => Right(Some(ExpTarget.AtLevel(Level(n))))
+            case Some(n) if n >= 2 => Right(Some(ExpTarget.AtLevel(Level(n))))
+            case _ => Left(Problem.Invalid("Type a level from 2 to 99, such as 30."))
           }
         case TargetKind.Exp =>
           text.toDoubleOption match {
-            case None => Left(Problem.Invalid("Type an amount of xp, such as 13034431."))
             case Some(xp) if xp > Exp.max.raw / 10 => Left(Problem.Invalid(s"A skill can have at most ${(Exp.max.raw / 10).withCommas} xp."))
-            case Some(xp) if math.round(xp * 10) <= current.raw =>
-              Left(Problem.Invalid(s"$skill already has ${(current.raw / 10).withCommas} xp."))
-            case Some(xp) => Right(Some(ExpTarget.AtExp(Exp.tenths(math.round(xp * 10).toInt))))
+            case Some(xp) if math.round(xp * 10) > 0 => Right(Some(ExpTarget.AtExp(Exp.tenths(math.round(xp * 10).toInt))))
+            case _ => Left(Problem.Invalid("Type an amount of xp, such as 13034431."))
           }
       }
   }
@@ -147,7 +163,7 @@ object ExpGain {
       {
         val baseExp = Exp.tenths(base.toInt)
         val gainedExp = Exp.tenths((total.min(Exp.max.raw) - current.raw).toInt)
-        Gain(baseExp, 1, None, None, None, gainedExp, Level.of(current), Level.of(current + gainedExp))
+        Gain(baseExp, 1, None, None, None, gainedExp, Level.of(current), Level.of(current + gainedExp), None)
       },
       Problem.Invalid(s"That would take $skill past ${(Exp.max.raw / 10).withCommas} xp, the most a skill can have.")
     )

@@ -188,7 +188,11 @@ object SkillCard {
         )
       ),
       L.child.maybe <-- Signal.combine(gain, multiplier).map {
-        case (Right(gain), multiplier) => Some(preview(gain, multiplier))
+        case (Right(gain), multiplier) =>
+          Some(gain.nothingYet match {
+            case Some(reason) => ItemCardParts.warning(reason).amend(L.cls(Card.Styles.wide))
+            case None => preview(gain, multiplier)
+          })
         case (Left(Problem.Invalid(message)), _) => Some(ItemCardParts.warning(message).amend(L.cls(Card.Styles.wide)))
         case (Left(Problem.Incomplete), _) => None
       },

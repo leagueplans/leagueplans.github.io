@@ -1,6 +1,7 @@
 package com.leagueplans.ui.model.player.skill
 
 import com.leagueplans.common.model.Skill
+import com.leagueplans.ui.model.plan.ExpTarget
 import com.leagueplans.ui.model.player.skill.ExpGain.{Draft, Problem, TargetKind}
 import org.scalatest.EitherValues
 import org.scalatest.freespec.AnyFreeSpec
@@ -70,8 +71,26 @@ final class ExpGainTest extends AnyFreeSpec with Matchers with EitherValues {
         result.gained.raw should be >= Exp(83).raw
       }
 
-      "refuses a level that's already reached, or past 99" in {
-        gain(target = "5", current = Exp(500)) shouldBe a[Left[Problem.Invalid, ?]]
+      "accepts a level that's already reached, saying that it gains nothing" in {
+        val result = gain(target = "5", current = Exp(500)).value
+        result.target shouldBe Some(ExpTarget.AtLevel(Level(5)))
+        (result.base, result.gained, result.actionsToTarget) shouldBe (Exp(0), Exp(0), None)
+        result.nothingYet shouldBe Some("Woodcutting is already level 5, so this gains nothing for now.")
+      }
+
+      "takes no actions to reach a level that's already reached" in {
+        val result = gain(each = "25", target = "4", current = Exp(500)).value
+        (result.actions, result.actionsToTarget, result.expEach) shouldBe (0, Some(0), Some(Exp(25)))
+        result.nothingYet shouldBe defined
+      }
+
+      "says nothing of the sort about a level that's still to reach" in {
+        gain(target = "6", current = Exp(500)).value.nothingYet shouldBe None
+      }
+
+      "refuses a level that every skill starts at, or past 99" in {
+        gain(target = "1") shouldBe a[Left[Problem.Invalid, ?]]
+        gain(target = "-3") shouldBe a[Left[Problem.Invalid, ?]]
         gain(target = "100") shouldBe a[Left[Problem.Invalid, ?]]
       }
     }
@@ -81,8 +100,16 @@ final class ExpGainTest extends AnyFreeSpec with Matchers with EitherValues {
         gain(each = "25", target = "1000", kind = TargetKind.Exp).value.actionsToTarget shouldBe Some(40)
       }
 
-      "refuses exp that's already reached, or past 200M" in {
-        gain(target = "100", kind = TargetKind.Exp, current = Exp(100)) shouldBe a[Left[Problem.Invalid, ?]]
+      "accepts exp that's already reached, saying that it gains nothing" in {
+        val result = gain(target = "1000", kind = TargetKind.Exp, current = Exp(1500)).value
+        result.target shouldBe Some(ExpTarget.AtExp(Exp(1000)))
+        result.gained shouldBe Exp(0)
+        result.nothingYet shouldBe Some("Woodcutting already has 1,500 xp, so this gains nothing for now.")
+        gain(target = "200000000", kind = TargetKind.Exp, current = Exp.max).value.nothingYet shouldBe defined
+      }
+
+      "refuses no exp, or exp past 200M" in {
+        gain(target = "0", kind = TargetKind.Exp) shouldBe a[Left[Problem.Invalid, ?]]
         gain(target = "200000001", kind = TargetKind.Exp) shouldBe a[Left[Problem.Invalid, ?]]
       }
 

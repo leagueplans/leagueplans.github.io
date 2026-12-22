@@ -256,6 +256,13 @@ final class StepEffectsTest extends AnyFreeSpec with Matchers {
       }
     }
 
+    "keeps a gain until a target that the skill has already reached, as an earlier step could change" in {
+      val start = player().copy(stats = Stats(Skill.Attack -> Exp(1000)))
+      val toTarget = Effect.GainExpToTarget(Skill.Attack, ExpTarget.AtLevel(Level(5)), None)
+      StepEffects.add(EffectList.empty, toTarget, Some(start), items).underlying shouldBe List(toTarget)
+      StepEffects.reconcile(EffectList(List(toTarget)), Some(start), items).underlying shouldBe List(toTarget)
+    }
+
     "drops what a merge leaves that comes to nothing at the step" - {
       val equip = move(arrows, Max, Kind.Bank, EquipmentSlot.Ammo)
       val unequip = move(arrows, Max, EquipmentSlot.Ammo, Kind.Bank)
