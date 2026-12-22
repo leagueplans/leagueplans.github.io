@@ -38,7 +38,7 @@ object SkillSummary {
     ).distinct
     L.div(
       L.cls(Rows.row, Rows.total),
-      L.styleProp("--c")("#b8902c"),
+      L.styleProp("--c")("#735918"),
       L.span(
         L.cls(Rows.track),
         L.children <-- levels.map((now, before) =>
