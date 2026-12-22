@@ -4,13 +4,13 @@ on:
   # Builds and deploys whatever changed, such as to redeploy the site as it is
   workflow_dispatch:
 
-# Builds the site and, on master, deploys it to GitHub Pages.
+# Builds the site and, on main, deploys it to GitHub Pages.
 #
 # The build runs third-party code (npm packages, and the build's plugins and libraries), so it
 # gets no write access: it hands the bundle to a second job, which deploys it. That keeps the
 # build from deploying anything but the bundle, though not from changing the bundle, which
 # building it inevitably allows. Neither job can write to the repository: the deployment goes to
-# Pages rather than into a branch, and the github-pages environment accepts it only from master.
+# Pages rather than into a branch, and the github-pages environment accepts it only from main.
 permissions: {}
 
 jobs:
@@ -101,7 +101,7 @@ jobs:
       run: npm run build
 
     - name: Upload the bundle
-      if: (github.ref == 'refs/heads/master') && (steps.bundle-js.outcome == 'success')
+      if: (github.ref == 'refs/heads/main') && (steps.bundle-js.outcome == 'success')
       uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
       with:
         path: ui/target/vite
@@ -109,7 +109,7 @@ jobs:
 
   publish:
     needs: build
-    if: (github.ref == 'refs/heads/master') && (needs.build.outputs.built == 'true')
+    if: (github.ref == 'refs/heads/main') && (needs.build.outputs.built == 'true')
     runs-on: ubuntu-24.04
     # A deployment that has started is left to finish, and a newer one waits for it.
     concurrency:

@@ -16,7 +16,7 @@ on:
 #   repository only, with access to its files and pull requests but not to its workflows.
 # - It's created in a step of its own, so the App's private key never reaches the build. It
 #   expires within an hour, and is revoked when the job ends.
-# - The default branch's ruleset lets it reach master only by pull request, and the github-pages
+# - The default branch's ruleset lets it reach main only by pull request, and the github-pages
 #   environment accepts no deployment from it.
 # - Scala Steward and both actions are pinned. Scala Steward's version is set below, and isn't
 #   one that Dependabot updates.
