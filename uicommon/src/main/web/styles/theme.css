@@ -20,11 +20,13 @@
   --navy-border:     #34405c;
   --navy-accent:     #5b7cc6; /* selection and hovered chips */
 
-  /* Text on the planning page, from brightest to dimmest */
+  /* Text on the planning page, from brightest to dimmest. To be readable, text needs a contrast of
+   * at least 4.5:1 with what's behind it. --text-dim has that on everything navy and on steps with
+   * problems, but not on the sections' brown panels, where --text-muted is the dimmest that does. */
   --text-bright:     #f1ebe0;
   --text-soft:       #d9d0c0; /* bar and menu labels, which brighten on hover */
-  --text-muted:      #b3a896;
-  --text-dim:        #8a8173;
+  --text-muted:      #b8ad9b;
+  --text-dim:        #a39a8d;
 
   /* Gains, losses and problems on the planning page */
   --green:           #6cc478;

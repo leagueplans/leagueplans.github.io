@@ -161,7 +161,7 @@
 .part.open {
   border: 1px dashed #6b5a44;
   background-color: #1b1712;
-  color: #7d715f;
+  color: var(--text-dim);
 }
 
 /* Wrapping rows, each of whose tiles share out its spare width, the last row included */
@@ -192,7 +192,7 @@
 
   border: 1px dashed #6b5a44;
   border-radius: 4px;
-  color: #8f826e;
+  color: var(--text-dim);
   font: 600 0.7rem 'IBM Plex Mono', monospace;
   text-align: center;
 }
@@ -218,7 +218,7 @@
 }
 
 .bonusState {
-  color: #8f826e;
+  color: var(--text-dim);
   font-size: 0.62rem;
 }
 
