@@ -59,8 +59,6 @@ object Modal {
     val title: String = js.native
     
     val button: String = js.native
-    val confirmationButton: String = js.native
-    val deletionButton: String = js.native
   }
 }
 

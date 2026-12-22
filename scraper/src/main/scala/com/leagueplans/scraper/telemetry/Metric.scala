@@ -10,9 +10,6 @@ object Metric {
   def makeCounter(name: String): UIO[Counter[Long]] =
     make(ZMetric.counter(name))
 
-  def makeCounterT[In](name: String)(f: In => Long): UIO[Counter[In]] =
-    makeCounter(name).map(_.contramap(f))
-
   def makeGauge(name: String): UIO[Gauge[Double]] =
     make(ZMetric.gauge(name))
 

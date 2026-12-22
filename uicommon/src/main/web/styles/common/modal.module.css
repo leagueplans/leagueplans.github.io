@@ -41,35 +41,3 @@
 .button:enabled:active {
   scale: 0.97;
 }
-
-.confirmationButton {
-  composes: button;
-}
-
-.confirmationButton:enabled {
-  color: black;
-  background-color: #f9f3d5;
-}
-
-.confirmationButton:enabled:hover, .confirmationButton:enabled:focus-visible {
-  background-color: #edffd8;
-}
-
-.deletionButton {
-  composes: button;
-}
-
-.deletionButton:enabled {
-  color: white;
-  text-shadow:
-    -1px 0   black,
-     0   1px black,
-     1px 0   black,
-     0  -1px black;
-
-  background-color: #6f6f6f;
-}
-
-.deletionButton:enabled:hover, .deletionButton:enabled:focus-visible {
-  background-color: #bf2626;
-}

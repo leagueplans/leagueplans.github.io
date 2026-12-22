@@ -33,9 +33,6 @@ object TokenBucketRateLimiter {
     tokenCount: Ref.Synchronized[Int],
     gauge: Metric.Gauge[Int]
   ) {
-    def getTokenCount(using Trace): UIO[Int] =
-      tokenCount.get
-
     def withdrawToken(using Trace): UIO[Boolean] =
       tokenCount.getAndUpdateSomeZIO { case current if current > 0 =>
         val next = current - 1
