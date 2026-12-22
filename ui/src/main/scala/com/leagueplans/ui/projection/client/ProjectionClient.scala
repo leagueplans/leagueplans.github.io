@@ -83,13 +83,14 @@ final class ProjectionClient(
         _loops.set(loops)
         _timings.set(timings)
         _endTime.set(endTime)
+        // Kept even if there's been a change since, as the worker won't look again if that was only to
+        // the focus
+        lastSettledErrorDetectionStatus =
+          if (errors.isEmpty) StatusTracker.Status.Idle else StatusTracker.Status.Failed("Problems found")
       }
 
-      if (lastSentID == id) {
-        val settled = if (errors.isEmpty) StatusTracker.Status.Idle else StatusTracker.Status.Failed("Problems found")
-        lastSettledErrorDetectionStatus = settled
-        _errorDetectionStatus.set(settled)
-      }
+      if (lastSentID == id)
+        _errorDetectionStatus.set(lastSettledErrorDetectionStatus)
 
     case Outbound.ErrorDetectionSkipped(id) =>
       if (lastSentID == id)
