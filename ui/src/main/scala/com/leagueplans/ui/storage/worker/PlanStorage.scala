@@ -8,10 +8,14 @@ import com.leagueplans.ui.storage.worker.PlanStorage.convert
 import com.leagueplans.uicommon.wrappers.opfs.{DirectoryHandle, FileSystemError as OPFSError}
 import com.leagueplans.uicommon.wrappers.workers.WorkerScope
 import com.raquo.airstream.core.EventStream
+import org.scalajs.dom.console
 
 private object PlanStorage {
   private def convert(error: OPFSError): UIError =
     error match {
+      case OPFSError.AccessRefused(cause) =>
+        console.error("The browser refused access to its storage", cause)
+        UIError.Refused
       case OPFSError.DecodingError(name, cause) =>
         UIError.Decoding(s"Failed to decode a file: [$name] - [${cause.getMessage}]")
       case OPFSError.FileDoesNotExist(name) =>

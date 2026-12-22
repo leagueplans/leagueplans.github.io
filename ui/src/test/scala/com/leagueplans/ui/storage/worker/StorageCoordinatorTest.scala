@@ -142,13 +142,19 @@ final class StorageCoordinatorTest extends AsyncFreeSpec with Matchers with Insp
     }
 
   "StorageCoordinator" - {
-    "replies when the browser refuses access to its storage" in {
+    "says so in plain words when the browser refuses access to its storage" in {
       val scope = FakeFileSystem().open((operation, _) =>
         if (operation == "getDirectory") Outcome.Fail("SecurityError") else Outcome.Succeed
       )
-      Browser(scope).ask(Tab(), ToCoordinator.ListPlans(1)).map(
-        _ should matchPattern { case List(ToClient.ListPlansFailed(1, _)) => }
-      )
+      val message = "This browser isn't letting the planner save plans. If this is a private window, try a normal one."
+      val browser = Browser(scope)
+      for {
+        listed <- browser.ask(Tab(), ToCoordinator.ListPlans(1))
+        created <- browser.ask(Tab(), ToCoordinator.Create(2, PlanMetadata(plan.name), plan))
+      } yield {
+        listed.collect { case ToClient.ListPlansFailed(1, error) => error.message } shouldBe List(message)
+        created.collect { case ToClient.CreateFailed(2, error) => error.message } shouldBe List(message)
+      }
     }
 
     "replies once to every request, whatever order they come in" in {

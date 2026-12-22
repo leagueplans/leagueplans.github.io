@@ -4,6 +4,8 @@ import com.leagueplans.codec.decoding.DecodingFailure
 import com.leagueplans.codec.parsing.ParsingFailure as PFailure
 
 enum FileSystemError {
+  /** The browser won't let the site store anything, such as in a private window */
+  case AccessRefused(cause: Throwable)
   case DecodingError(fileName: String, cause: DecodingFailure)
   case FileDoesNotExist(name: String)
   case InvalidDirectoryName(name: String)
