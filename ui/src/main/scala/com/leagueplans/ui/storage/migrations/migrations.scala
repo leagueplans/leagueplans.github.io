@@ -20,16 +20,6 @@ private def decodeOrdinal(coproduct: Encoding): MigrationResult[(Int, Encoding)]
   coproduct.as[(Int, Encoding)]
 }
 
-private def migrateCoproduct(migrations: Map[Int, Migration]): Migration =
-  coproduct => decodeOrdinal(coproduct).flatMap((ordinal, encoding) =>
-    migrations.get(ordinal) match {
-      case Some(migration) =>
-        migration(encoding).map(encodeCoproduct(ordinal, _))
-      case None =>
-        Right(coproduct)
-    }
-  )
-
 @tailrec
 private def migrateList[In, Out](
   list: List[In],

@@ -5,8 +5,6 @@ import zio.{Chunk, RIO, Trace, URIO, ZIO}
 import zio.http.Request
 import zio.stream.ZStream
 
-import scala.util.Try
-
 type PageStream[+Out] = PageStream.R[Any, Out]
 
 object PageStream {
@@ -30,9 +28,6 @@ extension [R, In] (self: PageStream.R[R, In]) {
   def pageMapEither[R1 <: R, Out](f: In => Either[Throwable, Out])(using Trace): PageStream.R[R1, Out] =
     pageMapZIO(in => ZIO.fromEither(f(in)))
     
-  def pageMapTry[R1 <: R, Out](f: In => Try[Out])(using Trace): PageStream.R[R1, Out] =
-    pageMapZIO(in => ZIO.fromTry(f(in)))
-
   def pageMapZIO[R1 <: R, Out](f: In => RIO[R1, Out])(using Trace): PageStream.R[R1, Out] =
     self.mapZIO {
       case Right((page, in)) =>
@@ -58,14 +53,6 @@ extension [R, In] (self: PageStream.R[R, In]) {
         ZIO.succeed(Left(error))
     }
     
-  def pageFlatMap[R1 <: R, Out](f: In => PageStream.R[R1, Out])(using Trace): PageStream.R[R1, Out] =
-    self.flatMap {
-      case Right((page, in)) =>
-        withPageStreamAnnotation(page)(f(in))
-      case Left(error) =>
-        ZStream.succeed(Left(error))
-    }
-    
   def pageFlatMapPar[R1 <: R, Out](
     n: => Int, 
     bufferSize: => Int = 16
@@ -82,12 +69,6 @@ extension [R, In] (self: PageStream.R[R, In]) {
       case Right((page, in)) => in.map(out => Right(page, out))
       case Left(error) => List(Left(error))
     }.flattenIterables
-    
-  def pageFilter(f: In => Boolean)(using Trace): PageStream.R[R, In] =
-    self.filter {
-      case Right((_, in)) => f(in) 
-      case Left(_) => true
-    }
     
   def pageCollect[Out](f: PartialFunction[In, Out])(using Trace): PageStream.R[R, Out] =
     self.collect(Function.unlift {

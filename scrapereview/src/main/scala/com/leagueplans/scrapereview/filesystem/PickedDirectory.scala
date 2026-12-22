@@ -55,9 +55,6 @@ final class PickedDirectory private[filesystem] (handle: FileSystemDirectoryHand
   def listFiles(path: String*): Future[List[String]] =
     list(path, FileSystemHandleKind.file)
 
-  def listDirectories(path: String*): Future[List[String]] =
-    list(path, FileSystemHandleKind.directory)
-
   def fileExists(path: String*): Future[Boolean] =
     file(path).map(_ => true).recover { case _ => false }
 
