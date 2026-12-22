@@ -223,6 +223,26 @@ final class StepEffectsTest extends AnyFreeSpec with Matchers {
         List(withdraw(Exact(5)), withdraw(Exact(4), lobster), Effect.CompleteQuest(1))
       merged(withdraw(Exact(2)), Effect.SetBankPin, withdraw(Exact(3))) shouldBe List(withdraw(Exact(5)), Effect.SetBankPin)
     }
+    "keeps effects apart when what they add up to is more than an effect can hold" - {
+      val huge = 1500000000
+
+      "for items added or removed" in {
+        merged(add(ItemChange.By(huge)), add(ItemChange.By(huge))) shouldBe List(add(ItemChange.By(huge)), add(ItemChange.By(huge)))
+        merged(add(ItemChange.By(-huge)), add(ItemChange.By(-huge))) shouldBe List(add(ItemChange.By(-huge)), add(ItemChange.By(-huge)))
+        merged(add(ItemChange.By(huge)), add(ItemChange.By(-huge))) shouldBe empty
+      }
+
+      "for items moved" in {
+        merged(withdraw(Exact(huge)), withdraw(Exact(huge))) shouldBe List(withdraw(Exact(huge)), withdraw(Exact(huge)))
+      }
+
+      "for exp" in {
+        def gain(actions: Int, each: Int) = Effect.GainExp(Skill.Attack, actions, Exp(each))
+        merged(gain(1, 150000000), gain(1, 150000000)) shouldBe List(gain(1, 150000000), gain(1, 150000000))
+        merged(gain(1, 100000000), gain(1, 100000000)) shouldBe List(gain(2, 100000000))
+      }
+    }
+
     "merging exp" - {
       def gain(skill: Skill, actions: Int, each: Int): Effect = Effect.GainExp(skill, actions, Exp(each))
 

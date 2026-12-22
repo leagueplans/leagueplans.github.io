@@ -6,6 +6,7 @@ import com.leagueplans.ui.model.plan.Effect.*
 import com.leagueplans.ui.model.plan.ItemQuantity.{Exact, Max}
 import com.leagueplans.ui.model.player.Player
 import com.leagueplans.ui.model.player.item.{Depository, EquipPlan, ItemEffects}
+import com.leagueplans.ui.model.player.skill.Exp
 
 /** Whether two effects that sit next to each other make a single change, and what it is:
   *
@@ -13,6 +14,7 @@ import com.leagueplans.ui.model.player.item.{Depository, EquipPlan, ItemEffects}
   *  - An effect worked out where it applies, such as a move of everything held, takes the place of
   *    the earlier changes it overrides.
   *  - Changing an amount between exact and the most keeps the later choice, when asked to.
+  *  - Changes that add up to more than one effect can hold stay apart.
   */
 private[merge] object MergeRules {
   enum Merged {
@@ -42,12 +44,14 @@ private[merge] object MergeRules {
       // Exp only merges when each action gives the same exp, so that the merged effect is still a
       // number of actions
       case (e: GainExp, l: GainExp) if e.skill == l.skill && e.expEach == l.expEach =>
-        Some(Merged.Into(List(e.copy(actions = e.actions + l.actions))))
+        sum(e.actions, l.actions)
+          .filter(_.toLong * e.expEach.raw <= Exp.max.raw)
+          .map(actions => Merged.Into(List(e.copy(actions = actions))))
 
       case (e: AddItem, l: AddItem) if e.item == l.item && e.target == l.target && e.note == l.note =>
         (e.change, l.change) match {
           case (ItemChange.By(a), ItemChange.By(b)) =>
-            Some(Merged.Into(Option.when(a + b != 0)(e.copy(change = ItemChange.By(a + b))).toList))
+            sum(a, b).map(total => Merged.Into(Option.when(total != 0)(e.copy(change = ItemChange.By(total))).toList))
           // Emptying a place leaves none, and filling one leaves it full, whatever it held before.
           // Only items that take a slot each can fill a place: a fill of anything else adds nothing.
           case (_, ItemChange.Empty) =>
@@ -90,7 +94,7 @@ private[merge] object MergeRules {
 
       case (e: MoveItem, l: MoveItem) if e.item == l.item && sameWay(e, l) =>
         (e.quantity, l.quantity) match {
-          case (Exact(a), Exact(b)) => Some(Merged.Into(List(e.copy(quantity = Exact(a + b)))))
+          case (Exact(a), Exact(b)) => sum(a, b).map(total => Merged.Into(List(e.copy(quantity = Exact(total)))))
           // Moving everything gives the same result however much was moved the same way before
           case (_, Max) => Some(Merged.Later)
           case (Max, Exact(_)) => Option.when(keepLatestChoice)(Merged.Later)
@@ -110,6 +114,10 @@ private[merge] object MergeRules {
       case _ =>
         None
     }
+
+  /** Two amounts added together, or None if that's more than an Int holds */
+  private def sum(a: Int, b: Int): Option[Int] =
+    Some(a.toLong + b).filter(_.isValidInt).map(_.toInt)
 
   /** Merges moves of an item the opposite ways */
   private def opposite(e: MoveItem, l: MoveItem): Option[Merged] =

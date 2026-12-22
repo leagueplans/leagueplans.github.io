@@ -96,6 +96,14 @@ final class ItemEffectsTest extends AnyFreeSpec with Matchers {
       held(ItemEffects(before, AddItem(coins.id, ItemChange.By(-30), Kind.Inventory, note = false), items), Kind.Inventory, coins) shouldBe 70
     }
 
+    "stops a stack at the most the game allows, rather than wrapping round to nothing" in {
+      val before = player(((Kind.Bank, coins, false), 1500000000), ((Kind.Inventory, coins, false), 1500000000))
+      val added = ItemEffects(before, AddItem(coins.id, ItemChange.By(1500000000), Kind.Bank, note = false), items)
+      held(added, Kind.Bank, coins) shouldBe Int.MaxValue
+      val banked = ItemEffects(before, MoveItem(coins.id, Max, Kind.Inventory, false, Kind.Bank, false), items)
+      held(banked, Kind.Bank, coins) shouldBe Int.MaxValue
+    }
+
     "fills the inventory's free slots" in {
       val before = player(((Kind.Inventory, book, false), 25))
       ItemEffects.count(AddItem(lobster.id, ItemChange.Fill, Kind.Inventory, note = false), before, items) shouldBe 3

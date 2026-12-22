@@ -30,6 +30,10 @@ final class EffectResolverTest extends AnyFreeSpec with Matchers {
           .stats(Skill.Attack) shouldBe Exp.max
       }
 
+      "doesn't wrap round when the actions come to more exp than an Int holds" in {
+        resolver(1).resolve(player, Effect.GainExp(Skill.Attack, 2, Exp(150000000))).stats(Skill.Attack) shouldBe Exp.max
+      }
+
       "doesn't wrap round when the exp after the multiplier passes what an Int holds" in {
         resolver(16).resolve(player, Effect.GainExp(Skill.Attack, 1, Exp(150000000)), Effect.GainExp(Skill.Attack, 1, Exp(150000000)))
           .stats(Skill.Attack) shouldBe Exp.max
