@@ -1,13 +1,13 @@
 package com.leagueplans.ui.projection.calculation.validation
 
 import cats.data.NonEmptyList
-import com.leagueplans.common.model.{EquipmentType, InfoboxKey, Item}
+import com.leagueplans.common.model.{EquipmentType, InfoboxKey, Item, Skill}
 import com.leagueplans.ui.model.plan.Requirement
-import com.leagueplans.ui.model.plan.Requirement.{Holds, Where}
+import com.leagueplans.ui.model.plan.Requirement.{And, Holds, Or, SkillLevel, Where}
 import com.leagueplans.ui.model.player.item.Depository
 import com.leagueplans.ui.model.player.item.Depository.Kind
 import com.leagueplans.ui.model.player.league.LeagueStatus
-import com.leagueplans.ui.model.player.skill.Stats
+import com.leagueplans.ui.model.player.skill.{Level, Stats}
 import com.leagueplans.ui.model.player.{Cache, GridStatus, Player}
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should.Matchers
@@ -54,6 +54,35 @@ final class RequirementValidatorTest extends AnyFreeSpec with Matchers {
       errors(Holds(axe.id, Where.InventoryOrEquipped), holding(Some(Kind.Bank))) shouldBe
         List("Rune axe isn't in the inventory or worn at the start of this step")
       errors(Holds(axe.id, Where.Equipped), holding(Some(Kind.Inventory))) shouldBe List("Rune axe isn't worn at the start of this step")
+    }
+
+    "accepts a skill at the level it needs, or above" in {
+      def fishing(level: Int): Player = holding(None).copy(stats = Stats(Skill.Fishing -> Level(level).bound))
+      val requirement = SkillLevel(Skill.Fishing, Level(50))
+      errors(requirement, fishing(50)) shouldBe empty
+      errors(requirement, fishing(51)) shouldBe empty
+      errors(requirement, fishing(49)) shouldBe List("Fishing is below level 50 at the start of this step")
+    }
+
+    "combining requirements" - {
+      val (met, unmet) = (SkillLevel(Skill.Fishing, Level(1)), SkillLevel(Skill.Fishing, Level(50)))
+      val otherUnmet = SkillLevel(Skill.Cooking, Level(20))
+      val unmetError = "Fishing is below level 50 at the start of this step"
+      val otherUnmetError = "Cooking is below level 20 at the start of this step"
+      val player = holding(None)
+
+      "with and needs both, and gives an error for each that isn't met" in {
+        errors(And(met, met), player) shouldBe empty
+        errors(And(met, unmet), player) shouldBe List(unmetError)
+        errors(And(unmet, met), player) shouldBe List(unmetError)
+        errors(And(unmet, otherUnmet), player) shouldBe List(unmetError, otherUnmetError)
+      }
+
+      "with or needs either, and gives an error for each when neither is met" in {
+        errors(Or(met, unmet), player) shouldBe empty
+        errors(Or(unmet, met), player) shouldBe empty
+        errors(Or(unmet, otherUnmet), player) shouldBe List(unmetError, otherUnmetError)
+      }
     }
   }
 }

@@ -1,0 +1,181 @@
+package com.leagueplans.ui.projection.calculation.validation
+
+import cats.data.NonEmptyList
+import com.leagueplans.common.model.{EquipmentType, GridTile, InfoboxKey, Item, LeagueTask, LeagueTaskTier, Skill}
+import com.leagueplans.ui.model.plan.Effect.*
+import com.leagueplans.ui.model.plan.{Effect, ExpTarget, ItemChange, ItemQuantity}
+import com.leagueplans.ui.model.player.diary.{DiaryRegion, DiaryTask, DiaryTier}
+import com.leagueplans.ui.model.player.item.Depository
+import com.leagueplans.ui.model.player.item.Depository.Kind
+import com.leagueplans.ui.model.player.item.Depository.Kind.EquipmentSlot
+import com.leagueplans.ui.model.player.league.LeagueStatus
+import com.leagueplans.ui.model.player.mode.{LeaguesI, LeaguesII, Mode}
+import com.leagueplans.ui.model.player.skill.{Exp, Level, Stats}
+import com.leagueplans.ui.model.player.{Cache, GridStatus, Player, Quest}
+import com.leagueplans.ui.projection.calculation.EffectResolver
+import org.scalatest.Assertion
+import org.scalatest.freespec.AnyFreeSpec
+import org.scalatest.matchers.should.Matchers
+
+final class EffectValidatorTest extends AnyFreeSpec with Matchers {
+  private def item(id: Int, name: String, bankable: Item.Bankable = Item.Bankable.Yes(stacks = true), equipmentType: Option[EquipmentType] = None): Item =
+    Item(
+      Item.ID(id),
+      gameID = None,
+      name,
+      examine = "",
+      NonEmptyList.one((Item.Image.Bin(1), Item.Image.Path("1/1.png"))),
+      bankable,
+      stackable = false,
+      noteable = true,
+      equipmentType,
+      infobox = InfoboxKey(id, List.empty)
+    )
+
+  private val logs = item(1, "Logs")
+  private val present = item(2, "A big present", bankable = Item.Bankable.No)
+  private val axe = item(3, "Rune axe", equipmentType = Some(EquipmentType.Weapon))
+  private val shield = item(4, "Rune kiteshield", equipmentType = Some(EquipmentType.Shield))
+  private val greatsword = item(5, "Rune 2h sword", equipmentType = Some(EquipmentType.TwoHanded))
+
+  private val cache = Cache(
+    Set(logs, present, axe, shield, greatsword),
+    Set(Quest(1, "Cook's Assistant", points = 1)),
+    Set(DiaryTask(1, DiaryRegion.Ardougne, DiaryTier.Easy, "Pick a flower")),
+    Set(LeagueTask(1, "Task", "Do a task", leagues1Props = Some(LeagueTaskTier.Easy))),
+    Set(GridTile(1, "Fill a tile", row = 0, column = 0))
+  )
+  private val resolver = EffectResolver(List.empty, _ => 0, cache)
+
+  private def player(contents: ((Depository.Kind, Item), Int)*): Player =
+    Player(
+      Stats(),
+      contents.groupMap(_._1._1) { case ((_, item), n) => (item.id, false) -> n }.map((kind, stacks) => kind -> Depository(stacks.toMap, kind)),
+      Set.empty,
+      Set.empty,
+      LeagueStatus(0, Set.empty, Set(Skill.Fishing)),
+      GridStatus(Set.empty)
+    )
+
+  private def problems(effect: Effect, player: Player, league: Option[Mode.League] = None): List[String] =
+    EffectValidator.validate(effect)(player, resolver.resolve(player, effect), league, cache)
+
+  /** Nothing's wrong with an effect the first time, but there is when it's repeated */
+  private def onlyOnce(effect: Effect, problem: String, league: Option[Mode.League] = None): Assertion = {
+    problems(effect, player(), league) shouldBe empty
+    problems(effect, resolver.resolve(player(), effect), league) shouldBe List(problem)
+  }
+
+  "EffectValidator" - {
+    "gaining xp needs the skill to be unlocked" in {
+      problems(GainExp(Skill.Fishing, 1, Exp(10)), player()) shouldBe empty
+      problems(GainExp(Skill.Cooking, 1, Exp(10)), player()) shouldBe List("Cooking isn't unlocked at this step")
+    }
+
+    "gaining xp until a target needs the skill to be unlocked, and short of the target" in {
+      def toLevel(skill: Skill, level: Int) = GainExpToTarget(skill, ExpTarget.AtLevel(Level(level)), expEach = None)
+      problems(toLevel(Skill.Fishing, 2), player()) shouldBe empty
+      problems(toLevel(Skill.Cooking, 1), player()) shouldBe
+        List("Cooking isn't unlocked at this step", "Cooking is already level 1 at this step, so this gains no xp")
+    }
+
+    "adding items needs room for them" in {
+      def add(n: Int) = AddItem(logs.id, ItemChange.By(n), Kind.Inventory, note = false)
+      problems(add(28), player()) shouldBe empty
+      problems(add(29), player()) shouldBe List("This would fill 29 inventory slots, but there are only 28")
+      problems(AddItem(logs.id, ItemChange.Fill, Kind.Inventory, note = false), player((Kind.Inventory, logs) -> 28)) shouldBe
+        List("The inventory has no room for Logs at this step")
+    }
+
+    "removing items needs them to be held" in {
+      def remove(change: ItemChange) = AddItem(logs.id, change, Kind.Inventory, note = false)
+      problems(remove(ItemChange.By(-2)), player((Kind.Inventory, logs) -> 2)) shouldBe empty
+      problems(remove(ItemChange.By(-2)), player((Kind.Inventory, logs) -> 1)) shouldBe
+        List("The inventory has 1 × Logs at this step, short of 2")
+      problems(remove(ItemChange.Empty), player()) shouldBe List("The inventory has no Logs at this step")
+    }
+
+    "removing items isn't blamed for a place that was already overfull" in {
+      problems(AddItem(logs.id, ItemChange.By(-1), Kind.Inventory, note = false), player((Kind.Inventory, logs) -> 40)) shouldBe empty
+    }
+
+    "moving items" - {
+      def bank(item: Item, quantity: ItemQuantity) =
+        MoveItem(item.id, quantity, Kind.Inventory, notedInSource = false, Kind.Bank, noteInTarget = false)
+      def withdraw(n: Int) =
+        MoveItem(logs.id, ItemQuantity.Exact(n), Kind.Bank, notedInSource = false, Kind.Inventory, noteInTarget = false)
+      def equip(item: Item, slot: EquipmentSlot) =
+        MoveItem(item.id, ItemQuantity.Exact(1), Kind.Inventory, notedInSource = false, slot, noteInTarget = false)
+
+      "needs them to be held" in {
+        problems(bank(logs, ItemQuantity.Exact(2)), player((Kind.Inventory, logs) -> 2)) shouldBe empty
+        problems(bank(logs, ItemQuantity.Exact(2)), player((Kind.Inventory, logs) -> 1)) shouldBe
+          List("The inventory has 1 × Logs at this step, short of 2")
+        problems(bank(logs, ItemQuantity.Max), player()) shouldBe List("The inventory has no Logs at this step")
+      }
+
+      "needs the game to allow it" in {
+        problems(bank(present, ItemQuantity.Exact(1)), player((Kind.Inventory, present) -> 1)) shouldBe List("A big present can't be banked")
+      }
+
+      "needs room where they're going" in {
+        problems(withdraw(28), player((Kind.Bank, logs) -> 100)) shouldBe empty
+        problems(withdraw(29), player((Kind.Bank, logs) -> 100)) shouldBe List("This would fill 29 inventory slots, but there are only 28")
+      }
+
+      "needs room for whatever equipping them takes off" in {
+        def wearingBoth(spare: Int) = player(
+          (EquipmentSlot.Weapon, axe) -> 1,
+          (EquipmentSlot.Shield, shield) -> 1,
+          (Kind.Inventory, greatsword) -> 1,
+          (Kind.Inventory, logs) -> (27 - spare)
+        )
+        problems(equip(greatsword, EquipmentSlot.Weapon), wearingBoth(spare = 1)) shouldBe empty
+        problems(equip(greatsword, EquipmentSlot.Weapon), wearingBoth(spare = 0)) shouldBe
+          List("This would fill 29 inventory slots, but there are only 28")
+      }
+    }
+
+    "depositing everything needs something to deposit, and room in the bank" in {
+      problems(DepositAll(DepositSource.Inventory), player((Kind.Inventory, logs) -> 5)) shouldBe empty
+      problems(DepositAll(DepositSource.Inventory), player()) shouldBe List("The inventory has nothing to bank at this step")
+
+      val fillers = (1000 until 1900).map(id => item(id, s"Filler $id"))
+      val fullBank = player((fillers.map(filler => (Kind.Bank, filler) -> 1) :+ ((Kind.Inventory, logs) -> 1))*)
+      val bigCache = cache.copy(items = cache.items ++ fillers.map(i => i.id -> i))
+      val deposit = DepositAll(DepositSource.Inventory)
+      EffectValidator.validate(deposit)(fullBank, EffectResolver(List.empty, _ => 0, bigCache).resolve(fullBank, deposit), None, bigCache) shouldBe
+        List("This would fill 901 bank slots, but there are only 900")
+    }
+
+    "a bank PIN can only be set once" in
+      onlyOnce(SetBankPin, "A bank PIN is already set")
+
+    "blocks of bank space have to be bought in order, and paid for" in {
+      problems(BuyBankSpace(2), player()) shouldBe List(
+        "Block 1 of bank space has to be bought before block 2",
+        "Block 2 costs 2,000,000 coins, but you can't afford that"
+      )
+    }
+
+    "a skill can be unlocked at any time" in {
+      problems(UnlockSkill(Skill.Fishing), player()) shouldBe empty
+    }
+
+    "a quest can only be completed once" in
+      onlyOnce(CompleteQuest(1), "Cook's Assistant has already been completed")
+
+    "a diary task can only be completed once" in
+      onlyOnce(CompleteDiaryTask(1), "\"Pick a flower\" has already been completed")
+
+    "a grid tile can only be completed once" in
+      onlyOnce(CompleteGridTile(1), "\"Fill a tile\" has already been completed")
+
+    "a league task can only be completed once, in a league that has it" in {
+      onlyOnce(CompleteLeagueTask(1), "\"Do a task\" has already been completed", Some(LeaguesI))
+      val elsewhere = List("The task \"Do a task\" is not available in your configured game mode")
+      problems(CompleteLeagueTask(1), player(), Some(LeaguesII)) shouldBe elsewhere
+      problems(CompleteLeagueTask(1), player(), league = None) shouldBe elsewhere
+    }
+  }
+}
