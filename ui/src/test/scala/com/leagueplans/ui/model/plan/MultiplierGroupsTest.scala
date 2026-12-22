@@ -47,7 +47,7 @@ final class MultiplierGroupsTest extends AnyFreeSpec with Matchers with LoneElem
     }
 
     "takes the nearest rise when several multipliers rise with the same quantity" in {
-      // Combat skills get an extra 1.5× at 1,200 points, which comes before the 12× at 5,200, so
+      // Combat skills get an extra 1.5× at 1,200 points, which comes before the 12× at 2,600, so
       // they go from 8× to 12× there
       val combat = MultiplierGroups(LeaguesVI.settings.expMultipliers, player(leaguePoints = 700), cache).head
       combat.multiplier shouldBe 8
