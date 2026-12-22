@@ -7,7 +7,7 @@ import com.leagueplans.uicommon.utils.scala.IntOps.withCommas
 /** Works out the base exp a skill card's form adds, and what it comes to after the multiplier.
   *
   * The form takes a number of actions and the exp each gives, and a target to aim for. A target
-  * works out the actions that reach it, or with no exp each, the exp that reaches it exactly.
+  * works out the actions that reach it, or with no exp each, the least exp that reaches it.
   *
   * The multiplier is the one where the effect lands, because that's how effects are applied: an
   * exp effect is multiplied by the multiplier in place at its start.
@@ -23,7 +23,7 @@ object ExpGain {
   /** What the form would add
     *
     * @param base the exp before the multiplier
-    * @param actions the number of actions, which is 1 for a gain of exactly what a target needs
+    * @param actions the number of actions, which is 1 for a gain of the least that a target needs
     * @param actionsToTarget the actions that reach the target, if a target worked them out
     * @param target the target, if one was typed, which makes the effect work its exp out where it
     *               applies
@@ -54,7 +54,7 @@ object ExpGain {
   def apply(draft: Draft, skill: Skill, current: Exp, multiplier: Double): Either[Problem, Gain] =
     for {
       _ <- Either.cond(multiplier > 0, (), Problem.Invalid(s"$skill gains no xp."))
-      each <- expEach(draft.expEach)
+      each <- expEach(draft.expEach, skill)
       target <- target(draft)
       reached = target.filter(_.goal.raw <= current.raw)
       (base, actions, fromTarget) <- (each, target.map(_.goal)) match {
@@ -64,7 +64,7 @@ object ExpGain {
           val n = actionsUntil(target, current, each, multiplier)
           Right((each.raw.toLong * n, n, Some(n)))
         case (None, Some(target)) =>
-          Right((math.ceil((target.raw - current.raw) / multiplier - 1e-9).toLong, 1, None))
+          Right((baseUntil(target, current, multiplier), 1, None))
         case (Some(each), None) =>
           actionCount(draft.actions).map(n => (each.raw.toLong * n, n, None))
         case (None, None) =>
@@ -73,15 +73,13 @@ object ExpGain {
       // A target is at most 200M, so reaching it may only pass 200M by rounding up, which the game
       // stops at anyway
       gain <- withinLimits(skill, base, current, multiplier, checkTotal = target.isEmpty)
-    } yield {
-      gain.copy(
-        actions = actions,
-        actionsToTarget = fromTarget,
-        target = target,
-        expEach = each,
-        nothingYet = reached.map(describeReached(_, skill, current))
-      )
-    }
+    } yield gain.copy(
+      actions = actions,
+      actionsToTarget = fromTarget,
+      target = target,
+      expEach = each,
+      nothingYet = reached.map(describeReached(_, skill, current))
+    )
 
   private def describeReached(target: ExpTarget, skill: Skill, current: Exp): String =
     target match {
@@ -103,23 +101,32 @@ object ExpGain {
         case Some(each) =>
           val n = actionsUntil(target, current, each, multiplier)
           // As a Long, since the actions can come to more than an Int holds before the 200M cap
-          val total = (current.raw + (each.raw.toLong * n * multiplier).toLong).min(Exp.max.raw)
-          ToTarget(Some(n), Exp.tenths((total - current.raw).toInt))
+          ToTarget(Some(n), multiplied(each.raw.toLong * n, current, multiplier))
         case None =>
-          ToTarget(None, target - current)
+          ToTarget(None, multiplied(baseUntil(target, current, multiplier), current, multiplier))
       }
 
   /** How many actions of the given exp reach the target exp */
   def actionsUntil(target: Exp, current: Exp, each: Exp, multiplier: Double): Int =
     math.ceil((target.raw - current.raw) / (each.raw * multiplier) - 1e-9).toInt.max(1)
 
+  /** The least base exp that reaches the target exp, in tenths. The game gives base exp in tenths and
+    * then multiplies it, so this can pass the target: at 3×, exp is only ever gained 0.3 at a time. */
+  private def baseUntil(target: Exp, current: Exp, multiplier: Double): Long =
+    math.ceil((target.raw - current.raw) / multiplier - 1e-9).toLong
+
+  /** What base exp, in tenths, comes to after the multiplier, stopping at the most a skill can have */
+  private def multiplied(base: Long, current: Exp, multiplier: Double): Exp =
+    Exp.tenths(((current.raw + base * multiplier).min(Exp.max.raw) - current.raw).toInt)
+
   /** Exp each action gives, to the tenth that exp is kept to. Blank is none. */
-  private def expEach(text: String): Either[Problem, Option[Exp]] =
+  private def expEach(text: String, skill: Skill): Either[Problem, Option[Exp]] =
     cleaned(text) match {
       case "" => Right(None)
       case text =>
-        text.toDoubleOption.map(each => Exp.tenths(math.round(each * 10).toInt)).filter(_.raw > 0) match {
-          case Some(each) => Right(Some(each))
+        text.toDoubleOption.map(each => math.round(each * 10)).filter(_ > 0) match {
+          case Some(tenths) if tenths > Exp.max.raw => Left(pastMax(skill))
+          case Some(tenths) => Right(Some(Exp.tenths(tenths.toInt)))
           case None => Left(Problem.Invalid("Type the xp one action gives, such as 25 or 17.5."))
         }
     }
@@ -162,12 +169,15 @@ object ExpGain {
       base <= Exp.max.raw && (!checkTotal || total <= Exp.max.raw),
       {
         val baseExp = Exp.tenths(base.toInt)
-        val gainedExp = Exp.tenths((total.min(Exp.max.raw) - current.raw).toInt)
+        val gainedExp = multiplied(base, current, multiplier)
         Gain(baseExp, 1, None, None, None, gainedExp, Level.of(current), Level.of(current + gainedExp), None)
       },
-      Problem.Invalid(s"That would take $skill past ${(Exp.max.raw / 10).withCommas} xp, the most a skill can have.")
+      pastMax(skill)
     )
   }
+
+  private def pastMax(skill: Skill): Problem =
+    Problem.Invalid(s"That would take $skill past ${(Exp.max.raw / 10).withCommas} xp, the most a skill can have.")
 
   private def cleaned(text: String): String =
     text.trim.replace(",", "")
