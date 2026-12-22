@@ -1,17 +1,19 @@
 package com.leagueplans.ui.storage.opfs
 
 import com.leagueplans.ui.model.common.forest.Forest
+import com.leagueplans.ui.model.common.forest.Forest.Update
 import com.leagueplans.ui.model.plan.{Plan, Step}
-import com.leagueplans.ui.model.player.mode.Armageddon
-import com.leagueplans.ui.storage.model.{PlanList, PlanMetadata}
+import com.leagueplans.ui.model.player.mode.{Annihilation, Armageddon}
+import com.leagueplans.ui.storage.model.{PlanID, PlanList, PlanMetadata, Rename, SchemaVersion, StepMappings, StepUpdates}
 import com.leagueplans.uicommon.wrappers.opfs.FileSystemError.StorageQuotaExceeded
-import com.leagueplans.uicommon.wrappers.opfs.MockDirectoryHandle
+import com.leagueplans.uicommon.wrappers.opfs.{FileSystemError, MockDirectoryHandle}
 import com.raquo.airstream.core.EventStream
 import com.raquo.airstream.ownership.ManualOwner
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.{EitherValues, OptionValues}
 
+import scala.scalajs.js.Date
 import scala.util.Using
 
 final class PlansDirectoryTest extends AnyFreeSpec with Matchers with EitherValues with OptionValues {
@@ -24,6 +26,33 @@ final class PlansDirectoryTest extends AnyFreeSpec with Matchers with EitherValu
       stream.foreach(value => result = Some(value))(using owner)
       result.value
     }(using _.killSubscriptions()).get
+
+  private val parent = Step("Parent")
+  private val child = Step("Child")
+  private val family = Plan(
+    "Family",
+    Forest.from(Map(parent.id -> parent, child.id -> child), Map(parent.id -> List(child.id)), List(parent.id)),
+    Armageddon.settings
+  )
+
+  /** A saved plan, last changed long ago */
+  private final class Saved {
+    val root = new MockDirectoryHandle
+    val directory: PlansDirectory[MockDirectoryHandle] = PlansDirectory(root)
+    val id: PlanID = run(directory.create(PlanMetadata(family.name, new Date(0), SchemaVersion.values.last), family)).value
+
+    def files: MockDirectoryHandle = run(root.getSubDirectory(id)).value.value
+    def stepFiles: MockDirectoryHandle = run(files.getSubDirectory("steps")).value.value
+
+    def read(): Either[FileSystemError, Plan] =
+      run(directory.read(id, (_, _) => ()))
+
+    def update(updates: Update[Step.ID, Step]*): Unit =
+      run(directory.applyUpdate(id, StepUpdates(updates.toList))).value: Unit
+
+    def lastChanged: Double =
+      run(directory.listPlans()).value.readable(id).timestamp.getTime()
+  }
 
   "PlansDirectory" - {
     "listPlans" - {
@@ -49,6 +78,60 @@ final class PlansDirectoryTest extends AnyFreeSpec with Matchers with EitherValu
 
         run(directory.create(PlanMetadata("Too big"), plan.copy(steps = steps))).left.value shouldBe StorageQuotaExceeded
         run(directory.listPlans()).value shouldEqual PlanList(Map.empty, Set.empty)
+      }
+    }
+
+    "read" - {
+      "gives back the plan that was saved" in {
+        Saved().read().value shouldEqual family
+      }
+
+      // Opened without the step, nothing would say that part of the plan is missing
+      "refuses a plan with a step that can't be read" in {
+        val saved = Saved()
+        run(saved.stepFiles.replaceFileContent(s"${child.id}.bin", "Not a step")).value
+        saved.read().isLeft shouldBe true
+      }
+
+      "refuses a plan whose steps form a cycle, which would hang the app" in {
+        val saved = Saved()
+        val cycle = StepMappings(Map(parent.id -> List(child.id), child.id -> List(parent.id)), List(parent.id))
+        run(saved.files.replaceFileContent("step-mappings.bin", cycle)).value
+        saved.read().isLeft shouldBe true
+      }
+    }
+
+    "applyUpdate" - {
+      "records when the plan was changed, whatever the change" in {
+        List(
+          StepUpdates(List(Update.UpdateData(child.id, child.deepCopy(description = "Changed")))),
+          Annihilation.settings,
+          Rename("Renamed")
+        ).foreach { update =>
+          val saved = Saved()
+          saved.lastChanged shouldEqual 0
+          run(saved.directory.applyUpdate(saved.id, update)).value
+          withClue(update)(saved.lastChanged should be > 0.0)
+        }
+      }
+
+      "keeps a file for each step in the plan, and no others" in {
+        val saved = Saved()
+        val added = Step("Added")
+
+        saved.update(Update.AddNode(added.id, added))
+        run(saved.stepFiles.listFiles()).value should contain theSameElementsAs List(parent, child, added).map(step => s"${step.id}.bin")
+
+        saved.update(Update.RemoveLink(child.id, parent.id), Update.RemoveNode(child.id))
+        run(saved.stepFiles.listFiles()).value should contain theSameElementsAs List(parent, added).map(step => s"${step.id}.bin")
+      }
+    }
+
+    "delete" - {
+      "leaves nothing behind" in {
+        val saved = Saved()
+        run(saved.directory.delete(saved.id)).value
+        run(saved.root.listSubDirectories()).value shouldBe empty
       }
     }
   }
