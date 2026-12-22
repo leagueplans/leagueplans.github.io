@@ -1,7 +1,17 @@
 package com.leagueplans.ui.projection.calculation.validation
 
 import cats.data.NonEmptyList
-import com.leagueplans.common.model.{EquipmentType, InfoboxKey, Item, Skill}
+import com.leagueplans.common.model.{
+  EquipmentType,
+  InfoboxKey,
+  Item,
+  LeagueTask,
+  LeagueTaskArea,
+  LeagueTaskTier,
+  ShatteredRelicsTaskProperties,
+  Skill,
+  TrailblazerTaskProperties
+}
 import com.leagueplans.ui.model.plan.Effect.{AddItem, DepositSource, MoveItem}
 import com.leagueplans.ui.model.plan.{ExpTarget, ItemChange}
 import com.leagueplans.ui.model.plan.ItemQuantity.{Exact, Max}
@@ -9,6 +19,7 @@ import com.leagueplans.ui.model.player.item.{BankSpace, Depository}
 import com.leagueplans.ui.model.player.item.Depository.Kind
 import com.leagueplans.ui.model.player.item.Depository.Kind.EquipmentSlot
 import com.leagueplans.ui.model.player.league.LeagueStatus
+import com.leagueplans.ui.model.player.mode.Mode
 import com.leagueplans.ui.model.player.skill.{Exp, Level, Stats}
 import com.leagueplans.ui.model.player.{Cache, GridStatus, Player}
 import org.scalatest.freespec.AnyFreeSpec
@@ -168,6 +179,26 @@ final class ValidatorTest extends AnyFreeSpec with Matchers {
       error(Validator.belowTarget(Skill.Attack, ExpTarget.AtExp(Exp(0))), player()) shouldBe
         "Attack already has 0 xp at this step, so this gains no xp"
       Validator.belowTarget(Skill.Attack, ExpTarget.AtLevel(Level(2)))(player(), None, cache) shouldBe Right(())
+    }
+
+    "accepts a league task only in the leagues that have it" in {
+      val trailblazer = Some(TrailblazerTaskProperties(LeagueTaskTier.Easy, LeagueTaskArea.Global))
+      val relics = Some(ShatteredRelicsTaskProperties(LeagueTaskTier.Easy, ShatteredRelicsTaskProperties.Category.General))
+      val none = LeagueTask(0, "Task", "Do a task")
+      val tasks = List(
+        none.copy(id = 1, leagues1Props = Some(LeagueTaskTier.Easy)),
+        none.copy(id = 2, leagues2Props = trailblazer),
+        none.copy(id = 3, leagues3Props = relics),
+        none.copy(id = 4, leagues4Props = trailblazer),
+        none.copy(id = 5, leagues5Props = trailblazer),
+        none.copy(id = 6, leagues6Props = trailblazer)
+      )
+      val taskCache = cache.copy(leagueTasks = tasks.map(task => task.id -> task).toMap)
+      // A league added without a case here fails, as none of its tasks would be accepted
+      val accepted = Mode.League.all.map(league =>
+        tasks.map(_.id).filter(Validator.leagueTaskIsPartOfLeague(_)(player(), Some(league), taskCache).isRight)
+      )
+      accepted shouldBe tasks.map(task => List(task.id))
     }
   }
 }

@@ -1,6 +1,6 @@
 package com.leagueplans.ui.projection.calculation
 
-import com.leagueplans.common.model.Skill
+import com.leagueplans.common.model.{LeagueTask, LeagueTaskTier, Skill}
 import com.leagueplans.ui.model.plan.{Effect, ExpMultiplier, ExpTarget}
 import com.leagueplans.ui.model.player.league.LeagueStatus
 import com.leagueplans.ui.model.player.skill.{Exp, Level, Stats}
@@ -58,6 +58,32 @@ final class EffectResolverTest extends AnyFreeSpec with Matchers {
         val there = resolver(1).resolve(player, Effect.GainExp(Skill.Attack, 1, Exp(2000)))
         resolver(1).resolve(there, toLevel(10, Some(Exp(10)))) shouldBe there
       }
+    }
+
+    "completing a league task" - {
+      val task = LeagueTask(1, "Task", "Do a task", leagues1Props = Some(LeagueTaskTier.Easy))
+      val scored = EffectResolver(List.empty, _ => 10, cache.copy(leagueTasks = Map(task.id -> task)))
+
+      "gains its points, but only once" in {
+        val once = scored.resolve(player, Effect.CompleteLeagueTask(task.id))
+        once.leagueStatus shouldBe LeagueStatus(10, Set(task.id), Set.empty)
+        scored.resolve(once, Effect.CompleteLeagueTask(task.id)) shouldBe once
+      }
+    }
+
+    "marks what's completed or unlocked" in {
+      val done = resolver(1).resolve(
+        player,
+        Effect.CompleteQuest(1),
+        Effect.CompleteDiaryTask(2),
+        Effect.CompleteGridTile(3),
+        Effect.CompleteGridTile(3),
+        Effect.UnlockSkill(Skill.Fishing)
+      )
+      done.completedQuests shouldBe Set(1)
+      done.completedDiaryTasks shouldBe Set(2)
+      done.gridStatus shouldBe GridStatus(Set(3))
+      done.leagueStatus.skillsUnlocked shouldBe Set(Skill.Fishing)
     }
   }
 }

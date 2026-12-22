@@ -145,6 +145,29 @@ final class RepeatUntilTest extends AsyncFreeSpec with Matchers with LoneElement
       )
     }
 
+    "counts what a repetition couldn't find across all of its parts" - {
+      val condition = feathersAtMost(0, stopBefore = true)
+      val stock = step("stock", Repetitions.once, addFeathers(5))
+
+      // The first rep wants 6 of the 5 feathers
+      def staysUnplayed(steps: (Step, Option[Step])*)(loop: Step) =
+        find(forest(((stock -> None) +: steps)*)).map(
+          _.loops(loop.id) shouldBe List(LoopRun(0, LoopRun.Outcome.StoppedBefore(List(condition)), List.empty))
+        )
+
+      "such as several effects" in {
+        val loop = step("loop", until(condition), addFeathers(-3), addFeathers(-3))
+        staysUnplayed(loop -> None)(loop)
+      }
+
+      "such as a substep that repeats until a condition of its own" in {
+        val loop = step("loop", until(condition))
+        // Three reps of 30 xp
+        val substep = step("substep", until(fishingLevel(2)), fishing(30), addFeathers(-2))
+        staysUnplayed(loop -> None, substep -> Some(loop))(loop)
+      }
+    }
+
     "stops before a repetition that would pass a condition asking it to" in {
       val stock = step("stock", Repetitions.once, addFeathers(10))
       val loop = step("loop", until(feathersAtMost(0, stopBefore = true)), addFeathers(-3), fishing(10))
@@ -229,6 +252,15 @@ final class RepeatUntilTest extends AsyncFreeSpec with Matchers with LoneElement
           )
         )
       }
+    }
+
+    "gives a problem that happened in several places once, with each of them" in {
+      val trip = step("trip", Repetitions.Fixed(3))
+      val loop = step("loop", until(fishingLevel(2)), fishing(50))
+      find(forest(trip -> None, loop -> Some(trip))).map(findings =>
+        LoopMessages.forPasses(findings.loops(loop.id), fishingLevel(2), "loop", cache.items).loneElement.where shouldBe
+          List("trip (2nd time)", "trip (3rd time)")
+      )
     }
 
     "ties a problem to the conditions at fault, or to none for the loop as a whole" in {
