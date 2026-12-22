@@ -22,11 +22,11 @@ final class StepErrorFinderTest extends AsyncFreeSpec with Matchers {
   private val resolver = EffectResolver(List.empty, _ => 0, cache)
   private val player = Player(Stats(), Map.empty, Set.empty, Set.empty, LeagueStatus(0, Set.empty, Skill.values.toSet), GridStatus(Set.empty))
 
-  private def completeQuest(id: String, reps: Int): Step =
+  private def completeQuest(id: String, reps: Int, times: Int = 1): Step =
     Step(
       Step.ID.fromString(id),
       StepDetails(id).copy(
-        directEffects = EffectList(List(Effect.CompleteQuest(quest.id))),
+        directEffects = EffectList(List.fill(times)(Effect.CompleteQuest(quest.id))),
         repetitions = Repetitions.Fixed(reps)
       )
     )
@@ -50,6 +50,11 @@ final class StepErrorFinderTest extends AsyncFreeSpec with Matchers {
         errorMessages(completeQuest("a", reps = 3), later).map(
           _ shouldBe Map(later.id -> List("Cook's Assistant has already been completed"))
         )
+      }
+
+      "is a problem when the same step has already completed it" in {
+        val step = completeQuest("a", reps = 1, times = 2)
+        errorMessages(step).map(_ shouldBe Map(step.id -> List("Cook's Assistant has already been completed")))
       }
     }
   }

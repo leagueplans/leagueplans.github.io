@@ -43,7 +43,10 @@ object StepErrorFinder {
 /** @param initialPlayer the player before the plan's first step */
 final class StepErrorFinder(settings: Plan.Settings, initialPlayer: Player, resolver: EffectResolver, cache: Cache) {
   private val maybeLeague = settings.maybeLeaguePointScoring.map(_.league)
-  private type Acc = (Map[Step.ID, List[StepError]], Map[Effect, Step.ID], Map[Step.ID, Int], Player)
+  /** The step that first completed something, and the position there of the effect that did. A step
+    * that repeats completes it again without a problem, but another effect doesn't. */
+  private type CompletedBy = (Step.ID, Int)
+  private type Acc = (Map[Step.ID, List[StepError]], Map[Effect, CompletedBy], Map[Step.ID, Int], Player)
   private val looping = StepLooping[Acc](resolver, cache, _._4)
   // Most edits are to a step some way into the plan, and everything before it stays as it was
   private val checkpoints = ForestFolder.Checkpoints[Step, Step.ID, Acc](playsTheSame)
@@ -60,7 +63,7 @@ final class StepErrorFinder(settings: Plan.Settings, initialPlayer: Player, reso
   ): Future[Option[Findings]] =
     ForestFolder.foldLeftAsync(
       forest,
-      (Map.empty[Step.ID, List[StepError]], Map.empty[Effect, Step.ID], Map.empty[Step.ID, Int], initialPlayer),
+      (Map.empty[Step.ID, List[StepError]], Map.empty[Effect, CompletedBy], Map.empty[Step.ID, Int], initialPlayer),
       signal,
       looping,
       checkpoints = Some(checkpoints)
@@ -159,8 +162,8 @@ final class StepErrorFinder(settings: Plan.Settings, initialPlayer: Player, reso
     stepId: Step.ID,
     player: Player,
     step: Step,
-    completionOwners: Map[Effect, Step.ID]
-  ): (List[StepError], Player, Map[Effect, Step.ID]) = {
+    completionOwners: Map[Effect, CompletedBy]
+  ): (List[StepError], Player, Map[Effect, CompletedBy]) = {
     val requirementErrors =
       step.requirements.zipWithIndex.flatMap((requirement, index) =>
         RequirementValidator.validate(requirement)(player, maybeLeague, cache).map(
@@ -172,9 +175,9 @@ final class StepErrorFinder(settings: Plan.Settings, initialPlayer: Player, reso
         case ((errorAcc, preEffectPlayer, owners), (effect, index)) =>
           val postEffectPlayer = resolver.resolve(preEffectPlayer, effect)
           val errors =
-            if (owners.get(effect).contains(stepId)) List.empty
+            if (owners.get(effect).contains((stepId, index))) List.empty
             else EffectValidator.validate(effect)(preEffectPlayer, postEffectPlayer, maybeLeague, cache)
-          val newOwners = recordOwnership(effect, stepId, owners)
+          val newOwners = recordOwnership(effect, (stepId, index), owners)
           (errorAcc ++ errors.map(StepError(StepError.Source.Effect(index, effect), _)), postEffectPlayer, newOwners)
       }
     (requirementErrors ++ effectErrors, postEffectsPlayer, updatedOwners)
@@ -182,12 +185,12 @@ final class StepErrorFinder(settings: Plan.Settings, initialPlayer: Player, reso
 
   private def recordOwnership(
     effect: Effect,
-    stepId: Step.ID,
-    owners: Map[Effect, Step.ID]
-  ): Map[Effect, Step.ID] =
+    completedBy: CompletedBy,
+    owners: Map[Effect, CompletedBy]
+  ): Map[Effect, CompletedBy] =
     effect match {
       case _: CompleteQuest | _: CompleteLeagueTask | _: CompleteDiaryTask | _: CompleteGridTile if !owners.contains(effect) =>
-        owners + (effect -> stepId)
+        owners + (effect -> completedBy)
       case _ => owners
     }
 }
