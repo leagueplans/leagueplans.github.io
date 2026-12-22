@@ -1,9 +1,10 @@
 package com.leagueplans.ui.storage.opfs
 
 import com.leagueplans.ui.model.common.forest.Forest
+import com.leagueplans.ui.model.common.forest.Forest.Update
 import com.leagueplans.ui.model.plan.{Plan, Step}
 import com.leagueplans.ui.model.player.mode.Armageddon
-import com.leagueplans.ui.storage.model.{PlanMetadata, Rename, StepUpdates}
+import com.leagueplans.ui.storage.model.{PlanMetadata, Rename, StepMappings, StepUpdates}
 import com.leagueplans.uicommon.wrappers.opfs.MockDirectoryHandle
 import com.raquo.airstream.core.EventStream
 import com.raquo.airstream.ownership.ManualOwner
@@ -63,6 +64,21 @@ final class PlanDirectoryTest extends AnyFreeSpec with Matchers with EitherValue
         run(directory.applyUpdate(StepUpdates(List.empty))).value
         run(directory.applyUpdate(Armageddon.settings)).value
         run(directory.readMetadata()).value.name shouldEqual "Original"
+      }
+
+      "adds a substep to a step that a damaged plan doesn't list" in {
+        val underlying = new MockDirectoryHandle
+        val directory = PlanDirectory(underlying)
+        run(directory.create(PlanMetadata(plan.name), plan)).value
+        // The plan still opens, as all its steps are there
+        val mappings = StepMappings(Map(steps.head.id -> List(steps(1).id)), List(steps.head.id, steps(2).id))
+        run(underlying.replaceFileContent("step-mappings.bin", mappings)).value
+
+        val update = StepUpdates(List(Update.RemoveLink(steps(1).id, steps.head.id), Update.AddLink(steps(1).id, steps(2).id)))
+        run(directory.applyUpdate(update)).value
+        val saved = run(directory.readPlan((_, _) => ())).value.steps
+        saved.toChildren(steps.head.id) shouldEqual List.empty
+        saved.toChildren(steps(2).id) shouldEqual List(steps(1).id)
       }
     }
   }

@@ -135,13 +135,13 @@ final class PlanDirectory[T : DirectoryHandleLike](underlying: T) {
 
       case Update.AddLink(child, parent) =>
         mappings.copy(
-          toChildren = mappings.toChildren + (parent -> (mappings.toChildren(parent) :+ child)),
+          toChildren = mappings.toChildren + (parent -> (mappings.toChildren.getOrElse(parent, List.empty) :+ child)),
           roots = mappings.roots.filterNot(_ == child)
         )
 
       case Update.RemoveLink(child, parent) =>
         mappings.copy(
-          toChildren = mappings.toChildren + (parent -> mappings.toChildren(parent).filterNot(_ == child)),
+          toChildren = mappings.toChildren + (parent -> mappings.toChildren.getOrElse(parent, List.empty).filterNot(_ == child)),
           roots = mappings.roots :+ child
         )
 
