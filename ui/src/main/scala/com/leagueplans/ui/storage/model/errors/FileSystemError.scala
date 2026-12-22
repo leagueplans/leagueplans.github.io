@@ -7,6 +7,9 @@ enum FileSystemError(val message: String) {
   case Decoding(override val message: String) extends FileSystemError(message)
   case OutOfSpace extends FileSystemError("Not enough space left in the file system")
   case Unexpected(override val message: String) extends FileSystemError(message)
+  case Refused extends FileSystemError(
+    "This browser isn't letting the planner save plans. If this is a private window, try a normal one."
+  )
 }
 
 object FileSystemError {

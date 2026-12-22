@@ -78,6 +78,11 @@ final class PlanManager(val storage: StorageClient, val toasts: ToastHub.Publish
   /** Plans that couldn't be read, which can't be opened, but whose files can be downloaded */
   val unreadablePlans: StrictSignal[Set[PlanID]] = storage.unreadablePlansSignal
 
+  private val listFailedVar = Var(false)
+  /** Whether the list of plans couldn't be read when last asked for, so there could be plans that
+    * it's missing */
+  val listFailed: StrictSignal[Boolean] = listFailedVar.signal
+
   private val waitingForSavesVar = Var(Option.empty[PlanID])
   /** The plan the user picked, while the open plan finishes saving its changes */
   val waitingForSaves: StrictSignal[Option[PlanID]] = waitingForSavesVar.signal
@@ -110,6 +115,7 @@ final class PlanManager(val storage: StorageClient, val toasts: ToastHub.Publish
   def start(): Unit = {
     val request = nextRequest()
     whenDone(storage.refreshPlans()) { result =>
+      listFailedVar.set(result.isLeft)
       if (request == currentRequest)
         result match {
           case Left(error) =>
@@ -141,7 +147,7 @@ final class PlanManager(val storage: StorageClient, val toasts: ToastHub.Publish
 
   /** Re-reads the list of plans, which doesn't hear about plans that other tabs create */
   def refreshPlans(): Unit =
-    storage.refreshPlans(): Unit
+    whenDone(storage.refreshPlans())(result => listFailedVar.set(result.isLeft))
 
   /** Does nothing if the plan is already open, or being opened or deleted */
   def open(planID: PlanID): Unit =

@@ -39,10 +39,13 @@ object PlanPicker {
         L.cls(Styles.content),
         notice.map(toNotice),
         L.h1(L.cls(Styles.title), "Which plan would you like to open?"),
-        L.child <-- plans.map(_.isEmpty).distinct.map(isEmpty =>
-          if (isEmpty) L.p(L.cls(Styles.empty), "There are no plans to open. You can make a new one, or import a plan file.")
-          else toList(manager, plans, tooltip)
-        ),
+        L.child.maybe <-- Signal.combine(plans.map(_.isEmpty), manager.listFailed).distinct.map {
+          case (false, _) => Some(toList(manager, plans, tooltip))
+          case (true, false) =>
+            Some(L.p(L.cls(Styles.empty), "There are no plans to open. You can make a new one, or import a plan file."))
+          // The notice says that the plans couldn't be read, so there may be some
+          case (true, true) => None
+        },
         L.div(
           L.cls(Styles.actions),
           toActionButton("+ New plan", onNewPlan),
