@@ -2,7 +2,7 @@ package com.leagueplans.scrapereview.items
 
 import cats.data.NonEmptyList
 import com.leagueplans.common.model.{AcceptedItems, InfoboxKey, ItemChangeset, ItemData}
-import com.leagueplans.scrapeapplier.items.IDMap
+import com.leagueplans.scrapeapplier.items.{IDMap, ItemFiles}
 import com.leagueplans.scrapereview.filesystem.PickedDirectory
 import io.circe.Decoder
 import io.circe.parser.decode
@@ -11,10 +11,6 @@ import org.scalajs.macrotaskexecutor.MacrotaskExecutor.Implicits.global
 import scala.concurrent.Future
 
 object ReviewInputs {
-  private val changesetPath = List("tmp", "dump", "data", "changeset.json")
-  private val appliedPath = List("tmp", "dump", "data", "changeset.applied.json")
-  private val acceptedPath = List("data", "items.json")
-
   /** Names the file that failed rather than letting a decoding error surface on its own,
     * since "expected a string" says nothing about which of two files was wrong.
     */
@@ -23,8 +19,8 @@ object ReviewInputs {
   def load(root: PickedDirectory): Future[ReviewInputs] =
     for {
       _ <- refuseIfApplied(root)
-      changeset <- read[ItemChangeset](root, changesetPath)
-      accepted <- read[AcceptedItems](root, acceptedPath)
+      changeset <- read[ItemChangeset](root, ItemFiles.changeset)
+      accepted <- read[AcceptedItems](root, ItemFiles.accepted)
       // Sorted here as well as by the scraper, for changesets written before it sorted.
     } yield ReviewInputs(changeset.sorted, IDMap.from(accepted), accepted.data)
 
@@ -36,9 +32,9 @@ object ReviewInputs {
     */
   def markApplied(root: PickedDirectory): Future[Unit] =
     for {
-      contents <- root.readText(changesetPath*)
-      _ <- root.writeText(contents, appliedPath*)
-      _ <- root.delete(changesetPath*)
+      contents <- root.readText(ItemFiles.changeset*)
+      _ <- root.writeText(contents, ItemFiles.appliedChangeset*)
+      _ <- root.delete(ItemFiles.changeset*)
       _ <- ReviewProgress.clear(root)
     } yield ()
 
@@ -46,11 +42,11 @@ object ReviewInputs {
   // brings a fresh changeset.json and may leave the old marker behind, and that must still
   // load.
   private def refuseIfApplied(root: PickedDirectory): Future[Unit] =
-    root.fileExists(changesetPath*).zip(root.fileExists(appliedPath*)).flatMap {
+    root.fileExists(ItemFiles.changeset*).zip(root.fileExists(ItemFiles.appliedChangeset*)).flatMap {
       case (false, true) =>
         Future.failed(
           LoadFailure(
-            changesetPath.mkString("/"),
+            ItemFiles.changeset.mkString("/"),
             "has already been applied. Run a new scrape to review anything further."
           )
         )

@@ -1,7 +1,7 @@
 package com.leagueplans.scrapereview.items
 
 import com.leagueplans.common.model.{Item, ItemChangeset}
-import com.leagueplans.scrapeapplier.items.OutputResolver
+import com.leagueplans.scrapeapplier.items.{ItemFiles, OutputResolver}
 import com.leagueplans.scrapereview.filesystem.PickedDirectory
 import io.circe.syntax.EncoderOps
 import org.scalajs.macrotaskexecutor.MacrotaskExecutor.Implicits.global
@@ -9,10 +9,6 @@ import org.scalajs.macrotaskexecutor.MacrotaskExecutor.Implicits.global
 import scala.concurrent.Future
 
 object OutputApplier {
-  private val dumpImages = List("tmp", "dump", "dynamic", "assets", "images", "items")
-  private val appImages = List("ui", "src", "main", "web", "dynamic", "assets", "images", "items")
-  private val acceptedPath = List("data", "items.json")
-  private val itemsPath = List("ui", "src", "main", "web", "data", "items.json")
   private val migrationPath = List("tmp", "migration-mapping.txt")
 
   /** Writes everything the review decided, then marks the changeset as spent.
@@ -47,12 +43,12 @@ object OutputApplier {
       }
       _ <- sequentially(deletions.zipWithIndex) { (id, index) =>
         report(f"Deleting retired icons: ${index + 1}%,d of ${deletions.size}%,d")
-        root.delete(appImages :+ id.toString*)
+        root.delete(ItemFiles.appImages :+ id.toString*)
       }
       _ = report("Writing data files…")
       _ <- writeMigrations(root, resolution.migrations)
-      _ <- root.writeText(resolution.items.asJson.noSpaces, itemsPath*)
-      _ <- root.writeText(resolution.accepted.asJson.noSpaces, acceptedPath*)
+      _ <- root.writeText(resolution.items.asJson.noSpaces, ItemFiles.appItems*)
+      _ <- root.writeText(resolution.accepted.asJson.noSpaces, ItemFiles.accepted*)
       _ <- ReviewInputs.markApplied(root)
     } yield ()
   }
@@ -62,8 +58,8 @@ object OutputApplier {
     * wanted is simply left as it is.
     */
   private def copyImages(root: PickedDirectory, copy: OutputResolver.ImageCopy): Future[Unit] = {
-    val source = dumpImages ++ ItemChangeset.imageDirectory(copy.from).split('/')
-    val destination = appImages :+ copy.to.toString
+    val source = ItemFiles.dumpImages ++ ItemChangeset.imageDirectory(copy.from).split('/')
+    val destination = ItemFiles.appImages :+ copy.to.toString
     val wanted = copy.images.toList.map(_.fileName).toSet
 
     for {

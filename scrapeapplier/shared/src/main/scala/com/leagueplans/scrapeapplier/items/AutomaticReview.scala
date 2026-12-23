@@ -92,4 +92,13 @@ final case class AutomaticReview(
   decisions: ReviewDecisions,
   kept: List[(InfoboxKey, ItemData)],
   heldBack: List[AutomaticReview.HeldBack]
-)
+) {
+  /** What's left for a person, as a changeset of its own to review once this one is applied. */
+  def remaining: ItemChangeset =
+    changeset.copy(
+      added = heldBack.map(held => held.key -> held.item),
+      removed = kept,
+      modified = List.empty,
+      reimaged = List.empty
+    )
+}
