@@ -1,9 +1,9 @@
 package com.leagueplans.scrapeapplier.items
 
 import com.leagueplans.common.model.{AcceptedItems, ItemChangeset}
+import io.circe.Decoder
 import io.circe.parser.decode
 import io.circe.syntax.EncoderOps
-import io.circe.{Decoder, Encoder}
 
 import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path, StandardCopyOption}
@@ -62,13 +62,13 @@ object AutomaticApplier {
     * written, a run that failed partway can be repeated. */
   private def write(root: Path, review: AutomaticReview, resolution: OutputResolver.Resolution): Unit = {
     resolution.imagesToCopy.foreach(copyImages(root, _))
-    writeJson(resolve(root, ItemFiles.appItems), resolution.items)
-    writeJson(resolve(root, ItemFiles.accepted), resolution.accepted)
+    writeText(resolve(root, ItemFiles.appItems), LinePerEntryPrinter.print(resolution.items))
+    writeText(resolve(root, ItemFiles.accepted), LinePerEntryPrinter.print(resolution.accepted))
 
     val changeset = resolve(root, ItemFiles.changeset)
     Files.move(changeset, resolve(root, ItemFiles.appliedChangeset), StandardCopyOption.REPLACE_EXISTING)
     if (!review.remaining.isEmpty)
-      writeJson(changeset, review.remaining)
+      writeText(changeset, review.remaining.asJson.noSpaces)
   }
 
   private def copyImages(root: Path, copy: OutputResolver.ImageCopy): Unit = {
@@ -107,6 +107,6 @@ object AutomaticApplier {
       identity
     )
 
-  private def writeJson[T : Encoder](path: Path, value: T): Unit =
-    Files.write(path, value.asJson.noSpaces.getBytes(StandardCharsets.UTF_8)): Unit
+  private def writeText(path: Path, text: String): Unit =
+    Files.write(path, text.getBytes(StandardCharsets.UTF_8)): Unit
 }
