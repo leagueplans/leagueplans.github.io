@@ -46,6 +46,7 @@ object SkillsSection {
           draft,
           ctx.displayedPlayer,
           ctx.playerAtInsertion,
+          Signal.combine(ctx.baseline, ctx.playerAtInsertion).map(_.getOrElse(_)),
           multiplierOf,
           ctx.effectObserver,
           ctx.requirementObserver,
