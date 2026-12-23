@@ -56,6 +56,8 @@ final class UndoFocusTest extends AnyFreeSpec with Matchers {
 
     "Redoing a deletion focuses the parent" in {
       afterRedo(focus = None)(_.remove(stepC.id)) shouldEqual Some(stepA.id)
+      // The steps after it take its place, but haven't moved
+      afterRedo(focus = None)(_.remove(stepB.id)) shouldEqual Some(stepA.id)
     }
 
     "Undoing an addition focuses the parent" in {

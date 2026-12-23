@@ -1,9 +1,12 @@
 package com.leagueplans.ui.dom.planning.drag
 
-import com.leagueplans.common.model.Skill
+import cats.data.NonEmptyList
+import com.leagueplans.common.model.{InfoboxKey, Item, Skill}
 import com.leagueplans.ui.dom.planning.drag.DragSession.Dragged
 import com.leagueplans.ui.model.common.forest.Forest
 import com.leagueplans.ui.model.plan.{Effect, Requirement, Step}
+import com.leagueplans.ui.model.player.item.Depository
+import com.leagueplans.ui.model.player.item.ItemActions.Holding
 import com.leagueplans.ui.model.player.skill.{Exp, Level}
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should.Matchers
@@ -61,5 +64,21 @@ final class DropRulesTest extends AnyFreeSpec with Matchers {
       canDrop(effect, stepB) shouldBe false
       canDrop(requirement, stepB) shouldBe false
     }
+  }
+
+  "an item can't be dropped on a step" in {
+    val logs = Item(
+      Item.ID(1),
+      gameID = None,
+      "Logs",
+      examine = "",
+      NonEmptyList.one((Item.Image.Bin(1), Item.Image.Path("1/1.png"))),
+      Item.Bankable.Yes(stacks = true),
+      stackable = false,
+      noteable = true,
+      equipmentType = None,
+      infobox = InfoboxKey(1, List.empty)
+    )
+    canDrop(Dragged.DraggedItem(Holding(logs, noted = false, Depository.Kind.Bank)), stepA) shouldBe false
   }
 }
