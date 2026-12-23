@@ -13,6 +13,14 @@ on:
 # Pages rather than into a branch, and the github-pages environment accepts it only from main.
 permissions: {}
 
+# Runs on main take turns, from the build to the deployment, so that an older build that's slow to
+# finish can't replace a newer one. All of them are kept waiting, rather than only the newest: a
+# push builds only if it changed the site itself, so the newest may have nothing to deploy. Runs on
+# other branches deploy nothing, so don't wait.
+concurrency:
+  group: ${{ github.ref == 'refs/heads/main' && 'pages' || github.run_id }}
+  queue: max
+
 jobs:
   build:
     # https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2404-Readme.md
@@ -111,10 +119,6 @@ jobs:
     needs: build
     if: (github.ref == 'refs/heads/main') && (needs.build.outputs.built == 'true')
     runs-on: ubuntu-24.04
-    # A deployment that has started is left to finish, and a newer one waits for it.
-    concurrency:
-      group: pages
-      cancel-in-progress: false
     permissions:
       pages: write
       id-token: write
