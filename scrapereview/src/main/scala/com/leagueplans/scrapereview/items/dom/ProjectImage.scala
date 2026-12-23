@@ -1,6 +1,7 @@
 package com.leagueplans.scrapereview.items.dom
 
 import com.leagueplans.common.model.{InfoboxKey, Item, ItemChangeset, ItemData}
+import com.leagueplans.scrapeapplier.items.ItemFiles
 import com.leagueplans.scrapereview.filesystem.PickedDirectory
 import com.leagueplans.scrapereview.dom.Styles
 import com.raquo.airstream.state.Var
@@ -18,16 +19,13 @@ import scala.scalajs.js
   * object URLs.
   */
 private[dom] object ProjectImage {
-  private val appImages = List("ui", "src", "main", "web", "dynamic", "assets", "images", "items")
-  private val dumpImages = List("tmp", "dump", "dynamic", "assets", "images", "items")
-
   /** An icon as the app currently holds it. */
   def accepted(root: PickedDirectory, id: Item.ID, image: ItemData.Image): L.Image =
-    render(root, appImages ++ List(id.toString, image.fileName), "accepted icon")
+    render(root, ItemFiles.appImages ++ List(id.toString, image.fileName), "accepted icon")
 
   /** An icon as the scrape produced it. */
   def scraped(root: PickedDirectory, key: InfoboxKey, image: ItemData.Image): L.Image =
-    render(root, dumpImages ++ ItemChangeset.imageDirectory(key).split('/') :+ image.fileName, "new icon")
+    render(root, ItemFiles.dumpImages ++ ItemChangeset.imageDirectory(key).split('/') :+ image.fileName, "new icon")
 
   private def render(root: PickedDirectory, path: List[String], description: String): L.Image = {
     val src = load(root, path)

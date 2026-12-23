@@ -163,6 +163,19 @@ final class AutomaticReviewTest extends AnyFreeSpec with Matchers {
       }
     }
 
+    "leaves for a person only what it kept or held back" in {
+      val live = key(11) -> item("Spade")
+      val changeset =
+        ItemChangeset.empty.copy(
+          added = List(renamedBucket, live, key(12) -> item("Chisel", Some(300))),
+          removed = List(bucket, spade),
+          modified = List(ItemChangeset.Modified(key(3), item("Rake"), item("Garden rake")))
+        )
+
+      AutomaticReview.from(changeset, baseline).remaining shouldBe
+        ItemChangeset.empty.copy(added = List(live), removed = List(spade))
+    }
+
     "applying it" - {
       "keeps the ID of every accepted item, and gives none to what was held back" in {
         val live = key(11) -> item("Spade")
