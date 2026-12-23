@@ -40,19 +40,20 @@ object SectionRail {
     viewed: Signal[Option[SectionKey]],
     select: Observer[SectionKey],
     tooltip: Tooltip
-  ): List[L.Element] = {
-    val groups = sections.foldRight(List.empty[(SectionGroup, List[SectionDef])]) {
-      case (section, (group, members) :: tail) if group == section.group =>
-        (group, section :: members) :: tail
-      case (section, acc) =>
-        (section.group, List(section)) :: acc
-    }
-
-    groups.zipWithIndex.flatMap { case ((_, members), index) =>
+  ): List[L.Element] =
+    grouped(sections).zipWithIndex.flatMap { (members, index) =>
       Option.when(index > 0)(L.hr(L.cls(Styles.separator))).toList ++
         members.map(toButton(_, viewed, select, tooltip))
     }
-  }
+
+  /** Runs of sections in the same group */
+  private[section] def grouped(sections: List[SectionDef]): List[List[SectionDef]] =
+    sections.foldRight(List.empty[List[SectionDef]]) {
+      case (section, (members @ next :: _) :: tail) if next.group == section.group =>
+        (section :: members) :: tail
+      case (section, acc) =>
+        List(section) :: acc
+    }
 
   private def toButton(
     section: SectionDef,
