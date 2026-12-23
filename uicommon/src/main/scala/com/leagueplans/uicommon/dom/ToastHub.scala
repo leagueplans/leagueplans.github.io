@@ -9,7 +9,7 @@ import com.leagueplans.uicommon.utils.laminar.EventProcessorOps.handled
 import com.leagueplans.uicommon.wrappers.animation.{Animation, KeyframeProperty}
 import com.raquo.airstream.core.{Observer, Signal, Sink}
 import com.raquo.airstream.eventbus.{EventBus, WriteBus}
-import com.raquo.airstream.state.Var
+import com.raquo.airstream.state.{StrictSignal, Var}
 import com.raquo.laminar.api.{L, enrichSource, eventPropToProcessor, nodeOptionToModifier, textToTextNode}
 import org.scalajs.dom.{Event, window}
 
@@ -182,7 +182,7 @@ object ToastHub {
         L.cls(Styles.content),
         L.p(L.cls(Styles.title), toast.title),
         toast.detail.map(detail => L.p(L.cls(Styles.detail), detail)),
-        toast.action.map(actionButton(_, dismiss))
+        toast.action.map(actionButton(_, leaving.signal, dismiss))
       ),
       dismissButton(dismiss, tooltip),
       countdown(toast.duration, paused, dismiss)
@@ -214,10 +214,17 @@ object ToastHub {
       case Type.Error => (Styles.error, FreeSolid.faCircleExclamation, "alert")
     }
 
-  private def actionButton(action: Action, dismissObserver: Observer[Unit]): L.Button =
+  private def actionButton(
+    action: Action,
+    leaving: StrictSignal[Boolean],
+    dismissObserver: Observer[Unit]
+  ): L.Button =
     Button(_.handled --> Observer[Unit] { _ =>
-      action.run()
-      dismissObserver.onNext(())
+      // The button keeps the focus while the toast animates out, so Enter can still press it
+      if (!leaving.now()) {
+        action.run()
+        dismissObserver.onNext(())
+      }
     }).amend(
       L.cls(Styles.action),
       action.label
