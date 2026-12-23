@@ -3,7 +3,7 @@ package com.leagueplans.ui.projection.calculation.validation
 import com.leagueplans.common.model.{Item, Skill}
 import com.leagueplans.ui.model.plan.{ExpTarget, ItemChange}
 import com.leagueplans.ui.model.plan.Effect.{AddItem, DepositSource, MoveItem}
-import com.leagueplans.ui.model.player.item.{BankSpace, Depository, ItemEffects, ItemRoute}
+import com.leagueplans.ui.model.player.item.{BankSpace, Depository, ItemEffects, ItemRoute, UnknownItem}
 import com.leagueplans.ui.model.player.mode.Mode
 import com.leagueplans.ui.model.player.skill.Level
 import com.leagueplans.ui.model.player.{Cache, Player}
@@ -104,7 +104,7 @@ object Validator {
     new Validator {
       def apply(player: Player, league: Option[Mode.League], cache: Cache): Either[String, Unit] =
         Either.cond(
-          ItemEffects.count(effect, player, cache.items) > 0,
+          ItemEffects.count(effect, player, cache.items) > 0 || fillsWithUnknown(effect, cache),
           right = (),
           left = {
             def name(item: Item.ID, noted: Boolean) = itemName(item, noted, cache)
@@ -124,6 +124,13 @@ object Validator {
             }
           }
         )
+    }
+
+  /** Whether an unknown item can be added until full depends on whether it stacks, which isn't known */
+  private def fillsWithUnknown(effect: AddItem | MoveItem, cache: Cache): Boolean =
+    effect match {
+      case AddItem(item, ItemChange.Fill, _, _) => UnknownItem.is(cache.items(item))
+      case _ => false
     }
 
   def somethingToDeposit(source: DepositSource): Validator =

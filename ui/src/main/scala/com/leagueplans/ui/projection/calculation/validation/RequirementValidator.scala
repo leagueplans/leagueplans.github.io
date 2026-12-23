@@ -2,7 +2,7 @@ package com.leagueplans.ui.projection.calculation.validation
 
 import com.leagueplans.ui.model.plan.Requirement
 import com.leagueplans.ui.model.plan.Requirement.*
-import com.leagueplans.ui.model.player.item.Depository
+import com.leagueplans.ui.model.player.item.{Depository, EquipPlan}
 import com.leagueplans.ui.model.player.mode.Mode
 import com.leagueplans.ui.model.player.{Cache, Player}
 
@@ -51,11 +51,11 @@ object RequirementValidator {
         cache: Cache
       ): List[String] = {
         val item = cache.items(requirement.item)
-        val slot = item.equipmentType.map(Depository.Kind.EquipmentSlot.from)
+        val slots = Depository.Kind.EquipmentSlot.values.toList.filter(EquipPlan.fits(item, _))
         val places = requirement.where match {
           case Where.Inventory => List(Depository.Kind.Inventory)
-          case Where.Equipped => slot.toList
-          case Where.InventoryOrEquipped => Depository.Kind.Inventory +: slot.toList
+          case Where.Equipped => slots
+          case Where.InventoryOrEquipped => Depository.Kind.Inventory +: slots
         }
         val held = places.exists(player.get(_).count(item.id, noted = false) > 0)
         if (held) List.empty else List(s"${item.fullName} isn't ${requirement.where.description} at the start of this step")

@@ -44,9 +44,9 @@ object EquipPlan {
     */
   def displaced(move: MoveItem, player: Player, items: Item.ID => Item): List[MoveItem] = {
     val item = items(move.item)
-    item.equipmentType match {
-      case Some(equipmentType) if equips(move, items) && ItemEffects.count(move, player, items) > 0 =>
-        displaced(item, equipmentType, returnTo(move.source), player, items)
+    move.target match {
+      case slot: EquipmentSlot if equips(move, items) && ItemEffects.count(move, player, items) > 0 =>
+        typeIn(slot, item).toList.flatMap(displaced(item, _, returnTo(move.source), player, items))
       case _ =>
         List.empty
     }
@@ -55,9 +55,19 @@ object EquipPlan {
   /** Whether a move equips its item: into the item's own slot, and not from notes */
   def equips(move: MoveItem, items: Item.ID => Item): Boolean =
     move.target match {
-      case slot: EquipmentSlot => !move.notedInSource && items(move.item).equipmentType.map(EquipmentSlot.from).contains(slot)
+      case slot: EquipmentSlot => !move.notedInSource && fits(items(move.item), slot)
       case _ => false
     }
+
+  /** Whether the item is worn in the slot */
+  def fits(item: Item, slot: EquipmentSlot): Boolean =
+    typeIn(slot, item).map(EquipmentSlot.from).contains(slot)
+
+  /** The item's type, given that it's worn or being put in a slot. An unknown item is taken to belong
+    * there, and in the weapon slot to be one-handed. */
+  private def typeIn(slot: EquipmentSlot, item: Item): Option[EquipmentType] =
+    if (UnknownItem.is(item)) EquipmentType.values.find(EquipmentSlot.from(_) == slot)
+    else item.equipmentType
 
   /** The slots a move into a slot may take items out of, whatever the item */
   def slotsCleared(slot: EquipmentSlot): Set[EquipmentSlot] =
@@ -92,7 +102,7 @@ object EquipPlan {
         case ((current, _), _)
           // Equipping more of a stackable item that's already equipped adds to the equipped stack
           if !(current == item.id && item.stackable) &&
-            items(current).equipmentType.exists(conflictingTypes.contains) =>
+            typeIn(slot, items(current)).exists(conflictingTypes.contains) =>
           MoveItem(current, unequipped(items(current)), slot, notedInSource = false, returnTo, noteInTarget = false)
       }
     )

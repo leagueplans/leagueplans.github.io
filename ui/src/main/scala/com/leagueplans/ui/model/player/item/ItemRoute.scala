@@ -18,9 +18,12 @@ object ItemRoute {
 
   /** The ways an item can be moved in the game. Notes only come from withdrawing from the bank,
     * and only go back into it, where they're unnoted. Only unnoted items are equipped. */
-  def allFor(item: Item): List[ItemRoute] = {
+  def allFor(item: Item): List[ItemRoute] =
+    allFor(item, item.equipmentType.map(Kind.EquipmentSlot.from))
+
+  private def allFor(item: Item, equipmentSlot: Option[Kind.EquipmentSlot]): List[ItemRoute] = {
     val banks = item.bankable != Item.Bankable.No
-    val slot = item.equipmentType.map(tpe => Place(Kind.EquipmentSlot.from(tpe), noted = false))
+    val slot = equipmentSlot.map(Place(_, noted = false))
 
     List(
       Option.when(banks)(ItemRoute(bank, inventory)),
@@ -37,8 +40,15 @@ object ItemRoute {
   def of(move: Effect.MoveItem): ItemRoute =
     ItemRoute(Place(move.source, move.notedInSource), Place(move.target, move.noteInTarget))
 
+  /** The ways the item of a move can be moved instead, which include its slot if the item is unknown
+    * and the move is into or out of one */
+  def allFor(move: Effect.MoveItem, item: Item): List[ItemRoute] =
+    List(move.source, move.target)
+      .collectFirst { case slot: Kind.EquipmentSlot if EquipPlan.fits(item, slot) => slot }
+      .fold(allFor(item))(slot => allFor(item, Some(slot)))
+
   def isPossible(move: Effect.MoveItem, item: Item): Boolean =
-    allFor(item).contains(of(move))
+    allFor(move, item).contains(of(move))
 }
 
 /** Where an item move takes an item from and to */

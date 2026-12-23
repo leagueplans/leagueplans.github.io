@@ -4,7 +4,7 @@ import com.leagueplans.common.model.Item
 import com.leagueplans.ui.dom.planning.details.DurationText
 import com.leagueplans.ui.model.plan.StopCondition.{ItemCount, ItemForms, ItemLocation}
 import com.leagueplans.ui.model.plan.{ExpTarget, Repetitions, StopCondition}
-import com.leagueplans.ui.model.player.item.Depository
+import com.leagueplans.ui.model.player.item.{Depository, UnknownItem}
 import com.leagueplans.ui.model.player.skill.{Exp, Level}
 import com.leagueplans.ui.projection.calculation.loops.StopConditions.Leaf
 import com.leagueplans.uicommon.utils.scala.IntOps.withCommas
@@ -65,9 +65,9 @@ object ConditionFields {
           .toRight(s"Type a number of times from 1 to ${Repetitions.cap.withCommas}")
     }
 
-  /** Where an item can be counted: worn only if it can be equipped */
+  /** Where an item can be counted: worn only if it can be equipped, as an unknown item might be */
   def locations(item: Item): List[ItemLocation] =
-    if (item.equipmentType.nonEmpty) ItemLocation.values.toList
+    if (item.equipmentType.nonEmpty || UnknownItem.is(item)) ItemLocation.values.toList
     else ItemLocation.values.toList.filterNot(_ == ItemLocation.Worn)
 
   /** Whether a count of an item in a place says if it's of noted items: only the inventory holds

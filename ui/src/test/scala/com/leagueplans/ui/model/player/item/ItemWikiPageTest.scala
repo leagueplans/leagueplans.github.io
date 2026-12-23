@@ -22,20 +22,24 @@ final class ItemWikiPageTest extends AnyFreeSpec with Matchers {
 
   "ItemWikiPage" - {
     "links to the page by its ID" in {
-      ItemWikiPage.url(item(2141)) shouldBe "https://oldschool.runescape.wiki/?curid=2141"
+      ItemWikiPage.url(item(2141)) shouldBe Some("https://oldschool.runescape.wiki/?curid=2141")
     }
 
     "picks the item's version of the infobox" in {
-      ItemWikiPage.url(item(9891, "Poison+")) shouldBe "https://oldschool.runescape.wiki/?curid=9891#Poison+"
+      ItemWikiPage.url(item(9891, "Poison+")) shouldBe Some("https://oldschool.runescape.wiki/?curid=9891#Poison+")
     }
 
     "writes spaces in the version as underscores, as the wiki does" in {
       ItemWikiPage.url(item(682090, "Obtainable", "Port Sarim")) shouldBe
-        "https://oldschool.runescape.wiki/?curid=682090#Port_Sarim"
+        Some("https://oldschool.runescape.wiki/?curid=682090#Port_Sarim")
     }
 
     "picks the innermost of nested versions" in {
-      ItemWikiPage.url(item(10260, "Inventory", "Trimmed")) shouldBe "https://oldschool.runescape.wiki/?curid=10260#Trimmed"
+      ItemWikiPage.url(item(10260, "Inventory", "Trimmed")) shouldBe Some("https://oldschool.runescape.wiki/?curid=10260#Trimmed")
+    }
+
+    "has no link for an unknown item" in {
+      ItemWikiPage.url(UnknownItem(Item.ID(1))) shouldBe None
     }
   }
 }

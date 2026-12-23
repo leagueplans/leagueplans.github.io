@@ -57,7 +57,7 @@ object SkillCard {
       L.child.maybe <-- playerAtInsertion.map(_.leagueStatus.skillsUnlocked.contains(skill)).distinct.map(unlocked =>
         Option.when(!unlocked)(unlockRow(skill, effectObserver, undoToasts, tooltip))
       ),
-      Card.footer(s"https://oldschool.runescape.wiki/w/$skill")
+      Card.footer(Some(s"https://oldschool.runescape.wiki/w/$skill"))
     )
   }
 

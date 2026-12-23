@@ -10,7 +10,11 @@ import com.leagueplans.common.model.Item
   * of trimmed and untrimmed, the page's buttons switch between the innermost.
   */
 object ItemWikiPage {
-  def url(item: Item): String = {
+  /** The link, or None for an unknown item */
+  def url(item: Item): Option[String] =
+    Option.unless(UnknownItem.is(item))(urlOf(item))
+
+  private def urlOf(item: Item): String = {
     val anchor = item.infobox.version.lastOption.map(version => s"#${version.replace(' ', '_')}")
     s"https://oldschool.runescape.wiki/?curid=${item.infobox.pageID}${anchor.getOrElse("")}"
   }

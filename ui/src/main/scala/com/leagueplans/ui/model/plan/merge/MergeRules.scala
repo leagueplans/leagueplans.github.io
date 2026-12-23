@@ -1,11 +1,11 @@
 package com.leagueplans.ui.model.plan.merge
 
 import com.leagueplans.common.model.Item
-import com.leagueplans.ui.model.plan.{Effect, ItemChange}
+import com.leagueplans.ui.model.plan.{Effect, ItemChange, ItemsUsed}
 import com.leagueplans.ui.model.plan.Effect.*
 import com.leagueplans.ui.model.plan.ItemQuantity.{Exact, Max}
 import com.leagueplans.ui.model.player.Player
-import com.leagueplans.ui.model.player.item.{Depository, EquipPlan, ItemEffects}
+import com.leagueplans.ui.model.player.item.{Depository, EquipPlan, ItemEffects, UnknownItem}
 import com.leagueplans.ui.model.player.skill.Exp
 
 /** Whether two effects that sit next to each other make a single change, and what it is:
@@ -15,6 +15,8 @@ import com.leagueplans.ui.model.player.skill.Exp
   *    the earlier changes it overrides.
   *  - Changing an amount between exact and the most keeps the later choice, when asked to.
   *  - Changes that add up to more than one effect can hold stay apart.
+  *  - So do changes to an unknown item, as what they come to depends on what the item is. A merge is
+  *    saved with the plan, so one that was wrong would still be there once the item is known.
   */
 private[merge] object MergeRules {
   enum Merged {
@@ -41,6 +43,9 @@ private[merge] object MergeRules {
     playerAt: Option[Player]
   ): Option[Merged] =
     (earlier, later) match {
+      case (e, l) if (ItemsUsed.by(e) ++ ItemsUsed.by(l)).exists(id => UnknownItem.is(items(id))) =>
+        None
+
       // Exp only merges when each action gives the same exp, so that the merged effect is still a
       // number of actions
       case (e: GainExp, l: GainExp) if e.skill == l.skill && e.expEach == l.expEach =>
