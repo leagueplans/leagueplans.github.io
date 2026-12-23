@@ -4,6 +4,7 @@ import cats.data.NonEmptyList
 import com.leagueplans.common.model.{EquipmentType, InfoboxKey, Item, Skill}
 import com.leagueplans.ui.model.plan.StopCondition.{Comparison, ItemForms, ItemLocation, TimeOrigin}
 import com.leagueplans.ui.model.plan.{Duration, ExpTarget, StopCondition}
+import com.leagueplans.ui.model.player.item.UnknownItem
 import com.leagueplans.ui.model.player.skill.{Exp, Level}
 import com.leagueplans.ui.projection.calculation.loops.StopConditions
 import org.scalatest.freespec.AnyFreeSpec
@@ -23,6 +24,9 @@ final class ConditionFieldsTest extends AnyFreeSpec with Matchers {
 
     "read a level from 1 to 99, in the cards' wording" in {
       ConditionFields.parse(level, "70") shouldBe Right(level.copy(target = ExpTarget.AtLevel(Level.L70)))
+      ConditionFields.parse(level, "1") shouldBe Right(level.copy(target = ExpTarget.AtLevel(Level(1))))
+      ConditionFields.parse(level, "99") shouldBe Right(level.copy(target = ExpTarget.AtLevel(Level.L99)))
+      ConditionFields.parse(level, "0") shouldBe Left("Type a level from 1 to 99")
       ConditionFields.parse(level, "120") shouldBe Left("Type a level from 1 to 99")
     }
 
@@ -30,13 +34,23 @@ final class ConditionFieldsTest extends AnyFreeSpec with Matchers {
       ConditionFields.parse(xp, "13,034,431") shouldBe Right(xp.copy(target = ExpTarget.AtExp(Exp(13034431))))
     }
 
+    "read xp above 0, with tenths, up to the most a skill can have" in {
+      ConditionFields.parse(xp, "37.5") shouldBe Right(xp.copy(target = ExpTarget.AtExp(Exp.tenths(375))))
+      ConditionFields.parse(xp, "200,000,000") shouldBe Right(xp.copy(target = ExpTarget.AtExp(Exp(200000000))))
+      ConditionFields.parse(xp, "0") shouldBe Left("Type an amount of xp up to 200,000,000")
+      ConditionFields.parse(xp, "200,000,001") shouldBe Left("Type an amount of xp up to 200,000,000")
+    }
+
     "read an amount from 0" in {
+      ConditionFields.parse(count, "0") shouldBe Right(count.copy(quantity = 0))
       ConditionFields.parse(count, "28") shouldBe Right(count.copy(quantity = 28))
       ConditionFields.parse(count, "-1").isLeft shouldBe true
     }
 
     "read free slots up to the inventory's size" in {
       ConditionFields.parse(slots, "5") shouldBe Right(slots.copy(slots = 5))
+      ConditionFields.parse(slots, "0") shouldBe Right(slots.copy(slots = 0))
+      ConditionFields.parse(slots, "28") shouldBe Right(slots.copy(slots = 28))
       ConditionFields.parse(slots, "29").isLeft shouldBe true
     }
 
@@ -48,6 +62,8 @@ final class ConditionFieldsTest extends AnyFreeSpec with Matchers {
     "read a limit, where blank is none" in {
       ConditionFields.parseMax("") shouldBe Right(None)
       ConditionFields.parseMax("300") shouldBe Right(Some(300))
+      ConditionFields.parseMax("0").isLeft shouldBe true
+      ConditionFields.parseMax("100,000") shouldBe Right(Some(100000))
       ConditionFields.parseMax("100,001").isLeft shouldBe true
     }
 
@@ -73,6 +89,8 @@ final class ConditionFieldsTest extends AnyFreeSpec with Matchers {
     "only count an item that can be equipped as worn" in {
       ConditionFields.locations(feathers) shouldBe List(ItemLocation.Inventory, ItemLocation.Bank)
       ConditionFields.locations(ring) shouldBe List(ItemLocation.Inventory, ItemLocation.Bank, ItemLocation.Worn)
+      // It might be one that can be
+      ConditionFields.locations(UnknownItem(Item.ID(99999))) shouldBe ItemLocation.values.toList
     }
 
     "count an item that can't be equipped in the inventory instead of worn" in {

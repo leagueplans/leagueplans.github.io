@@ -70,6 +70,22 @@ final class ConditionDefaultsTest extends AnyFreeSpec with Matchers {
           List(rope.id -> Use.Adds, feathers.id -> Use.Removes)
       }
 
+      "are where a move puts them, unless it's out of the inventory, and noted as they are there" in {
+        val withdrawn = step(Effect.MoveItem(rope.id, ItemQuantity.Exact(1), Depository.Kind.Bank, false, Depository.Kind.Inventory, true))
+        ConditionDefaults.ownItems(withdrawn) shouldBe
+          List(OwnItem(rope.id, Use.Adds, ItemLocation.Inventory, ItemForms.Noted))
+
+        val banked = step(Effect.MoveItem(rope.id, ItemQuantity.Exact(1), Depository.Kind.Inventory, true, Depository.Kind.Bank, false))
+        ConditionDefaults.ownItems(banked) shouldBe
+          List(OwnItem(rope.id, Use.Removes, ItemLocation.Inventory, ItemForms.Noted))
+
+        val equipped = step(Effect.MoveItem(
+          rope.id, ItemQuantity.Exact(1), Depository.Kind.Bank, false, Depository.Kind.EquipmentSlot.Weapon, false
+        ))
+        ConditionDefaults.ownItems(equipped) shouldBe
+          List(OwnItem(rope.id, Use.Adds, ItemLocation.Worn, ItemForms.Unnoted))
+      }
+
       "are as the first effect naming them has them" in {
         val s = step(
           Effect.AddItem(rope.id, ItemChange.By(1), Depository.Kind.Inventory, note = false),
@@ -82,6 +98,12 @@ final class ConditionDefaultsTest extends AnyFreeSpec with Matchers {
     "a skill starts as a draft for the next level" in {
       ConditionDefaults.skill(Skill.Hunter, player) shouldBe
         Start(StopCondition.SkillReaches(Skill.Hunter, ExpTarget.AtLevel(Level.L2), stopBefore = false), complete = false)
+    }
+
+    "a skill at the highest level starts there" in {
+      val maxed = player.copy(stats = Stats(Skill.Hunter -> Exp(13034431)))
+      ConditionDefaults.skill(Skill.Hunter, maxed).condition shouldBe
+        StopCondition.SkillReaches(Skill.Hunter, ExpTarget.AtLevel(Level.L99), stopBefore = false)
     }
 
     "an item the step removes is complete: none left in its place, stopping before passing it" in {
@@ -105,6 +127,23 @@ final class ConditionDefaultsTest extends AnyFreeSpec with Matchers {
       ConditionDefaults.item(rope, None, player, items).condition should matchPattern {
         case StopCondition.ItemCount(_, ItemLocation.Inventory, ItemForms.Unnoted, Comparison.AtLeast, 27, false) =>
       }
+    }
+
+    "counts notes, banked items, and worn ones as stacks, by what's held in that place and form" in {
+      val stocked = player.copy(depositories = List(
+        Depository(Map((rope.id, true) -> 1500, (rope.id, false) -> 3), Depository.Kind.Inventory),
+        Depository(Map((rope.id, false) -> 2500), Depository.Kind.Bank),
+        Depository(Map((rope.id, false) -> 3500), Depository.Kind.EquipmentSlot.Weapon)
+      ).map(depository => depository.kind -> depository).toMap)
+
+      def suggestion(where: ItemLocation, forms: ItemForms): StopCondition =
+        ConditionDefaults.item(rope, Some(OwnItem(rope.id, Use.Adds, where, forms)), stocked, items).condition
+      def atLeast(quantity: Int, where: ItemLocation, forms: ItemForms): StopCondition =
+        StopCondition.ItemCount(rope.id, where, forms, Comparison.AtLeast, quantity, stopBefore = false)
+
+      suggestion(ItemLocation.Inventory, ItemForms.Noted) shouldBe atLeast(3000, ItemLocation.Inventory, ItemForms.Noted)
+      suggestion(ItemLocation.Bank, ItemForms.Unnoted) shouldBe atLeast(4000, ItemLocation.Bank, ItemForms.Unnoted)
+      suggestion(ItemLocation.Worn, ItemForms.Unnoted) shouldBe atLeast(5000, ItemLocation.Worn, ItemForms.Unnoted)
     }
 
     "a stackable item suggests the next thousand that's at least 600 more than are held" in {
