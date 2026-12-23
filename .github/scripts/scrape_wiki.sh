@@ -21,4 +21,9 @@ case "${SCRAPER}" in
   "skill-icons")
     run
     ;;
+
+  *)
+    echo "::error::Nothing to scrape for ${SCRAPER}"
+    exit 1
+    ;;
 esac
