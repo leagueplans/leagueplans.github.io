@@ -13,7 +13,9 @@ final class ItemMatcherTest extends AnyFreeSpec with Matchers {
     ("Adamant arrow", List.empty),
     ("Arrow shaft", List.empty),
     ("Logs", List.empty),
-    ("Weapon poison", List.empty)
+    ("Weapon poison", List.empty),
+    ("Clue scroll (elite) (Fairy ring, north)", List.empty),
+    ("Clue scroll (elite) (Fairy ring, south)", List.empty)
   )
 
   private val items = names.zipWithIndex.map { case ((name, version), i) =>
@@ -67,6 +69,15 @@ final class ItemMatcherTest extends AnyFreeSpec with Matchers {
 
     "ignores case and surrounding spaces" in {
       rank("  LOGS ") shouldBe List("Logs")
+    }
+
+    "searches for only the start of a long text" in {
+      rank("bronze arrow" + " " * 20 + "logs" * 1000).headOption shouldBe Some("Bronze arrow")
+    }
+
+    "puts names containing the whole of a long search first" in {
+      rank("clue scroll (elite) (fairy ring, north)").headOption shouldBe Some("Clue scroll (elite) (Fairy ring, north)")
+      rank("clue scroll (elite) (fairy ring, south)").headOption shouldBe Some("Clue scroll (elite) (Fairy ring, south)")
     }
 
     "finds nothing for an empty search" in {

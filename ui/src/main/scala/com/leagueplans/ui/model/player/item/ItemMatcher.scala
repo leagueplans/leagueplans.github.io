@@ -31,11 +31,25 @@ final class ItemMatcher(items: Iterable[Item]) {
 
   def rank(query: String): List[Item] = {
     val q = query.trim
-    if (q.isEmpty) List.empty else fuse.searchIndices(q).map(ordered)
+    if (q.isEmpty) List.empty
+    else {
+      val matches = fuse.searchIndices(q.take(ItemMatcher.maxSearchLength).trim).map(ordered)
+      if (q.length <= ItemMatcher.maxSearchLength) matches
+      else {
+        // Some names only differ after the part that's searched for
+        val lowerCase = q.toLowerCase
+        val (containing, others) = matches.partition(_.fullName.toLowerCase.contains(lowerCase))
+        containing ++ others
+      }
+    }
   }
 }
 
 object ItemMatcher {
+  /** Fuse searches every name again for each 32 characters it's given, so pasting a long text froze
+    * the page */
+  private val maxSearchLength = 32
+
   private final case class Entry(name: String, variants: List[String], fullName: String)
 
   private object Entry {
