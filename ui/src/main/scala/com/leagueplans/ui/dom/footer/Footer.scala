@@ -85,6 +85,7 @@ object Footer {
       L.a(
         L.cls(Styles.donationLink),
         L.href("https://buymeacoffee.com/leagueplans"),
+        L.aria.label("Support the developer"),
         L.target("_blank"),
         FontAwesome.icon(FreeSolid.faHandHoldingHeart).amend(L.svg.cls(Styles.donationIcon)),
         tooltip.register(

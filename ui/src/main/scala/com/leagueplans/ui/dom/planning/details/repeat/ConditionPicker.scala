@@ -71,6 +71,7 @@ object ConditionPicker {
     */
   def kinds(items: Map[Item.ID, Item], canLimit: Boolean, onKind: Kind => Unit): L.Div =
     list(
+      "Kinds of condition",
       search = None,
       Signal.fromValue(Kind.values.toList.filter(kind => canLimit || kind != Kind.Limit).map(kind =>
         Entry(
@@ -100,6 +101,7 @@ object ConditionPicker {
     val query = Var("")
     val others = Skill.values.toList.filterNot(own.contains).sortBy(_.toString)
     list(
+      "Skills",
       search = Some(("Search skills", query)),
       Signal.combine(query.signal, player).map((query, player) =>
         def entry(section: String)(skill: Skill): Entry =
@@ -133,6 +135,7 @@ object ConditionPicker {
         case _ => "This step uses or makes"
       }
     list(
+      "Items",
       search = Some(("Search items", query)),
       Signal.combine(query.signal, player).map((query, player) =>
         def entry(section: String, held: Option[Int])(item: Item): Entry =
@@ -157,8 +160,11 @@ object ConditionPicker {
     )
   }
 
-  /** A list of entries under their sections' headings, with an optional search box above */
-  private def list(search: Option[(String, Var[String])], entries: Signal[List[Entry]]): L.Div = {
+  /** A list of entries under their sections' headings, with an optional search box above
+    *
+    * @param label what's listed, for screen readers
+    */
+  private def list(label: String, search: Option[(String, Var[String])], entries: Signal[List[Entry]]): L.Div = {
     val highlighted = Var(0)
     var current = List.empty[Entry]
 
@@ -210,6 +216,7 @@ object ConditionPicker {
       L.div(
         L.cls(Styles.entries),
         L.role("listbox"),
+        L.aria.label(label),
         L.children <-- entries.map(entries =>
           if (entries.isEmpty)
             List(L.p(L.cls(Styles.empty), "Nothing matches"))
