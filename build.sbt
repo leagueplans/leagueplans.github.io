@@ -77,7 +77,14 @@ lazy val scraper =
         "dev.zio" %% "zio-logging" % zioLoggingVersion,
         "dev.zio" %% "zio-logging-slf4j2" % zioLoggingVersion,
         "org.parboiled" %% "parboiled" % "2.5.1"
-      )
+      ),
+      // Inside sbt, a scrape that fails would still count as a success, because its exit code is
+      // lost. In a process of its own, sbt sees the code and fails too.
+      run / fork := true,
+      // sbt would otherwise start the process in scraper/, but its paths are from the root
+      run / baseDirectory := (ThisBuild / baseDirectory).value,
+      // Prints the output as it is, rather than as sbt's own log messages
+      run / outputStrategy := Some(StdoutOutput)
     )
     .dependsOn(common.jvm % "compile->compile;test->test")
 
