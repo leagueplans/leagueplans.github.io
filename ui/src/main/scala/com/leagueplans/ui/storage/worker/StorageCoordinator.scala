@@ -29,6 +29,11 @@ object StorageCoordinator {
 
   private val progressIntervalMillis = 100.0
 
+  /** How long to wait for a closed tab's last messages. They're delivered separately from its lock,
+    * so either can arrive first, and a change that arrived after the tab was disconnected would be
+    * refused rather than saved. */
+  private val disconnectDelayMillis = 1000.0
+
   @JSExportTopLevel("run", moduleID = "storagecoordinator")
   def run(): Unit = {
     val scope = new SharedWorkerScope[ToClient, ToCoordinator]
@@ -48,6 +53,13 @@ object StorageCoordinator {
         // the queue is waiting on
         case ToCoordinator.CancelSubscribe(requestID) =>
           coordinator.cancelSubscribe(port, requestID)
+
+        case ToCoordinator.Connect(tabLock) =>
+          Locks.web.whenReleased(tabLock).`then`[Unit](_ =>
+            js.timers.setTimeout(disconnectDelayMillis)(
+              messageBus.writer.onNext((port, ToCoordinator.Disconnect))
+            ): Unit
+          )
 
         case msg =>
           coordinator.received(port, msg)
@@ -91,9 +103,10 @@ private final class StorageCoordinator(
       case create: ToCoordinator.Create => handleCreate(port, create)
       case fetch: ToCoordinator.Fetch => handleFetch(port, fetch)
       case subscribe: ToCoordinator.Subscribe => handleSubscribe(port, subscribe)
-      // Cancellations skip the queue, so never get here
-      case _: ToCoordinator.CancelSubscribe => lift()
+      // These skip the queue, so never get here
+      case _: (ToCoordinator.CancelSubscribe | ToCoordinator.Connect) => lift()
       case unsubscribe: ToCoordinator.Unsubscribe => handleUnsubscribe(port, unsubscribe)
+      case ToCoordinator.Disconnect => handleDisconnect(port)
       case update: ToCoordinator.Update => handleUpdate(port, update)
       case delete: ToCoordinator.Delete => handleDelete(port, delete)
     }
@@ -189,6 +202,14 @@ private final class StorageCoordinator(
   private def handleUnsubscribe(port: Port, message: ToCoordinator.Unsubscribe): EventStream[Result] = {
     subscriptions.deregister(port, message.planID)
     lift((port, ToClient.SubscriptionTerminated(message.planID)))
+  }
+
+  // Otherwise the tab's plans would look open until every tab was closed, so couldn't be deleted
+  private def handleDisconnect(port: Port): EventStream[Result] = {
+    subscriptions.all.foreach { case (planID, (_, ports)) =>
+      if (ports.contains(port)) subscriptions.deregister(port, planID)
+    }
+    lift()
   }
 
   // For the future -

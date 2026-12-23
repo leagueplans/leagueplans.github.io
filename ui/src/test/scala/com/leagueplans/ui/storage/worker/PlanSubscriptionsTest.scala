@@ -63,6 +63,9 @@ final class PlanSubscriptionsTest extends AsyncFreeSpec with Matchers {
         Option.when(available && !held.contains(name))(grant(name))
       )
 
+    def whenReleased(name: String): js.Promise[Unit] =
+      js.Promise.resolve[Unit](())
+
     def stealFromUs(name: String): Unit =
       lostCallbacks.remove(name).foreach(_())
   }

@@ -73,6 +73,14 @@ object StorageProtocol {
 
     final case class Unsubscribe(requestID: Long, planID: PlanID) extends ToCoordinator
 
+    /** Names a lock that the tab holds for as long as it's open. Nothing else tells the coordinator
+      * that a tab has gone, as a tab that's closed, or that crashes, can't send a last message. */
+    final case class Connect(tabLock: String) extends ToCoordinator
+
+    /** The tab has gone. The coordinator sends this to itself on the tab's behalf, once
+      * everything the tab sent has had time to arrive. */
+    case object Disconnect extends ToCoordinator
+
     given Encoder[ToCoordinator] = Encoder.derived
     given Decoder[ToCoordinator] = Decoder.derived
   }
