@@ -25,11 +25,11 @@ object RowAmounts {
   def of(effect: Effect, items: Item.ID => Item): Option[Amount] =
     effect match {
       case gain: Effect.GainExp =>
-        Some(Amount(s"+${formatExp(gain.baseExp)}", formatExp(gain.baseExp).replace(",", ""), Tone.Gain))
+        Some(Amount(s"+${gain.baseExp}", gain.baseExp.toString.replace(",", ""), Tone.Gain))
       case Effect.GainExpToTarget(_, ExpTarget.AtLevel(level), _) =>
         Some(Amount(s"to level $level", level.toString, Tone.Gain))
       case Effect.GainExpToTarget(_, ExpTarget.AtExp(exp), _) =>
-        Some(Amount(s"to ${formatXp(exp)}", formatExp(exp).replace(",", ""), Tone.Gain))
+        Some(Amount(s"to ${formatXp(exp)}", exp.toString.replace(",", ""), Tone.Gain))
       case Effect.AddItem(_, ItemChange.Fill, _, _) =>
         Some(Amount("+max", "max", Tone.Gain, counted = true))
       case Effect.AddItem(_, ItemChange.By(n), _, _) if n < 0 =>
@@ -118,14 +118,9 @@ object RowAmounts {
       case _ => Left("Type a level from 1 to 99")
     }
 
-  def formatExp(exp: Exp): String = {
-    val whole = (exp.raw / 10).withCommas
-    if (exp.raw % 10 == 0) whole else s"$whole.${exp.raw % 10}"
-  }
-
   /** "2,500 xp", with a no-break space, so that the amount and "xp" wrap onto a new line together */
   def formatXp(exp: Exp): String =
-    s"${formatExp(exp)}\u00a0xp"
+    s"$exp\u00a0xp"
 
   private def cleaned(text: String): String =
     text.trim.replace(",", "").stripPrefix("+")

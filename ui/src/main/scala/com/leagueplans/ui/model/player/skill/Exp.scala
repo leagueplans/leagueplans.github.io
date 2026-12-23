@@ -37,9 +37,10 @@ sealed abstract case class Exp(raw: Int) {
   def *(multiplier: Double): Exp =
     new Exp((raw * multiplier).toInt) {}
 
+  /** Such as "1,250", or "37.5" when it isn't a whole number */
   override def toString: String = {
-    val unit = raw / 10
+    val whole = (raw / 10).withCommas
     val tenth = raw % 10
-    s"${unit.withCommas}.$tenth"
+    if (tenth == 0) whole else s"$whole.$tenth"
   }
 }

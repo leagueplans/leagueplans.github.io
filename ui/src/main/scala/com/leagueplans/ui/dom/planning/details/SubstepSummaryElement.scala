@@ -66,7 +66,7 @@ object SubstepSummaryElement {
           RowContent.skillIcon(skill).amend(L.cls(Styles.icon)),
           skill.toString,
           // Coloured as the items' lines are: the amount by its direction, then what it's in
-          L.span(L.cls(Styles.number, if (exp.raw >= 0) Styles.gain else Styles.loss), s"${if (exp.raw >= 0) "+" else "−"}${RowAmounts.formatExp(Exp.tenths(exp.raw.abs))}"),
+          L.span(L.cls(Styles.number, if (exp.raw >= 0) Styles.gain else Styles.loss), s"${if (exp.raw >= 0) "+" else "−"}${Exp.tenths(exp.raw.abs)}"),
           L.span(L.cls(Styles.where), "xp"),
           levels.map((from, to) => L.span(L.cls(Styles.where), ArrowText(s"level $from → $to"))).getOrElse(L.emptyNode)
         )

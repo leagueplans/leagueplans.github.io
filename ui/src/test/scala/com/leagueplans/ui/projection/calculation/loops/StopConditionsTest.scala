@@ -482,6 +482,7 @@ final class StopConditionsTest extends AnyFreeSpec with Matchers {
 
       "a skill reaching an amount of exp" in {
         describe(expAtLeast(Skill.Fishing, 1500000)) shouldBe "Fishing reaches 1,500,000 xp"
+        describe(SkillReaches(Skill.Fishing, ExpTarget.AtExp(Exp(37.5)), stopBefore = false)) shouldBe "Fishing reaches 37.5 xp"
       }
 
       "an item count in each place" in {
