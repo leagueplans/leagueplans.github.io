@@ -38,8 +38,10 @@ final class EffectValidatorTest extends AnyFreeSpec with Matchers {
   private val shield = item(4, "Rune kiteshield", equipmentType = Some(EquipmentType.Shield))
   private val greatsword = item(5, "Rune 2h sword", equipmentType = Some(EquipmentType.TwoHanded))
 
+  private val relic = item(6, "Relic", bankable = Item.Bankable.No, equipmentType = Some(EquipmentType.Weapon))
+
   private val cache = Cache(
-    Set(logs, present, axe, shield, greatsword),
+    Set(logs, present, axe, shield, greatsword, relic),
     Set(Quest(1, "Cook's Assistant", points = 1)),
     Set(DiaryTask(1, DiaryRegion.Ardougne, DiaryTier.Easy, "Pick a flower")),
     Set(LeagueTask(1, "Task", "Do a task", leagues1Props = Some(LeagueTaskTier.Easy))),
@@ -133,6 +135,20 @@ final class EffectValidatorTest extends AnyFreeSpec with Matchers {
         problems(equip(greatsword, EquipmentSlot.Weapon), wearingBoth(spare = 1)) shouldBe empty
         problems(equip(greatsword, EquipmentSlot.Weapon), wearingBoth(spare = 0)) shouldBe
           List("This would fill 29 inventory slots, but there are only 28")
+      }
+
+      "needs room in the inventory for what's taken off that can't be banked" in {
+        val equipAxe = MoveItem(axe.id, ItemQuantity.Exact(1), Kind.Bank, notedInSource = false, EquipmentSlot.Weapon, noteInTarget = false)
+        def wearing(item: Item, held: Int) =
+          player((EquipmentSlot.Weapon, item) -> 1, (Kind.Bank, axe) -> 1, (Kind.Inventory, logs) -> held)
+        problems(equipAxe, wearing(relic, held = 27)) shouldBe empty
+        problems(equipAxe, wearing(relic, held = 28)) shouldBe List("This would fill 29 inventory slots, but there are only 28")
+        problems(equipAxe, wearing(greatsword, held = 28)) shouldBe empty
+      }
+
+      "isn't blamed for an inventory that was already overfull when it adds nothing to it" in {
+        val held = player((Kind.Inventory, axe) -> 1, (Kind.Inventory, logs) -> 30)
+        problems(equip(axe, EquipmentSlot.Weapon), held) shouldBe empty
       }
     }
 

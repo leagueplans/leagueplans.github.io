@@ -72,11 +72,12 @@ private[merge] object EffectDependencies {
         val moved = Access(reads, Set(to) ++ space(source), Set(from) ++ space(target))
         target match {
           // Equipping takes off whatever's in the way, which depends on what's worn there, and
-          // puts it where the item came from
+          // puts it where the item came from. The few items that can't go back to the bank aren't
+          // allowed for: tracking the inventory too would stop withdrawals merging past every equip.
           case slot: Kind.EquipmentSlot if EquipPlan.equips(move, items) =>
             val slots = EquipPlan.slotsCleared(slot)
             val worn = slots.map(Resource.Stack(None, None, _))
-            val returnTo = EquipPlan.returnTo(source)
+            val returnTo = if (source == Kind.Bank) Kind.Bank else Kind.Inventory
             Access(
               moved.reads ++ worn,
               moved.supplies ++ slots.flatMap(space) + Resource.Wearable(slots, returnTo),

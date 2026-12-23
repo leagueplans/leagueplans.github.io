@@ -8,9 +8,9 @@ import com.leagueplans.ui.model.player.item.Depository.Kind.EquipmentSlot
 
 /** Works out the move that equips an item, and what equipping it displaces. The slot comes from
   * the item data. A move into an item's own slot takes off whatever is in the way where it applies,
-  * as the game does, so that a plan stays right when earlier steps change what's worn. Displaced
-  * items go back where the item came from, the bank or else the inventory: the slot's current item,
-  * the shield for a two-handed weapon, or a two-handed weapon for a shield.
+  * as the game does, so that a plan stays right when earlier steps change what's worn. It can
+  * displace the slot's current item, the shield for a two-handed weapon, or a two-handed weapon for
+  * a shield. [[returnTo]] says where they go.
   */
 object EquipPlan {
   /** @param source where the item is taken from, unnoted
@@ -46,7 +46,7 @@ object EquipPlan {
     val item = items(move.item)
     move.target match {
       case slot: EquipmentSlot if equips(move, items) && ItemEffects.count(move, player, items) > 0 =>
-        typeIn(slot, item).toList.flatMap(displaced(item, _, returnTo(move.source), player, items))
+        typeIn(slot, item).toList.flatMap(displaced(item, _, move.source, player, items))
       case _ =>
         List.empty
     }
@@ -76,10 +76,11 @@ object EquipPlan {
       case other => Set(other)
     }
 
-  /** Where items displaced by equipping from a place go: the bank for the bank, and otherwise the
-    * inventory */
-  def returnTo(source: Depository.Kind): Depository.Kind =
-    if (source == Depository.Kind.Bank) Depository.Kind.Bank else Depository.Kind.Inventory
+  /** Where an item displaced by equipping from a place goes: the bank for the bank, if it can be
+    * banked, and otherwise the inventory */
+  def returnTo(source: Depository.Kind, displaced: Item): Depository.Kind =
+    if (source == Depository.Kind.Bank && displaced.bankable != Item.Bankable.No) Depository.Kind.Bank
+    else Depository.Kind.Inventory
 
   /** Moves the equipped item back to the inventory, or to the bank */
   def unequip(item: Item, slot: EquipmentSlot, target: Depository.Kind): MoveItem =
@@ -93,7 +94,7 @@ object EquipPlan {
   private def displaced(
     item: Item,
     equipmentType: EquipmentType,
-    returnTo: Depository.Kind,
+    source: Depository.Kind,
     player: Player,
     items: Item.ID => Item
   ): List[MoveItem] =
@@ -103,7 +104,7 @@ object EquipPlan {
           // Equipping more of a stackable item that's already equipped adds to the equipped stack
           if !(current == item.id && item.stackable) &&
             typeIn(slot, items(current)).exists(conflictingTypes.contains) =>
-          MoveItem(current, unequipped(items(current)), slot, notedInSource = false, returnTo, noteInTarget = false)
+          MoveItem(current, unequipped(items(current)), slot, notedInSource = false, returnTo(source, items(current)), noteInTarget = false)
       }
     )
 

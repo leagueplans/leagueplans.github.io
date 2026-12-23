@@ -79,7 +79,7 @@ private[merge] object MergeRules {
       // nothing. Anything else equipping the same unstackable item twice is left as it is.
       case (e: MoveItem, l: MoveItem) if e.item == l.item && sameWay(e, l) && EquipPlan.equips(l, items) && !items(l.item).stackable =>
         Option.when(
-          e.quantity == Exact(1) && l.quantity == Exact(1) && EquipPlan.returnTo(l.source) == l.source
+          e.quantity == Exact(1) && l.quantity == Exact(1) && EquipPlan.returnTo(l.source, items(l.item)) == l.source
         )(Merged.Into(List(e)))
 
       // Equipping takes off what's in the way, which taking the item back off doesn't put back. So
@@ -108,9 +108,13 @@ private[merge] object MergeRules {
       case (e: MoveItem, l: MoveItem) if e.item == l.item && oppositeWays(e, l) =>
         opposite(e, l)
 
-      // A deposit banks everything, however much moved between the place and the bank before
+      // A deposit banks everything, however much moved between the place and the bank before. Equipping
+      // can also have taken off something that can't be banked, which the deposit would leave on.
       case (e: MoveItem, l: DepositAll) if betweenBankAnd(e, l.source) =>
-        Some(Merged.Later)
+        Option.when(
+          !EquipPlan.equips(e, items) ||
+            playerAt.exists(EquipPlan.displaced(e, _, items).forall(_.target == Depository.Kind.Bank))
+        )(Merged.Later)
 
       // Completions, unlocks and deposits do nothing more the second time
       case (e, l) if e == l && !l.isInstanceOf[GainExp | AddItem | MoveItem] =>
