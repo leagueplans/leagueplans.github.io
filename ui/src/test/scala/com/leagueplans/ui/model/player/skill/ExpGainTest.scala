@@ -123,6 +123,11 @@ final class ExpGainTest extends AnyFreeSpec with Matchers with EitherValues {
       }
     }
 
+    "gains nothing towards a target where the skill gains no exp" in {
+      ExpGain.toTarget(Exp(83), current = Exp(0), each = Some(Exp(10)), multiplier = 0) shouldBe ExpGain.ToTarget(Some(0), Exp(0))
+      ExpGain.toTarget(Exp(83), current = Exp(0), each = None, multiplier = 0) shouldBe ExpGain.ToTarget(None, Exp(0))
+    }
+
     "refuses a gain that would pass 200M exp" in {
       gain(actions = "1000", each = "1000000") shouldBe a[Left[Problem.Invalid, ?]]
       gain(each = "150000000", current = Exp(100000000)) shouldBe a[Left[Problem.Invalid, ?]]

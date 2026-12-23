@@ -1,8 +1,8 @@
 package com.leagueplans.ui.model.player
 
 import cats.data.NonEmptyList
-import com.leagueplans.common.model.{InfoboxKey, Item}
-import com.leagueplans.ui.model.player.item.Depository
+import com.leagueplans.common.model.{GridTile, InfoboxKey, Item}
+import com.leagueplans.ui.model.player.item.{Depository, ItemStack}
 import com.leagueplans.ui.model.player.item.Depository.Kind
 import org.scalacheck.Gen
 import org.scalatest.Assertion
@@ -37,6 +37,31 @@ final class CacheTest extends AnyFreeSpec with Matchers with ScalaCheckDrivenPro
     cache.slotsFilled(Depository(contents.map { case ((item, noted), n) => (item.id, noted) -> n }.toMap, kind))
 
   "Cache" - {
+    "itemise" - {
+      "lists stacks by their full name, unnoted before noted" in {
+        def dart(id: Int, variant: String): Item =
+          item(id, "Bronze dart", stackable = true, Item.Bankable.Yes(stacks = true)).copy(infobox = InfoboxKey(id, List(variant)))
+
+        // Several, so that they don't fall into order by chance
+        val darts = List("A", "B", "C", "D", "E", "F").zip(List(9, 6, 10, 5, 8, 7)).map((variant, id) => dart(id, variant))
+        val contents = darts.map(dart => (dart.id, false) -> 1).toMap ++
+          Map((logs.id, true) -> 4, (logs.id, false) -> 1, (coins.id, false) -> 1)
+
+        val stacks =
+          cache.copy(items = (darts ++ items).map(i => i.id -> i).toMap).itemise(Depository(contents, Kind.Inventory))
+        stacks shouldBe
+          darts.map(ItemStack(_, noted = false, 1)) ++
+          List(ItemStack(coins, noted = false, 1), ItemStack(logs, noted = false, 1), ItemStack(logs, noted = true, 4))
+      }
+    }
+
+    "groups grid tiles by their row and by their column" in {
+      val tiles = List(GridTile(1, "A", row = 1, column = 1), GridTile(2, "B", row = 1, column = 2), GridTile(3, "C", row = 2, column = 1))
+      val grid = cache.copy(gridTiles = tiles.map(tile => tile.id -> tile).toMap)
+      grid.gridTilesByRow shouldBe Map(1 -> Set(1, 2), 2 -> Set(3))
+      grid.gridTilesByColumn shouldBe Map(1 -> Set(1, 3), 2 -> Set(2))
+    }
+
     "slotsFilled" - {
       "gives a stackable or noted item one slot, however many there are" in {
         slotsFilled(Kind.Inventory, (coins, false) -> 10000, (logs, true) -> 500) shouldBe 2
