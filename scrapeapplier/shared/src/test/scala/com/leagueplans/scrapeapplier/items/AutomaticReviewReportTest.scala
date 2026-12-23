@@ -73,7 +73,7 @@ final class AutomaticReviewReportTest extends AnyFreeSpec with Matchers {
           |### Changed (1)
           |
           |- [Rake](https://oldschool.runescape.wiki/w/Rake): game ID `none` → `400`; stackable `no` → `yes`
-          |""".stripMargin
+          |""".stripMargin.replace("\r\n", "\n")
     }
 
     "warns of what the scrape missed" in {
