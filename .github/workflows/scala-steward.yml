@@ -36,10 +36,11 @@ jobs:
     # Nothing uses the workflow's own token
     permissions: {}
     steps:
+    # As in .java-version, which there's no checkout here to read
     - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
       with:
         distribution: temurin
-        java-version: 17
+        java-version: 25
 
     - name: Create a token
       id: token

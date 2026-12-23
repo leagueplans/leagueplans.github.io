@@ -52,6 +52,7 @@ jobs:
           - 'ui/src/main/**'
           - 'ui/package.json'
           - 'ui/vite.config.js'
+          - '.java-version'
           - 'package.json'
           - 'package-lock.json'
           - 'vite.shared.js'
@@ -81,7 +82,7 @@ jobs:
       if: steps.decide.outputs.build == 'true'
       with:
         distribution: temurin
-        java-version: 17
+        java-version-file: .java-version
 
     - uses: sbt/setup-sbt@95665340d6dfc3a033181b5434050fc8f64a0fa3 # v1.6.0
       if: steps.decide.outputs.build == 'true'
