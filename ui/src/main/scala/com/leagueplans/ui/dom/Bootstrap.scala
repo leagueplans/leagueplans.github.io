@@ -3,7 +3,7 @@ package com.leagueplans.ui.dom
 import com.leagueplans.ui.dom.footer.Footer
 import com.leagueplans.ui.dom.planning.PlanningPageBootstrap
 import com.leagueplans.ui.dom.plans.form.{ImportPlanDialog, NewPlanDialog}
-import com.leagueplans.ui.dom.plans.{LoadingPage, PlanManager, PlanPicker, WelcomePage}
+import com.leagueplans.ui.dom.plans.{LoadingPage, PlanListAddress, PlanManager, PlanPicker, WelcomePage}
 import com.leagueplans.ui.model.player.{Cache, LazyItems}
 import com.leagueplans.ui.model.status.StatusTracker
 import com.leagueplans.ui.storage.client.{PlanSubscription, StorageClient}
@@ -36,7 +36,7 @@ object Bootstrap {
     val (modalElement, modalController) = Modal(popovers)
     val footer = Footer(statusTracker, tooltipController).amend(L.cls(Styles.footer))
     val manager = PlanManager(StorageClient(), toastPublisher)
-    manager.start()
+    manager.start(listOnly = PlanListAddress.isRequested)
 
     val pageOverride = DevMode.PageOverride(manager.state)
 
@@ -50,6 +50,7 @@ object Bootstrap {
       manager.status --> Observer(statusTracker.set(StorageClient.statusKey, _)),
       manager.hasUnsavedChanges --> Observer(warnBeforeClosing),
       pageOverride.binder,
+      manager.state --> Observer(PlanListAddress.leaveWhenOpening),
       L.div(
         L.cls(Styles.page),
         L.child <-- toPageSignal(

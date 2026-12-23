@@ -111,8 +111,11 @@ final class PlanManager(val storage: StorageClient, val toasts: ToastHub.Publish
     * mid-update waits for the same update, rather than starting another. */
   private val updates = mutable.Map.empty[PlanID, Int]
 
-  /** Opens the plan last open in this browser, or the most recently changed plan */
-  def start(): Unit = {
+  /** Opens the plan last open in this browser, or the most recently changed plan
+    *
+    * @param listOnly whether to show the plan picker instead, without reading any plan
+    */
+  def start(listOnly: Boolean = false): Unit = {
     val request = nextRequest()
     whenDone(storage.refreshPlans()) { result =>
       listFailedVar.set(result.isLeft)
@@ -123,6 +126,7 @@ final class PlanManager(val storage: StorageClient, val toasts: ToastHub.Publish
           case Right(()) =>
             val unreadable = unreadablePlans.now().size
             choose(plans.now(), LocalStorage.get(lastPlanKey).map(PlanID.fromString)) match {
+              case Some(_) if listOnly => stateVar.set(State.Picker(None))
               case Some(planID) =>
                 if (unreadable == 1)
                   warnOfUnreadablePlans("Couldn't read one of your plans", "its file")
