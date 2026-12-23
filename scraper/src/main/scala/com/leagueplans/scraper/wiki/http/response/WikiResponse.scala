@@ -3,7 +3,7 @@ package com.leagueplans.scraper.wiki.http.response
 import com.leagueplans.common.utils.circe.JsonObjectOps.*
 import com.leagueplans.scraper.wiki.model.{Page, PageDescriptor}
 import io.circe.generic.semiauto.deriveDecoder
-import io.circe.{CursorOp, Decoder, HCursor, JsonObject}
+import io.circe.{CursorOp, Decoder, DecodingFailure, HCursor, JsonObject}
 import zio.Chunk
 import zio.http.QueryParams
 
@@ -72,12 +72,23 @@ private[http] object WikiResponse {
             for {
               continueParams <- decodeContinueParams(json)
               warnings <- decodeWarnings(json, c.history)
-              query <- json.decodeField[JsonObject]("query", c.history)
+              // Left out when nothing matches, such as when a category is empty
+              maybeQuery <- json.decodeOptField[JsonObject]("query")
+              query = maybeQuery.getOrElse(JsonObject.empty)
               normalised <- decodeTitleMappings(query, "normalized")
               redirects <- decodeTitleMappings(query, "redirects")
-              pages <- query.decodeField[List[P]]("pages", c.history :+ CursorOp.Field("query"))
+              pages <- maybeQuery match {
+                case Some(query) => query.decodeField[List[P]]("pages", c.history :+ CursorOp.Field("query"))
+                case None => ensureFinished(json, c.history).map(_ => List.empty)
+              }
             } yield Success(continueParams, warnings, normalised, redirects, pages)
           )
+
+    /** The wiki says when a query has nothing more to give. Without that, a response with no results
+      * isn't one we know how to read. */
+    private def ensureFinished(json: JsonObject, ops: => List[CursorOp]): Decoder.Result[Unit] =
+      if (json.contains("batchcomplete") || json.contains("continue")) Right(())
+      else Left(DecodingFailure("Neither results nor the end of a query", ops))
 
     private def decodeTitleMappings(query: JsonObject, key: String): Decoder.Result[Map[String, String]] =
       query
