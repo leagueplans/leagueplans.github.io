@@ -154,6 +154,17 @@ final class AutomaticReviewTest extends AnyFreeSpec with Matchers {
         review.changeset shouldBe changeset.copy(added = List(chisel))
       }
 
+      "when it could be an item whose own page couldn't be read" in {
+        val changeset = ItemChangeset.empty.copy(added = List(renamedBucket), withheld = List(bucket))
+
+        val review = AutomaticReview.from(changeset, baseline)
+
+        review.heldBack shouldBe
+          List(AutomaticReview.HeldBack(renamedBucket._1, renamedBucket._2, List(bucket._1)))
+        review.changeset.added shouldBe empty
+        review.remaining shouldBe changeset
+      }
+
       "but not when all it resembles is a removal that moved" in {
         val other = key(11) -> item("Bucket")
         val changeset =

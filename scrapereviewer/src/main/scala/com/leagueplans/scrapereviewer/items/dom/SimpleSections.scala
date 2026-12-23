@@ -17,7 +17,9 @@ private[dom] object SimpleSections {
     candidates: MoveCandidates,
     root: PickedDirectory,
     decisions: Signal[ReviewDecisions]
-  ): L.Div =
+  ): L.Div = {
+    val withheld = changeset.withheld.map(_._1).toSet
+
     L.div(
       L.cls(Styles.list),
       L.p(
@@ -29,14 +31,16 @@ private[dom] object SimpleSections {
           "tab instead."
       ),
       PagedList(changeset.added)((key, item) =>
-        addition(key, item, candidates, root, decisions)
+        addition(key, item, candidates, withheld, root, decisions)
       )
     )
+  }
 
   private def addition(
     key: InfoboxKey,
     item: ItemData,
     candidates: MoveCandidates,
+    withheld: Set[InfoboxKey],
     root: PickedDirectory,
     decisions: Signal[ReviewDecisions]
   ): L.Div =
@@ -58,21 +62,25 @@ private[dom] object SimpleSections {
             "Matched to a removed page — keeps that item's ID rather than taking a new one"
           )
         else
-          resemblesRemoval(key, item, candidates)
+          resemblesMissing(key, item, candidates, withheld)
       )
     )
 
-  /** Warns when this addition looks like one of the scrape's removals.
+  /** Warns when this addition looks like an accepted item that's missing from the scrape.
     *
     * A page move is reported as a removal and an addition together, so an addition that
     * closely resembles a removal is very often the same item wearing a new page ID.
     * Accepting it as new would mint a fresh ID and quietly strand every plan that referred
     * to the old one.
+    *
+    * A withheld item can't be answered as moved, because its page couldn't be read to tell
+    * whether it's still there. Only a scrape that reads the page can settle it.
     */
-  private def resemblesRemoval(
+  private def resemblesMissing(
     key: InfoboxKey,
     item: ItemData,
-    candidates: MoveCandidates
+    candidates: MoveCandidates,
+    withheld: Set[InfoboxKey]
   ): L.Node =
     candidates.forAddition(key, item) match {
       case Nil =>
@@ -88,9 +96,19 @@ private[dom] object SimpleSections {
           ),
           L.span(
             L.cls(Styles.subheading),
-            s"Closest removal: ${matches.head.item.fullName(matches.head.key)} — " +
-              f"${matches.head.score * 100}%.0f%% match. Decide it on the Removed tab."
+            closest(matches.head, withheld.contains(matches.head.key))
           )
         )
     }
+
+  private def closest(candidate: MoveCandidates.Candidate, isWithheld: Boolean): String = {
+    val name = candidate.item.fullName(candidate.key)
+    val score = f"${candidate.score * 100}%.0f%% match"
+
+    if (isWithheld)
+      s"Closest: $name — $score. Its page couldn't be read, so it isn't on the Removed " +
+        "tab. If they are the same item, applying would give it a second ID: scrape again first."
+    else
+      s"Closest removal: $name — $score. Decide it on the Removed tab."
+  }
 }

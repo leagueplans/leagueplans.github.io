@@ -57,7 +57,7 @@ final class AutomaticReviewReportTest extends AnyFreeSpec with Matchers {
           |- [Spade](https://oldschool.runescape.wiki/w/Spade)
           |
           |### Held back (1)
-          |These are new, but may be one of the kept items under a new page, so they weren't added.
+          |These are new, but may be an item that was kept, or that couldn't be read, under a new page. They weren't added.
           |
           |- [Spade](https://oldschool.runescape.wiki/w/Spade), which may be [Spade](https://oldschool.runescape.wiki/w/Spade)
           |
@@ -89,6 +89,18 @@ final class AutomaticReviewReportTest extends AnyFreeSpec with Matchers {
       result should include("- `GET https://example.com`")
       result should include("### Couldn't be read (1)")
       result should include("- [Bucket](https://oldschool.runescape.wiki/w/Bucket)")
+    }
+
+    "names the item that couldn't be read, when an addition was held back for it" in {
+      report(
+        ItemChangeset.empty.copy(
+          added = List(key(20) -> item("Wooden pail", Some(100))),
+          withheld = List(key(1) -> item("Bucket", Some(100)))
+        )
+      ) should include(
+        "- [Wooden pail](https://oldschool.runescape.wiki/w/Wooden_pail), which may be " +
+          "[Bucket](https://oldschool.runescape.wiki/w/Bucket)\n"
+      )
     }
 
     "says that nothing was applied when there were problems" in {

@@ -111,6 +111,14 @@ final class MoveCandidatesTest extends AnyFreeSpec with Matchers {
 
         MoveCandidates.from(changeset).forAddition(key(2), moved).map(_.key) shouldBe List(key(1))
       }
+
+      "finds an item that was withheld because its page couldn't be read" in {
+        val moved = item("Dragon scimitar", "A vicious looking sword.")
+        val changeset =
+          ItemChangeset.empty.copy(added = List(key(2) -> moved), withheld = List(key(1) -> moved))
+
+        MoveCandidates.from(changeset).forAddition(key(2), moved).map(_.key) shouldBe List(key(1))
+      }
     }
   }
 }
