@@ -54,7 +54,7 @@ jobs:
     # goes to the run summary rather than a pull request body.
     - name: Publish report
       if: github.event.inputs.resource == 'items'
-      run: cat tmp/report.md >> "$GITHUB_STEP_SUMMARY"
+      run: cat tmp/scrape-report.md >> "$GITHUB_STEP_SUMMARY"
 
     - name: Archive changeset
       if: github.event.inputs.resource == 'items'
@@ -78,8 +78,8 @@ jobs:
       if: github.event.inputs.resource != 'items'
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
-        name: report
-        path: tmp/report.md
+        name: scrape-report
+        path: tmp/scrape-report.md
         if-no-files-found: error
         retention-days: 1
 
@@ -102,7 +102,7 @@ jobs:
 
     - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       with:
-        name: report
+        name: scrape-report
         path: tmp
 
     # Checks that the scrape wrote only what it should have, then copies it into the UI
@@ -115,7 +115,7 @@ jobs:
       id: read-report
       run: |
         delimiter="$(openssl rand -hex 8)"
-        report=$(cat tmp/report.md)
+        report=$(cat tmp/scrape-report.md)
         echo "report<<$delimiter" >> $GITHUB_OUTPUT
         echo "$report" >> $GITHUB_OUTPUT
         echo "$delimiter" >> $GITHUB_OUTPUT

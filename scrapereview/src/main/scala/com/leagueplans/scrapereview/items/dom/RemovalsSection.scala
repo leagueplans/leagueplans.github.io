@@ -79,8 +79,8 @@ private[dom] object RemovalsSection {
         L.summaryTag(
           L.cls(Styles.note),
           s"${items.size} more accepted item(s) are missing from this scrape because their " +
-            "page failed to parse. They are left as they are and not listed here; the scrape's " +
-            "report.md says why each page failed."
+            "page failed to parse. They are left as they are and not listed here; " +
+            "scrape-report.md says why each page failed."
         ),
         L.ul(
           items.map((key, item) =>
