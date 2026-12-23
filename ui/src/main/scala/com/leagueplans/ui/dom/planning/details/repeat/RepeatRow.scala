@@ -10,7 +10,7 @@ import com.leagueplans.ui.projection.calculation.loops.{LoopMessages, StopCondit
 import com.leagueplans.ui.projection.calculation.loops.StopConditions.Leaf
 import com.leagueplans.ui.projection.client.StepLoops
 import com.leagueplans.ui.projection.model.StepTiming
-import com.leagueplans.uicommon.dom.{Button, Popover, TextDraft, Tooltip}
+import com.leagueplans.uicommon.dom.{Button, Popover, StrokedIcon, TextDraft, Tooltip}
 import com.leagueplans.uicommon.facades.floatingui.Placement
 import com.leagueplans.uicommon.utils.laminar.EventProcessorOps.handledWith
 import com.leagueplans.uicommon.utils.scala.IntOps.withCommas
@@ -19,7 +19,6 @@ import com.raquo.airstream.core.{Observer, Signal}
 import com.raquo.airstream.eventbus.EventBus
 import com.raquo.airstream.state.Var
 import com.raquo.laminar.api.{L, enrichSource, eventPropToProcessor, nodeOptionToModifier, seqToModifier, textToTextNode}
-import com.raquo.laminar.codecs.StringAsIsCodec
 
 import scala.collection.mutable
 import scala.scalajs.js
@@ -562,16 +561,7 @@ object RepeatRow {
 
   /** A stroked icon, drawn as the repeat row's arrows are */
   private[repeat] def icon(path: String): L.SvgElement =
-    L.svg.svg(
-      L.svg.viewBox("0 0 16 16"),
-      L.svg.fill("none"),
-      L.svg.stroke("currentColor"),
-      L.svg.strokeWidth("1.6"),
-      L.svg.strokeLineCap("round"),
-      L.svg.strokeLineJoin("round"),
-      L.svg.svgAttr("aria-hidden", StringAsIsCodec, namespace = None)("true"),
-      L.svg.path(L.svg.d(path))
-    )
+    StrokedIcon(strokeWidth = 1.6, path)
 
   @js.native @JSImport("/styles/planning/details/repeatRow.module.css", JSImport.Default)
   private object Styles extends js.Object {
