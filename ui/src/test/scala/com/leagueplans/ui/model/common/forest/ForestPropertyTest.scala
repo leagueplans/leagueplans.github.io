@@ -6,7 +6,6 @@ import com.leagueplans.ui.model.common.forest.Forest.Update
 import com.leagueplans.ui.model.common.forest.ForestPropertyTest.*
 import com.leagueplans.ui.model.plan.{Duration, Plan, Repetitions, Step, StepDetails}
 import com.leagueplans.ui.model.player.mode.Armageddon
-import com.leagueplans.ui.projection.calculation.TimeKeeper
 import com.leagueplans.ui.storage.model.{PlanMetadata, StepUpdates}
 import com.leagueplans.ui.storage.opfs.PlanDirectory
 import com.leagueplans.uicommon.utils.airstream.ObservableOps.flatMapConcat
@@ -67,14 +66,6 @@ final class ForestPropertyTest
     "are mirrored by a step tree built from their result" in forAll(opsGen) { ops =>
       val forest = resolveAll(ops)
       treeMatches(ForestUpdateConsumer[Step.ID, Step, TreeNode](forest, TreeNode(_, _, _, _)), forest)
-    }
-
-    "keep step timings the same as working them out from scratch" in forAll(opsGen) { ops =>
-      val timeKeeper = TimeKeeper(Forest.empty)
-      checkEachOp(ops) { (_, _, updates, updated) =>
-        updates.foreach(timeKeeper.update)
-        timingsMatch(timeKeeper, TimeKeeper(updated), updated)
-      }
     }
 
     "are persisted faithfully" in forAll(opsGen) { ops =>

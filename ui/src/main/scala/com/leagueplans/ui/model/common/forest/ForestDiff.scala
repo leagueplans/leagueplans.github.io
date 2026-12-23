@@ -9,8 +9,8 @@ object ForestDiff {
     * The updates are ordered so that every consumer of forest updates can apply them one at a
     * time. All updates satisfy the following:
     *  - no update refers to a node that doesn't exist, which storage relies on
-    *  - a child node is only linked to a parent while the child is a root, which the TimeKeeper
-    *    relies on
+    *  - a child node is only linked to a parent while the child is a root, which storage and the
+    *    step tree rely on
     *  - no forest along the way contains a cycle, which would make traversals loop forever
     *  - a node is unlinked from its parent before it's removed, which the step tree relies on
     */

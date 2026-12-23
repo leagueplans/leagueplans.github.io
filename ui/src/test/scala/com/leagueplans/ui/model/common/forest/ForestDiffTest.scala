@@ -6,7 +6,6 @@ import com.leagueplans.ui.model.common.forest.Forest.Update.*
 import com.leagueplans.ui.model.common.forest.ForestDiffTest.*
 import com.leagueplans.ui.model.common.forest.ForestPropertyTest.*
 import com.leagueplans.ui.model.plan.Step
-import com.leagueplans.ui.projection.calculation.TimeKeeper
 import org.scalacheck.Gen
 import org.scalatest.Assertion
 import org.scalatest.freespec.AnyFreeSpec
@@ -127,12 +126,6 @@ final class ForestDiffTest
         val tree = ForestUpdateConsumer[Step.ID, Step, TreeNode](from, TreeNode(_, _, _, _))
         tree.eval(ForestDiff.diff(from, to))
         treeMatches(tree, to)
-      }
-
-      "keeps step timings the same as working them out from scratch" in forAll(pairs) { (from, to) =>
-        val timeKeeper = TimeKeeper(from)
-        ForestDiff.diff(from, to).foreach(timeKeeper.update)
-        timingsMatch(timeKeeper, TimeKeeper(to), to)
       }
 
       "is persisted faithfully" in forAll(pairs) { (from, to) =>
