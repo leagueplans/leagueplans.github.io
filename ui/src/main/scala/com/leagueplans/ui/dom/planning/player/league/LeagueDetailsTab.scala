@@ -6,13 +6,11 @@ import com.leagueplans.ui.model.plan.Effect.CompleteLeagueTask
 import com.leagueplans.ui.model.player.Cache
 import com.leagueplans.ui.model.player.mode.Mode
 import com.leagueplans.uicommon.dom.ContextMenu
-import com.leagueplans.uicommon.facades.fusejs.FuseOptions
+import com.leagueplans.uicommon.dom.form.FuseSearch
 import com.leagueplans.uicommon.wrappers.fusejs.Fuse
 import com.raquo.airstream.core.{Observer, Signal}
 import com.raquo.airstream.state.{Val, Var}
 import com.raquo.laminar.api.L
-
-import scala.scalajs.js
 
 object LeagueDetailsTab {
   def apply(
@@ -55,9 +53,7 @@ object LeagueDetailsTab {
 
     val fuse = Fuse(
       cache.leagueTasks.values.toList.sortBy(_.id),
-      new FuseOptions {
-        keys = js.defined(js.Array("name", "description"))
-      }
+      FuseSearch.textOptions("name", "description")
     )
 
     TaskDetailsTab(
