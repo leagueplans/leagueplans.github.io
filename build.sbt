@@ -16,6 +16,17 @@ ThisBuild / scalacOptions ++= List(
   "-Wvalue-discard"
 )
 
+// Warns when sbt isn't running on the Java version that the workflows use
+Global / onLoad := {
+  val expected = IO.read((LocalRootProject / baseDirectory).value / ".java-version").trim
+  val running = sys.props("java.specification.version")
+  (Global / onLoad).value.andThen { state =>
+    if (running != expected)
+      state.log.warn(s"The build is tested on Java $expected, but this is Java $running")
+    state
+  }
+}
+
 lazy val root =
   (project in file("."))
     .aggregate(
