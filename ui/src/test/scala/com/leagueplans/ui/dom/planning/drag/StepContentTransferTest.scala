@@ -1,6 +1,7 @@
 package com.leagueplans.ui.dom.planning.drag
 
-import com.leagueplans.common.model.{Item, Skill}
+import cats.data.NonEmptyList
+import com.leagueplans.common.model.{InfoboxKey, Item, Skill}
 import com.leagueplans.ui.dom.planning.drag.DragSession.Dragged
 import com.leagueplans.ui.model.plan.{ItemChange, ItemQuantity}
 import com.leagueplans.ui.model.plan.{Effect, EffectList, Requirement, Step, StepDetails}
@@ -14,8 +15,19 @@ final class StepContentTransferTest extends AnyFreeSpec with Matchers {
   private val logs = Effect.AddItem(Item.ID(1511), ItemChange.By(5), Depository.Kind.Inventory, note = false)
   private val agility50 = Requirement.SkillLevel(Skill.Agility, Level(50))
 
-  // None of these effects needs the item data
-  private val items: Item.ID => Item = id => fail(s"Looked up item $id")
+  private val items: Item.ID => Item = id =>
+    Item(
+      id,
+      gameID = None,
+      s"Item $id",
+      examine = "",
+      NonEmptyList.one((Item.Image.Bin(1), Item.Image.Path(s"$id/1.png"))),
+      Item.Bankable.Yes(stacks = true),
+      stackable = false,
+      noteable = true,
+      equipmentType = None,
+      infobox = InfoboxKey(id, List.empty)
+    )
 
   private def transfer(dragged: Dragged.DraggedStepContent, source: Step, target: Step) =
     StepContentTransfer(dragged, source, target, items, sourcePlayerBefore = None)

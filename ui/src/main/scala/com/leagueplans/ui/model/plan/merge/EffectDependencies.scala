@@ -136,7 +136,7 @@ private[merge] object EffectDependencies {
     }
 
   private def wornIn(item: Item.ID, slots: Set[Kind.EquipmentSlot], items: Item.ID => Item): Boolean =
-    items(item).equipmentType.map(Kind.EquipmentSlot.from).exists(slots.contains)
+    slots.exists(EquipPlan.fits(items(item), _))
 
   private def matches[T](a: Option[T], b: Option[T]): Boolean =
     a.isEmpty || b.isEmpty || a == b

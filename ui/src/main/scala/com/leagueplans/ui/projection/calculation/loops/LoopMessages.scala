@@ -2,6 +2,7 @@ package com.leagueplans.ui.projection.calculation.loops
 
 import com.leagueplans.common.model.Item
 import com.leagueplans.ui.model.plan.StopCondition
+import com.leagueplans.ui.model.player.item.UnknownItem
 import com.leagueplans.ui.projection.model.LoopRun
 import com.leagueplans.uicommon.utils.scala.IntOps.{ordinal, withCommas}
 
@@ -31,10 +32,17 @@ object LoopMessages {
             ownRep.map(rep => s"$step (${rep.ordinal} time)")).mkString(" › "), conditions)
         )
       )
-    found.map(_._1).distinct.map { message =>
+    unknownItems(condition, items).toList ++ found.map(_._1).distinct.map { message =>
       val same = found.filter(_._1 == message)
       Problem(message, if (nested) same.map(_._2).distinct else List.empty, same.flatMap(_._3).distinct)
     }
+  }
+
+  private def unknownItems(condition: StopCondition, items: Item.ID => Item): Option[Problem] = {
+    val unknown = StopConditions.leaves(condition).collect {
+      case count: StopCondition.ItemCount if UnknownItem.is(items(count.item)) => count
+    }
+    Option.when(unknown.nonEmpty)(Problem(UnknownItem.problem, List.empty, unknown.distinct))
   }
 
   /** The problems with a pass, each with the step's own repetition it happened on, if it happened

@@ -6,7 +6,7 @@ import com.leagueplans.uicommon.facades.fontawesome.freesolid.FreeSolid
 import com.leagueplans.uicommon.utils.laminar.FontAwesome
 import com.leagueplans.uicommon.wrappers.floatingui.FloatingConfig
 import com.raquo.airstream.core.Signal
-import com.raquo.laminar.api.{L, eventPropToProcessor, textToTextNode}
+import com.raquo.laminar.api.{L, eventPropToProcessor, nodeOptionToModifier, textToTextNode}
 
 import scala.scalajs.js
 import scala.scalajs.js.annotation.JSImport
@@ -60,21 +60,23 @@ object Card {
       )
     )
 
-  /** The card's last row, with a link to a wiki page
+  /** The card's last row, with a link to a wiki page if there is one
     *
     * @param leading anything to show on the left, opposite the wiki link
     */
-  def footer(wikiURL: String, leading: L.Modifier[L.HtmlElement] = L.emptyMod): L.Div =
+  def footer(wikiURL: Option[String], leading: L.Modifier[L.HtmlElement] = L.emptyMod): L.Div =
     L.div(
       L.cls(Styles.foot),
       leading,
-      L.a(
-        L.cls(Styles.wikiLink),
-        L.href(wikiURL),
-        L.target("_blank"),
-        L.rel("noopener noreferrer"),
-        L.img(L.src(wikiIcon), L.alt("")),
-        "Open on the wiki"
+      wikiURL.map(url =>
+        L.a(
+          L.cls(Styles.wikiLink),
+          L.href(url),
+          L.target("_blank"),
+          L.rel("noopener noreferrer"),
+          L.img(L.src(wikiIcon), L.alt("")),
+          "Open on the wiki"
+        )
       )
     )
 

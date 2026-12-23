@@ -59,7 +59,7 @@ object MoveLocations {
   ): L.HtmlElement = {
     // A route the item can't take stays listed while it's the current one, so the menu still
     // shows where the move goes. Step validation reports it as a problem.
-    val routes = ItemRoute.allFor(item)
+    val routes = ItemRoute.allFor(move, item)
     val options = if (routes.contains(current)) routes else current +: routes
 
     ContextMenuList.from(

@@ -2,6 +2,7 @@ package com.leagueplans.ui.model.player
 
 import cats.data.NonEmptyList
 import com.leagueplans.common.model.{InfoboxKey, Item}
+import com.leagueplans.ui.model.player.item.UnknownItem
 import io.circe.scalajs.convertJsonToJs
 import io.circe.syntax.EncoderOps
 import org.scalatest.freespec.AnyFreeSpec
@@ -36,6 +37,16 @@ final class LazyItemsTest extends AnyFreeSpec with Matchers {
 
     "finds nothing for an unknown ID" in {
       lazyItems().get(Item.ID(9)) shouldEqual None
+    }
+
+    "gives a stand-in to anything that needs an item, for an unknown ID" in {
+      val map = lazyItems()
+      map(Item.ID(9)) shouldEqual UnknownItem(Item.ID(9))
+      map(Item.ID(9)).fullName shouldEqual "Unknown item #9"
+      // Such as when it's passed as a function
+      List(Item.ID(2), Item.ID(9)).map(map) shouldEqual List(item(2), UnknownItem(Item.ID(9)))
+      map.contains(Item.ID(9)) shouldBe false
+      map.values.toSet shouldEqual items.toSet
     }
 
     "knows its IDs and size without decoding" in {

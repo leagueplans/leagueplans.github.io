@@ -20,6 +20,9 @@ object ItemEffects {
   def count(effect: AddItem | MoveItem, player: Player, items: Item.ID => Item): Int =
     effect match {
       case AddItem(_, ItemChange.By(n), _, _) => math.abs(n)
+      // The plan says that an unknown item can fill the inventory, so it must take a slot each
+      case AddItem(item, ItemChange.Fill, Kind.Inventory, false) if UnknownItem.is(items(item)) =>
+        freeInventorySlots(player, items)
       // Fill: as many as fit. A place with no limit for the item can't be filled.
       case AddItem(item, ItemChange.Fill, target, note) => room(items(item), note, target, player, items).getOrElse(0)
       case AddItem(item, ItemChange.Empty, target, note) => player.get(target).count(item, note)

@@ -1,6 +1,7 @@
 package com.leagueplans.ui.model.player
 
 import com.leagueplans.common.model.Item
+import com.leagueplans.ui.model.player.item.UnknownItem
 import io.circe.scalajs.decodeJs
 
 import scala.collection.immutable.AbstractMap
@@ -22,6 +23,9 @@ object LazyItems {
   *
   * Items are checked when the data is scraped, so one failing to decode is a bug. It's thrown
   * from wherever the item was looked up.
+  *
+  * Looking up an item that isn't here with `apply` gives an [[UnknownItem]]. Everything else, such as
+  * `get` and `contains`, only knows the game's own items.
   */
 final class LazyItems private (json: Map[Item.ID, js.Dynamic]) extends AbstractMap[Item.ID, Item] {
   private val decoded = mutable.Map.empty[Item.ID, Item]
@@ -32,6 +36,8 @@ final class LazyItems private (json: Map[Item.ID, js.Dynamic]) extends AbstractM
       decoded.update(id, item)
       item
     })
+
+  override def default(id: Item.ID): Item = UnknownItem(id)
 
   def iterator: Iterator[(Item.ID, Item)] =
     json.keysIterator.map(id => id -> get(id).get)
