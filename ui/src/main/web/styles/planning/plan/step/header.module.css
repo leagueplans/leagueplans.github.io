@@ -33,13 +33,25 @@
   color: var(--text-bright);
 }
 
+/* The times drop below the description, on the right, when it would get less than its width there */
 .title {
   grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 5px;
+  min-width: 0;
+  padding-right: 6px;
+}
+
+/* The icons and the description. As wide as they are at their narrowest, which is what decides whether
+ * the times fit beside them. Once the times have dropped, they can shrink further. */
+.main {
+  flex: 1 1 min-content;
   display: flex;
   align-items: center;
   gap: 5px;
   min-width: 0;
-  padding-right: 6px;
 }
 
 /* Like the grips in the step details */
@@ -96,7 +108,9 @@
 }
 
 .description {
-  flex-grow: 1;
+  /* The least that reads comfortably beside the times */
+  flex: 1 1 auto;
+  width: 9rem;
   min-width: 0;
   padding: 0.35rem 0;
   line-height: 1.35;
@@ -106,11 +120,16 @@
 
 /* Like the timing in the step details */
 .timing {
-  flex-shrink: 0;
+  margin-left: auto;
+  /* Only shows below the description, as beside it the description is taller */
+  padding-bottom: 0.3rem;
+  padding-top: 0.3rem;
 
   display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
-  gap: 0.3rem;
+  gap: 0 0.3rem;
 
   color: var(--step-muted);
   font-family: ui-monospace, Consolas, monospace;
