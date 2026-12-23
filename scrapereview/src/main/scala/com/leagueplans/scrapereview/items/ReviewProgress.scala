@@ -1,8 +1,8 @@
 package com.leagueplans.scrapereview.items
 
 import com.leagueplans.common.model.InfoboxKey
+import com.leagueplans.scrapeapplier.items.ReviewDecisions
 import com.leagueplans.scrapereview.filesystem.PickedDirectory
-import com.leagueplans.scrapereview.items.model.ReviewDecisions
 import io.circe.Codec
 import io.circe.generic.semiauto.deriveCodec
 import io.circe.parser.decode

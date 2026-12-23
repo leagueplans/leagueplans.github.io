@@ -1,9 +1,9 @@
 package com.leagueplans.scrapereview.items.dom
 
-import com.leagueplans.scrapereview.items.model.ReviewDecisions
-import com.leagueplans.scrapereview.items.{ReviewInputs, ReviewProgress}
-import com.leagueplans.scrapereview.filesystem.PickedDirectory
+import com.leagueplans.scrapeapplier.items.ReviewDecisions
 import com.leagueplans.scrapereview.dom.Styles
+import com.leagueplans.scrapereview.filesystem.PickedDirectory
+import com.leagueplans.scrapereview.items.{ReviewInputs, ReviewProgress}
 import com.raquo.airstream.core.Observer
 import com.raquo.airstream.state.Var
 import com.raquo.laminar.api.{L, eventPropToProcessor, textToTextNode}

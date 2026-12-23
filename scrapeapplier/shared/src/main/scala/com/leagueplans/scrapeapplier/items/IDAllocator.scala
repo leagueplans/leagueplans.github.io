@@ -1,4 +1,4 @@
-package com.leagueplans.scrapereview.items.model
+package com.leagueplans.scrapeapplier.items
 
 import com.leagueplans.common.model.{InfoboxKey, Item}
 

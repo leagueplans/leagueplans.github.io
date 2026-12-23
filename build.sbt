@@ -21,6 +21,7 @@ lazy val root =
     .aggregate(
       codec.jvm, codec.js,
       common.jvm, common.js,
+      scrapeapplier.jvm, scrapeapplier.js,
       wikiScraper,
       mapRenderer,
       uicommon,
@@ -50,6 +51,16 @@ lazy val common =
       )
     )
     .dependsOn(codec % "compile->compile;test->test")
+
+/** Applies what a scrape changed to the accepted data: what becomes of each item's ID, and what gets
+  * written as a result.
+  *
+  * Built for the JVM as well as the browser, so that a scrape can be applied without the review
+  * tool. Nothing in it reaches the app's bundle.
+  */
+lazy val scrapeapplier =
+  crossProject(JVMPlatform, JSPlatform).in(file("scrapeapplier"))
+    .dependsOn(common % "compile->compile;test->test")
 
 val logbackVersion = "1.6.4"
 val zioVersion = "2.1.26"
@@ -148,4 +159,4 @@ lazy val scrapereview =
   project.in(file("scrapereview"))
     .enablePlugins(ScalaJSPlugin)
     .settings(scalaJSSettings, viteSettings)
-    .dependsOn(codec.js % "test->test", common.js, uicommon)
+    .dependsOn(codec.js % "test->test", common.js, scrapeapplier.js, uicommon)

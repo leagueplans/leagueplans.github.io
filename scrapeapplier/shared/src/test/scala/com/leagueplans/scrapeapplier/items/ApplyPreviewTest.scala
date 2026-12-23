@@ -1,8 +1,8 @@
-package com.leagueplans.scrapereview.items.model
+package com.leagueplans.scrapeapplier.items
 
 import cats.data.NonEmptyList
 import com.leagueplans.common.model.{InfoboxKey, Item, ItemChangeset, ItemData}
-import com.leagueplans.scrapereview.items.model.ReviewDecisions.Removal
+import com.leagueplans.scrapeapplier.items.ReviewDecisions.Removal
 import org.scalatest.Assertion
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should.Matchers

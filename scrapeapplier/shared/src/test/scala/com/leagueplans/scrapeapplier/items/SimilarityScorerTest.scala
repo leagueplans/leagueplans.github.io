@@ -1,4 +1,4 @@
-package com.leagueplans.scrapereview.items.model
+package com.leagueplans.scrapeapplier.items
 
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should.Matchers

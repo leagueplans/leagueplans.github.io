@@ -1,11 +1,12 @@
 package com.leagueplans.scrapereview.items.dom
 
 import com.leagueplans.common.model.{InfoboxKey, Item, ItemData}
+import com.leagueplans.scrapeapplier.items.ReviewDecisions.Removal
+import com.leagueplans.scrapeapplier.items.{MoveCandidates, ReviewDecisions}
 import com.leagueplans.scrapereview.dom.{PagedList, Styles}
 import com.leagueplans.scrapereview.filesystem.PickedDirectory
 import com.leagueplans.scrapereview.items.ReviewInputs
-import com.leagueplans.scrapereview.items.model.ReviewDecisions.Removal
-import com.leagueplans.scrapereview.items.model.{MoveCandidates, NameSearch, ReviewDecisions}
+import com.leagueplans.scrapereview.items.model.NameSearch
 import com.raquo.airstream.state.Var
 import com.raquo.laminar.api.{L, eventPropToProcessor, seqToModifier, textToTextNode}
 

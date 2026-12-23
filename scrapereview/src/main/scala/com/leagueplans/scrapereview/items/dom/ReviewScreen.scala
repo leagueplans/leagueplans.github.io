@@ -1,9 +1,9 @@
 package com.leagueplans.scrapereview.items.dom
 
-import com.leagueplans.scrapereview.filesystem.PickedDirectory
-import com.leagueplans.scrapereview.items.model.{ApplyPreview, MoveCandidates, OutputResolver, ReviewDecisions}
-import com.leagueplans.scrapereview.items.{OutputApplier, ProgressSaver, ReviewInputs}
+import com.leagueplans.scrapeapplier.items.{ApplyPreview, MoveCandidates, OutputResolver, ReviewDecisions}
 import com.leagueplans.scrapereview.dom.Styles
+import com.leagueplans.scrapereview.filesystem.PickedDirectory
+import com.leagueplans.scrapereview.items.{OutputApplier, ProgressSaver, ReviewInputs}
 import com.raquo.airstream.state.Var
 import com.raquo.laminar.api.{
   enrichSource,
