@@ -63,6 +63,20 @@ final class MultiplierGroupsTest extends AnyFreeSpec with Matchers with LoneElem
       groups(1).next shouldBe None
     }
 
+    "counts progress from the last threshold, with the combat level rounded down as the game shows it" in {
+      // All at 75, which makes a combat level of 95.5. The multiplier last rose at 61.
+      val combat = MultiplierGroups(Annihilation.settings.expMultipliers, player(combatSkills = 75), cache).head
+      combat.next.map(rise => (rise.condition, rise.remaining)) shouldBe Some(("combat level 96", 1))
+      combat.next.map(_.progress).get shouldBe 34.0 / 35 +- 0.001
+    }
+
+    "names a group of up to three skills, and counts a larger one" in {
+      def names(skills: Skill*) =
+        MultiplierGroups(List(ExpMultiplier(skills.toSet, ExpMultiplier.Kind.Additive, base = 1, List.empty)), player(), cache).map(_.name)
+      names(Skill.Mining, Skill.Smithing, Skill.Fishing) should contain("Mining, Smithing, Fishing")
+      names(Skill.Mining, Skill.Smithing, Skill.Fishing, Skill.Cooking) should contain("4 skills")
+    }
+
     "has no next rise once the highest multiplier is reached" in {
       val groups = MultiplierGroups(Annihilation.settings.expMultipliers, player(combatSkills = 99), cache)
       groups.head.multiplier shouldBe 20
@@ -81,9 +95,27 @@ final class MultiplierGroupsTest extends AnyFreeSpec with Matchers with LoneElem
       (group.multiplier, group.withoutBonuses, group.withAllBonuses) shouldBe (5.0, 5.0, 11.0)
     }
 
+    "takes the last of several bonuses on one multiplier, as they're met in order" in {
+      val multiplier = ExpMultiplier(
+        Skill.values.toSet,
+        ExpMultiplier.Kind.Additive,
+        base = 1,
+        List(2.0 -> ExpMultiplier.Condition.GridTile(9), 3.0 -> ExpMultiplier.Condition.GridTile(16))
+      )
+      MultiplierGroups(List(multiplier), player(), cache).loneElement.withAllBonuses shouldBe
+        MultiplierGroups(List(multiplier.copy(base = 3, thresholds = List.empty)), player(), cache).loneElement.multiplier
+    }
+
     "describes a group's multiplier" in {
       val combat = MultiplierGroups(Annihilation.settings.expMultipliers, player(combatSkills = 40), cache).head
       MultiplierGroups.describe(combat, format) shouldBe "Combat skills: 10× xp, 15× at combat level 61"
+
+      val unchanging = MultiplierGroups(MainGame.settings.expMultipliers, player(), cache).head
+      MultiplierGroups.describe(unchanging, format) shouldBe "All skills: 1× xp"
+      val bonus = ExpMultiplier.Condition.GridTile(9)
+      val unearned = ExpMultiplier(Skill.values.toSet, ExpMultiplier.Kind.Multiplicative, base = 1, List(2.0 -> bonus))
+      MultiplierGroups.describe(MultiplierGroups(List(unearned), player(), cache).head, format) shouldBe
+        "All skills: 1× xp, more from bonuses"
     }
   }
 }
