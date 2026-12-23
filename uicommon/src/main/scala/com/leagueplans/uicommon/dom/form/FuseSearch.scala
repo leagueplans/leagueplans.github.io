@@ -9,6 +9,10 @@ import scala.scalajs.js
 import scala.scalajs.js.JSConverters.iterableOnceConvertible2JSRichIterableOnce
 
 object FuseSearch {
+  /** Fuse searches everything again for each 32 characters it's given, so a longer text than this
+    * takes several times as long, and can freeze the page */
+  val quickLength: Int = 32
+
   /** For searching names and descriptions. By default, Fuse rules out matches after about the first
     * 60 characters, and accepts any that are vaguely like what was typed: "shark" found 317 league
     * tasks, of which 4 mention sharks.
@@ -23,19 +27,25 @@ object FuseSearch {
       distance = js.defined(1000)
     }
 
+  /** @param maxLength how much of what's typed to search for. Texts that only differ after that can't
+    *                  be told apart. */
   def apply[T](
     fuse: Fuse[T],
     id: String,
     initial: String,
-    maxResults: Int
+    maxResults: Int,
+    maxLength: Int
   ): (L.Input, L.Label, Signal[Option[List[T]]])  = {
     val (input, label, query) = TextInput(TextInput.Type.Search, id, initial)
 
     val results = query.composeChanges(_.debounce(ms = 200)).map {
       case "" => None
-      case q => Some(fuse.search(q, maxResults))
+      case q => Some(search(fuse, q, maxResults, maxLength))
     }
 
     (input, label, results)
   }
+
+  private[form] def search[T](fuse: Fuse[T], query: String, maxResults: Int, maxLength: Int): List[T] =
+    fuse.search(query.take(maxLength), maxResults)
 }

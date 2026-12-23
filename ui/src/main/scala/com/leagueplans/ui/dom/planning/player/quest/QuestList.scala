@@ -85,7 +85,8 @@ object QuestList {
       toFuse(quests),
       id = "quest-list-fuse-search",
       initial = "",
-      maxResults = quests.size
+      maxResults = quests.size,
+      maxLength = FuseSearch.quickLength
     )
 
     (search.amend(L.placeholder("filter")), signal.map(_.getOrElse(quests)))
