@@ -1,9 +1,9 @@
 package com.leagueplans.scrapereview.items.dom
 
 import com.leagueplans.common.model.{InfoboxKey, ItemChangeset, ItemData}
+import com.leagueplans.scrapeapplier.items.{MoveCandidates, ReviewDecisions}
 import com.leagueplans.scrapereview.dom.{PagedList, Styles}
 import com.leagueplans.scrapereview.filesystem.PickedDirectory
-import com.leagueplans.scrapereview.items.model.{MoveCandidates, ReviewDecisions}
 import com.raquo.airstream.core.Signal
 import com.raquo.laminar.api.{L, textToTextNode}
 

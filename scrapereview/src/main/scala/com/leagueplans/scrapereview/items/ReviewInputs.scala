@@ -2,8 +2,8 @@ package com.leagueplans.scrapereview.items
 
 import cats.data.NonEmptyList
 import com.leagueplans.common.model.{AcceptedItems, InfoboxKey, ItemChangeset, ItemData}
+import com.leagueplans.scrapeapplier.items.IDMap
 import com.leagueplans.scrapereview.filesystem.PickedDirectory
-import com.leagueplans.scrapereview.items.model.IDMap
 import io.circe.Decoder
 import io.circe.parser.decode
 import org.scalajs.macrotaskexecutor.MacrotaskExecutor.Implicits.global

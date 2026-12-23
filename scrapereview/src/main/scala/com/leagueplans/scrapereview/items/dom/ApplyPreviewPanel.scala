@@ -1,7 +1,7 @@
 package com.leagueplans.scrapereview.items.dom
 
+import com.leagueplans.scrapeapplier.items.ApplyPreview
 import com.leagueplans.scrapereview.dom.Styles
-import com.leagueplans.scrapereview.items.model.ApplyPreview
 import com.raquo.laminar.api.{L, seqToModifier, textToTextNode}
 
 /** What Apply is about to write, laid out to be checked before it happens.

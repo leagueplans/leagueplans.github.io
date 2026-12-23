@@ -1,8 +1,8 @@
 package com.leagueplans.scrapereview.items
 
 import com.leagueplans.common.model.{Item, ItemChangeset}
+import com.leagueplans.scrapeapplier.items.OutputResolver
 import com.leagueplans.scrapereview.filesystem.PickedDirectory
-import com.leagueplans.scrapereview.items.model.OutputResolver
 import io.circe.syntax.EncoderOps
 import org.scalajs.macrotaskexecutor.MacrotaskExecutor.Implicits.global
 
