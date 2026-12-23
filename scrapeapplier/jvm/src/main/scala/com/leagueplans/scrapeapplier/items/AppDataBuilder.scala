@@ -1,0 +1,97 @@
+package com.leagueplans.scrapeapplier.items
+
+import com.leagueplans.common.model.AcceptedItems.Retirement
+import com.leagueplans.common.model.{AcceptedItems, ItemChangeset}
+import io.circe.parser.decode
+
+import java.nio.charset.StandardCharsets
+import java.nio.file.{Files, Path}
+import scala.jdk.CollectionConverters.IteratorHasAsScala
+import scala.util.Using
+
+/** Works out the item data that the app loads from a checkout of the game-data repository, which
+  * holds only the accepted data. */
+object AppDataBuilder {
+  final case class AppData(items: String, retiredItems: String)
+
+  /** Takes the checkout and the directory to write to. The build runs it: see `gameData` in
+    * build.sbt. */
+  def main(args: Array[String]): Unit = {
+    val Array(checkout, output) = args.map(Path.of(_))
+
+    build(checkout) match {
+      case Left(problems) =>
+        throw IllegalStateException(problems.mkString(s"The app can't be built from the items in $checkout:\n", "\n", ""))
+      case Right(data) =>
+        Files.createDirectories(output)
+        Files.write(output.resolve("items.json"), data.items.getBytes(StandardCharsets.UTF_8))
+        Files.write(output.resolve("retiredItems.json"), data.retiredItems.getBytes(StandardCharsets.UTF_8)): Unit
+    }
+  }
+
+  /** @return what's wrong with the accepted data, if it would give the app something broken */
+  def build(checkout: Path): Either[List[String], AppData] = {
+    val items = checkout.resolve("items")
+
+    decode[AcceptedItems](Files.readString(items.resolve("items.json")))
+      .left
+      .map(error => List(s"items.json could not be understood: ${error.getMessage}"))
+      .flatMap { accepted =>
+        val resolution = unchanged(accepted)
+        val problems = sharedInfoboxes(accepted) ++ check(accepted, resolution) ++ missingIcons(accepted, items.resolve("icons"))
+
+        Either.cond(
+          problems.isEmpty,
+          AppData(
+            items = LinePerEntryPrinter.print(resolution.items),
+            retiredItems = LinePerEntryPrinter.print(resolution.retiredItems)
+          ),
+          problems
+        )
+      }
+  }
+
+  /** What applying a scrape that found no changes would give */
+  private def unchanged(accepted: AcceptedItems): OutputResolver.Resolution =
+    OutputResolver.resolve(ItemChangeset.empty, IDMap.from(accepted), accepted.data, accepted.retired, noDecisions)
+
+  /** Only one item is kept for each infobox, so the others would be left out without a word */
+  private def sharedInfoboxes(accepted: AcceptedItems): List[String] =
+    accepted.items.groupBy((key, _, _) => key).toList.collect {
+      case (key, holders) if holders.size > 1 =>
+        s"Items ${holders.map((_, id, _) => id: Int).sorted.mkString(", ")} are all from the same infobox, on page ${key.pageID}"
+    }.sorted
+
+  private def check(accepted: AcceptedItems, resolution: OutputResolver.Resolution): List[String] =
+    ApplyPreview
+      .from(ItemChangeset.empty, IDMap.from(accepted), accepted.data, noDecisions, resolution)
+      .problems
+
+  private val noDecisions: ReviewDecisions =
+    ReviewDecisions(Map.empty, Set.empty)
+
+  /** Icons that the app would show as broken. An item that has gone is still shown in the plans that
+    * use it, so it needs its icons too. */
+  private def missingIcons(accepted: AcceptedItems, icons: Path): List[String] = {
+    val gone = accepted.retired.toList.collect { case (id, Retirement.Gone(_, data)) => id -> data }
+    val shown = accepted.items.toList.map((_, id, data) => id -> data) ++ gone
+    val present = listFiles(icons)
+
+    for {
+      (id, data) <- shown.sortBy((id, _) => id: Int)
+      image <- data.images.toList
+      if !present.contains(s"$id/${image.fileName}")
+    } yield s"Item $id has no icon ${image.fileName}"
+  }
+
+  /** The files in each directory inside this one, as `directory/file` */
+  private def listFiles(root: Path): Set[String] =
+    if (Files.isDirectory(root))
+      Using.resource(Files.walk(root, 2))(
+        _.iterator.asScala.map(root.relativize).filter(_.getNameCount == 2).map(path =>
+          s"${path.getName(0)}/${path.getName(1)}"
+        ).toSet
+      )
+    else
+      Set.empty
+}
