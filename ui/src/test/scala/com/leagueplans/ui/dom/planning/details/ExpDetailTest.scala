@@ -7,7 +7,7 @@ import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should.Matchers
 
 final class ExpDetailTest extends AnyFreeSpec with Matchers {
-  private val gain = Effect.GainExp(Skill.Fishing, 1, Exp(25))
+  private val gain: Effect.GainExp = Effect.GainExp(Skill.Fishing, 1, Exp(25))
 
   "ExpDetail" - {
     "changes the actions or the exp each, keeping the other" in {
@@ -18,6 +18,15 @@ final class ExpDetailTest extends AnyFreeSpec with Matchers {
     "refuses actions that would come to more exp than an effect holds" in {
       ExpDetail.withActions(gain, "10000000").isLeft shouldBe true
       ExpDetail.withActions(gain, "0").isLeft shouldBe true
+      ExpDetail.withExpEach(gain.copy(actions = 10000000), "30").isLeft shouldBe true
+    }
+
+    "accepts exactly as much exp as an effect holds" in {
+      ExpDetail.withActions(gain, "8000000") shouldBe Right(gain.copy(actions = 8000000))
+    }
+
+    "reads actions written with commas" in {
+      ExpDetail.withActions(gain, " 1,250 ") shouldBe Right(gain.copy(actions = 1250))
     }
 
     "changes a target's exp each, keeping the target" in {

@@ -60,6 +60,17 @@ final class RowAmountsTest extends AnyFreeSpec with Matchers {
       amountOf(addLogs.copy(change = ItemChange.Fill)) shouldBe Some(Amount("+max", "max", Tone.Gain, counted = true))
     }
 
+    "shows the total of several actions" in {
+      amountOf(Effect.GainExp(Skill.Woodcutting, 50, Exp(37.5))) shouldBe Some(Amount("+1,875", "1875", Tone.Gain))
+    }
+
+    "shows what a gain aims for" in {
+      amountOf(Effect.GainExpToTarget(Skill.Woodcutting, ExpTarget.AtLevel(Level(30)), None)) shouldBe
+        Some(Amount("to level 30", "30", Tone.Gain))
+      amountOf(Effect.GainExpToTarget(Skill.Woodcutting, ExpTarget.AtExp(Exp(1000)), None)) shouldBe
+        Some(Amount("to 1,000\u00a0xp", "1000", Tone.Gain))
+    }
+
     "has no amount for completions" in {
       amountOf(Effect.CompleteQuest(3)) shouldBe None
       amountOf(Effect.UnlockSkill(Skill.Sailing)) shouldBe None
@@ -105,6 +116,18 @@ final class RowAmountsTest extends AnyFreeSpec with Matchers {
       )
     }
 
+    "changes what a gain aims for, keeping its kind and the exp each" in {
+      val toLevel = Effect.GainExpToTarget(Skill.Woodcutting, ExpTarget.AtLevel(Level(30)), Some(Exp(25)))
+      withAmount(toLevel, "40") shouldBe Right(Effect.GainExpToTarget(Skill.Woodcutting, ExpTarget.AtLevel(Level(40)), Some(Exp(25))))
+      val toExp = Effect.GainExpToTarget(Skill.Woodcutting, ExpTarget.AtExp(Exp(1000)), None)
+      withAmount(toExp, "2,000") shouldBe Right(Effect.GainExpToTarget(Skill.Woodcutting, ExpTarget.AtExp(Exp(2000)), None))
+    }
+
+    "accepts a plus sign, and as much exp as a skill can have" in {
+      withAmount(gainExp, "+25") shouldBe Right(gainExp.copy(expEach = Exp(25)))
+      withAmount(gainExp, "200,000,000") shouldBe Right(gainExp.copy(expEach = Exp(200000000)))
+    }
+
     "rejects exp that can't be stored" in {
       withAmount(gainExp, "0").isLeft shouldBe true
       withAmount(gainExp, "1.25").isLeft shouldBe true
@@ -132,6 +155,10 @@ final class RowAmountsTest extends AnyFreeSpec with Matchers {
       withAmount(moveLogs, "0.5").isLeft shouldBe true
     }
 
+    "says how many a stack can hold when an amount is above it" in {
+      withAmount(moveLogs, "3b") shouldBe Left("A stack can hold at most 2,147,483,647")
+    }
+
     "suggests the word the row shows for the most" in {
       withAmount(moveLogs, "lots") shouldBe Left("Type an amount from 1, such as 250 or 1.5k, or all")
       withAmount(withdrawLogs, "lots") shouldBe Left("Type an amount from 1, such as 250 or 1.5k, or max")
@@ -140,8 +167,17 @@ final class RowAmountsTest extends AnyFreeSpec with Matchers {
     "sets levels from 1 to 99" in {
       val requirement: Requirement.SkillLevel = Requirement.SkillLevel(Skill.Agility, Level(50))
       RowAmounts.withAmount(requirement, "60") shouldBe Right(requirement.copy(level = Level(60)))
+      RowAmounts.withAmount(requirement, "1") shouldBe Right(requirement.copy(level = Level(1)))
+      RowAmounts.withAmount(requirement, "99") shouldBe Right(requirement.copy(level = Level(99)))
       RowAmounts.withAmount(requirement, "100").isLeft shouldBe true
       RowAmounts.withAmount(requirement, "0").isLeft shouldBe true
+    }
+  }
+
+  "RowAmounts.step" - {
+    "steps counts of items, and nothing else" in {
+      RowAmounts.step(amountOf(addLogs).get, "25", by = 1) shouldBe Some("26")
+      RowAmounts.step(amountOf(gainExp).get, "25", by = 1) shouldBe None
     }
   }
 }
