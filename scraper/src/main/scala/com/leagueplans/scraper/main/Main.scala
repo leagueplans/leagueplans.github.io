@@ -41,7 +41,7 @@ object Main extends ZIOAppDefault {
   private def makeReporter(baseURL: URL, targetDirectory: Path)(using Trace): Task[RunReporter] =
     ZIO.fromTry(
       for {
-        target <- Try(targetDirectory.resolve("report.md"))
+        target <- Try(targetDirectory.resolve("scrape-report.md"))
         reporter <- RunReporter.make(baseURL, target)
       } yield reporter
     )
