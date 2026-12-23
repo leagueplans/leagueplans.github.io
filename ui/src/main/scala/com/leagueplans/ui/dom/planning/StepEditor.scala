@@ -9,6 +9,7 @@ import com.leagueplans.ui.model.player.item.ItemRules
 import com.leagueplans.ui.model.player.shop.Purchases
 import com.leagueplans.ui.model.player.{Cache, FocusContext, Player}
 import com.raquo.airstream.core.{Observer, Signal}
+import com.raquo.airstream.ownership.Owner
 import com.raquo.laminar.api.{L, enrichSource, seqToModifier}
 
 /** Changes the effects and requirements of the plan's steps, keeping each step's effects merged.
@@ -26,10 +27,13 @@ final class StepEditor(forester: Forester[Step.ID, Step], focusContext: FocusCon
     * date. Bind it to the page. */
   val binder: L.Modifier[L.HtmlElement] =
     List(
-      Signal.combine(focusContext.focusID, focusContext.playerBeforeFocusIfCurrent).map(_.zip(_)) -->
-        (settled => settledPlayerBefore = settled),
+      L.onMountCallback(context => trackPlayerBefore(using context.owner)),
       settings --> (settings => rules = ItemRules(cache.items, Purchases(settings, cache)))
     )
+
+  private[planning] def trackPlayerBefore(using Owner): Unit =
+    Signal.combine(focusContext.focusID, focusContext.playerBeforeFocusIfCurrent).map(_.zip(_))
+      .foreach(settled => settledPlayerBefore = settled): Unit
 
   private def playerBefore(step: Step.ID): Option[Player] =
     settledPlayerBefore.collect { case (`step`, player) => player }
