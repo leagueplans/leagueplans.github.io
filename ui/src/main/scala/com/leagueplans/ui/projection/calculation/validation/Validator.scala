@@ -161,6 +161,18 @@ object Validator {
       case _ => names.mkString
     }
 
+  /** The item can be in the bank, for effects that put it there from nowhere */
+  def isBankable(itemID: Item.ID): Validator =
+    new Validator {
+      def apply(player: Player, league: Option[Mode.League], cache: Cache): Either[String, Unit] = {
+        val item = cache.items(itemID)
+        Either.cond(item.bankable != Item.Bankable.No, right = (), left = notBankable(item))
+      }
+    }
+
+  private def notBankable(item: Item): String =
+    s"${item.fullName} can't be banked"
+
   /** The item can be moved that way in the game. The message gives the reason where it can. */
   def possibleRoute(move: MoveItem): Validator =
     new Validator {
@@ -171,7 +183,7 @@ object Validator {
           right = (),
           left = move.target match {
             case Depository.Kind.Bank if item.bankable == Item.Bankable.No =>
-              s"${item.fullName} can't be banked"
+              notBankable(item)
             case slot: Depository.Kind.EquipmentSlot =>
               item.equipmentType.map(Depository.Kind.EquipmentSlot.from) match {
                 case None => s"${item.fullName} can't be equipped"
