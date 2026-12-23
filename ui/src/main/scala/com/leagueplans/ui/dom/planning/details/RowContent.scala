@@ -2,7 +2,7 @@ package com.leagueplans.ui.dom.planning.details
 
 import com.leagueplans.common.model.{Item, Skill}
 import com.leagueplans.ui.dom.planning.player.item.StackIcon
-import com.leagueplans.ui.dom.planning.player.stats.SkillIcon
+import com.leagueplans.ui.dom.planning.player.stats.{SkillIcon, SkillRows}
 import com.leagueplans.ui.model.plan.{Effect, ExpTarget, ItemChange, ItemQuantity, Requirement}
 import com.leagueplans.ui.model.player.skill.{ExpGain, Level}
 import com.leagueplans.ui.model.player.{Cache, Player}
@@ -51,7 +51,7 @@ object RowContent {
         // The amount is the base exp, so the detail says what the multiplier makes of it
         val gained =
           if (multiplier == 1) ""
-          else s" · ${formatMultiplier(multiplier)}× → +${RowAmounts.formatXp(gain.baseExp * multiplier)}"
+          else s" · ${SkillRows.formatMultiplier(multiplier)}× → +${RowAmounts.formatXp(gain.baseExp * multiplier)}"
         RowContent(
           () => skillIcon(skill),
           s"Gain $skill xp",
@@ -69,7 +69,7 @@ object RowContent {
           case (_, outcome) if outcome.gained.raw == 0 => " · Already reached"
           case (multiplier, outcome) if multiplier == 1 => s" → +${RowAmounts.formatXp(outcome.gained)}"
           case (multiplier, outcome) =>
-            s" · ${formatMultiplier(multiplier)}× → +${RowAmounts.formatXp(outcome.gained)}"
+            s" · ${SkillRows.formatMultiplier(multiplier)}× → +${RowAmounts.formatXp(outcome.gained)}"
         }
         expEach match {
           case Some(each) =>
@@ -223,9 +223,6 @@ object RowContent {
       case ItemQuantity.Exact(n) => n
       case ItemQuantity.Max => countHere.getOrElse(1)
     }
-
-  private def formatMultiplier(multiplier: Double): String =
-    if (multiplier.isWhole) multiplier.toInt.toString else multiplier.toString
 
   private def itemTitle(item: Item.ID, noted: Boolean, cache: Cache): String = {
     val name = cache.items(item).fullName
