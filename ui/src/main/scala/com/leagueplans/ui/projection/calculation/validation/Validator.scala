@@ -4,7 +4,7 @@ import com.leagueplans.common.model.{Item, Skill}
 import com.leagueplans.ui.model.plan.{ExpTarget, ItemChange}
 import com.leagueplans.ui.model.plan.Effect.{AddItem, DepositSource, MoveItem}
 import com.leagueplans.ui.model.player.item.{BankSpace, Depository, ItemEffects, ItemRoute}
-import com.leagueplans.ui.model.player.mode.*
+import com.leagueplans.ui.model.player.mode.Mode
 import com.leagueplans.ui.model.player.skill.Level
 import com.leagueplans.ui.model.player.{Cache, Player}
 import com.leagueplans.uicommon.utils.scala.IntOps.withCommas
@@ -268,17 +268,8 @@ object Validator {
     new Validator {
       def apply(player: Player, league: Option[Mode.League], cache: Cache): Either[String, Unit] = {
         val task = cache.leagueTasks(taskID)
-        val taskIsPartOfLeague = league match {
-          case Some(LeaguesI) => task.leagues1Props.nonEmpty
-          case Some(LeaguesII) => task.leagues2Props.nonEmpty
-          case Some(LeaguesIII) => task.leagues3Props.nonEmpty
-          case Some(LeaguesIV) => task.leagues4Props.nonEmpty
-          case Some(LeaguesV) => task.leagues5Props.nonEmpty
-          case Some(LeaguesVI) => task.leagues6Props.nonEmpty
-          case _ => false
-        }
         Either.cond(
-          taskIsPartOfLeague,
+          league.exists(_.tierOf(task).nonEmpty),
           right = (),
           left = s"The task \"${task.description}\" is not available in your configured game mode"
         )

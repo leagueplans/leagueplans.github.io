@@ -4,7 +4,7 @@ import com.leagueplans.common.model.{LeagueTask, LeagueTaskArea, LeagueTaskTier,
 import com.leagueplans.ui.dom.planning.player.task.{TaskDetailsTab, TaskList}
 import com.leagueplans.ui.model.plan.Effect.CompleteLeagueTask
 import com.leagueplans.ui.model.player.Cache
-import com.leagueplans.ui.model.player.mode.*
+import com.leagueplans.ui.model.player.mode.{LeaguesIII, Mode}
 import com.leagueplans.uicommon.dom.ContextMenu
 import com.leagueplans.uicommon.utils.HasID
 import com.raquo.airstream.core.{Observer, Signal}
@@ -81,59 +81,26 @@ object LeagueTaskList {
           }
       }
 
-  private def combine(
+  private[league] def combine(
     leagueFilter: Option[Mode.League],
     tierFilter: Option[LeagueTaskTier],
     areaFilter: Option[LeagueTaskArea],
     leagues3CategoryFilter: Option[ShatteredRelicsTaskProperties.Category]
   ): LeagueTask => Boolean =
     task => leagueFilter match {
-      case Some(LeaguesI) =>
-        task.leagues1Props.exists(tier => tierFilter.forall(_ == tier))
+      // The area only counts in leagues whose tasks have one, and the category only in Leagues III
+      case Some(league) =>
+        league.tierOf(task).exists(tier => tierFilter.forall(_ == tier)) &&
+          league.areaOf(task).forall(area => areaFilter.forall(_ == area)) &&
+          (league != LeaguesIII || hasCategory(task, leagues3CategoryFilter))
 
-      case Some(LeaguesII) =>
-        task.leagues2Props.exists(props =>
-          tierFilter.forall(_ == props.tier) && areaFilter.forall(_ == props.area)
-        )
-
-      case Some(LeaguesIII) =>
-        task.leagues3Props.exists(props =>
-          tierFilter.forall(_ == props.tier) && leagues3CategoryFilter.forall(_ == props.category)
-        )
-
-      case Some(LeaguesIV) =>
-        task.leagues4Props.exists(props =>
-          tierFilter.forall(_ == props.tier) && areaFilter.forall(_ == props.area)
-        )
-
-      case Some(LeaguesV) =>
-        task.leagues5Props.exists(props =>
-          tierFilter.forall(_ == props.tier) && areaFilter.forall(_ == props.area)
-        )
-
-      case Some(LeaguesVI) =>
-        task.leagues6Props.exists(props =>
-          tierFilter.forall(_ == props.tier) && areaFilter.forall(_ == props.area)
-        )
-
-      case Some(_) =>
-        false
-
+      // Each can match in a different league
       case None =>
-        tierFilter.forall(tier =>
-          task.leagues1Props.contains(tier) ||
-            task.leagues2Props.exists(_.tier == tier) ||
-            task.leagues3Props.exists(_.tier == tier) ||
-            task.leagues4Props.exists(_.tier == tier) ||
-            task.leagues5Props.exists(_.tier == tier) ||
-            task.leagues6Props.exists(_.tier == tier)
-        ) && areaFilter.forall(area =>
-          task.leagues2Props.exists(_.area == area) ||
-          task.leagues4Props.exists(_.area == area) ||
-          task.leagues5Props.exists(_.area == area) ||
-          task.leagues6Props.exists(_.area == area)
-        ) && leagues3CategoryFilter.forall(category =>
-          task.leagues3Props.exists(_.category == category)
-        )
+        tierFilter.forall(tier => Mode.League.all.exists(_.tierOf(task).contains(tier))) &&
+          areaFilter.forall(area => Mode.League.all.exists(_.areaOf(task).contains(area))) &&
+          hasCategory(task, leagues3CategoryFilter)
     }
+
+  private def hasCategory(task: LeagueTask, filter: Option[ShatteredRelicsTaskProperties.Category]): Boolean =
+    filter.forall(category => task.leagues3Props.exists(_.category == category))
 }

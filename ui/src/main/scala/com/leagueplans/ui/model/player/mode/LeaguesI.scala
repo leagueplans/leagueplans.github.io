@@ -1,12 +1,18 @@
 package com.leagueplans.ui.model.player.mode
 
-import com.leagueplans.common.model.{LeagueTaskTier, Skill}
+import com.leagueplans.common.model.{LeagueTask, LeagueTaskArea, LeagueTaskTier, Skill}
 import com.leagueplans.common.model.Skill.{Agility, Herblore, Hitpoints}
 import com.leagueplans.ui.model.plan.{ExpMultiplier, LeaguePointScoring, Plan}
 import com.leagueplans.ui.model.player.skill.{Level, Stats}
 
 object LeaguesI extends Mode.League {
   val name: String = "Twisted League"
+
+  def tierOf(task: LeagueTask): Option[LeagueTaskTier] =
+    task.leagues1Props
+
+  def areaOf(task: LeagueTask): Option[LeagueTaskArea] =
+    None
 
   val settings: Plan.Settings.Explicit =
     Plan.Settings.Explicit(
