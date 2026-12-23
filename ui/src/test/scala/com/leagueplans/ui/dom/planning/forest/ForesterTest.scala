@@ -92,5 +92,11 @@ final class ForesterTest extends AnyFreeSpec with Matchers {
         emitted should have size 2
       }
     }
+
+    "inject emits the updates, without sending them back to the external observer" in {
+      val (_, emitted, external) = run(_.inject(List(Update.AddNode(parent.id, parent))))
+      emitted shouldEqual List(List(Update.AddNode(parent.id, parent)))
+      external shouldBe empty
+    }
   }
 }

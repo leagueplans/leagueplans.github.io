@@ -2,6 +2,7 @@ package com.leagueplans.ui.dom.planning.plan
 
 import com.leagueplans.ui.dom.planning.forest.Forester
 import com.leagueplans.ui.model.common.forest.Forest
+import com.leagueplans.ui.model.common.forest.Forest.Update
 import com.leagueplans.ui.model.plan.Step
 import com.raquo.airstream.core.Observer
 import com.raquo.airstream.eventbus.EventBus
@@ -120,6 +121,18 @@ final class StepMoverTest extends AnyFreeSpec with Matchers {
         Map(stepA -> List(stepB), stepB -> List(stepC, stepD)),
         List(stepA, stepE)
       )
+
+      "goes into the sibling just before it, not the first" in {
+        // As the third of A, B, and C, all at the top level
+        val steps = List(stepA, stepB, stepC)
+        var updates = List.empty[Update[Step.ID, Step]]
+        val forester = Forester(
+          Forest.from(steps.map(step => step.id -> step).toMap, Map.empty, steps.map(_.id)),
+          Observer[List[Update[Step.ID, Step]]](updates ++= _)
+        )
+        StepMover(forester).indent(stepC.id)
+        updates shouldEqual List(Update.AddLink(stepC.id, stepB.id))
+      }
 
       "makes a root a substep of the previous root" in test(_.indent(stepE.id))(
         Map(stepA -> List(stepB, stepD, stepE), stepB -> List(stepC)),
