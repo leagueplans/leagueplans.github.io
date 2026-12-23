@@ -121,6 +121,38 @@ final class ConditionDefaultsTest extends AnyFreeSpec with Matchers {
       List(0, 270, 400, 430, 600, 1400).map(suggestion) shouldBe List(1000, 1000, 1000, 2000, 2000, 2000)
     }
 
+    "suggests no more than a stack can hold" - {
+      def suggestion(held: Int, kind: Depository.Kind, where: ItemLocation): StopCondition = {
+        val stocked = player.copy(depositories = Map(kind -> Depository(Map((feathers.id, false) -> held), kind)))
+        ConditionDefaults.item(feathers, Some(OwnItem(feathers.id, Use.Adds, where, ItemForms.Unnoted)), stocked, items).condition
+      }
+
+      List(Depository.Kind.Inventory -> ItemLocation.Inventory, Depository.Kind.Bank -> ItemLocation.Bank).foreach { (kind, where) =>
+        s"in the ${kind.name.toLowerCase}" in {
+          List(
+            2147482048 -> 2147483000,
+            2147482049 -> 2147483000,
+            2147482400 -> 2147483000,
+            2147482401 -> Int.MaxValue,
+            Int.MaxValue -> Int.MaxValue
+          ).foreach { (held, target) =>
+            withClue(s"With $held held: ") {
+              suggestion(held, kind, where) shouldBe
+                StopCondition.ItemCount(feathers.id, where, ItemForms.Unnoted, Comparison.AtLeast, target, stopBefore = false)
+            }
+          }
+        }
+      }
+    }
+
+    "suggests no more than can be held of an item that takes a slot each" in {
+      val stocked = player.copy(depositories = Map(Depository.Kind.Inventory ->
+        Depository(Map((rope.id, false) -> Int.MaxValue, (salamander.id, false) -> Int.MaxValue), Depository.Kind.Inventory)
+      ))
+      ConditionDefaults.item(rope, None, stocked, items).condition shouldBe
+        StopCondition.ItemCount(rope.id, ItemLocation.Inventory, ItemForms.Unnoted, Comparison.AtLeast, Int.MaxValue, stopBefore = false)
+    }
+
     "free slots are complete, as the inventory being full" in {
       ConditionDefaults.freeSlots shouldBe
         Start(StopCondition.FreeInventorySlots(Comparison.AtMost, 0, stopBefore = false), complete = true)

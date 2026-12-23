@@ -111,9 +111,9 @@ object ItemEffects {
   /** How many inventory slots are empty. Each unstacked item takes a slot of its own. */
   def freeInventorySlots(player: Player, items: Item.ID => Item): Int = {
     val used = player.get(Kind.Inventory).contents.toList.map { case ((id, noted), n) =>
-      if (items(id).stackable || noted) 1 else n
+      if (items(id).stackable || noted) 1L else n.toLong
     }.sum
-    math.max(Kind.Inventory.capacity - used, 0)
+    math.max(Kind.Inventory.capacity - used, 0L).toInt
   }
 
   /** How many more of an item an effect tries to take from a place than the place holds, keyed by
