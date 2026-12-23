@@ -5,13 +5,11 @@ import com.leagueplans.ui.model.plan.Effect.CompleteDiaryTask
 import com.leagueplans.ui.model.player.Cache
 import com.leagueplans.ui.model.player.diary.{DiaryRegion, DiaryTier}
 import com.leagueplans.uicommon.dom.{ContextMenu, Tooltip}
-import com.leagueplans.uicommon.facades.fusejs.FuseOptions
+import com.leagueplans.uicommon.dom.form.FuseSearch
 import com.leagueplans.uicommon.wrappers.fusejs.Fuse
 import com.raquo.airstream.core.{Observer, Signal}
 import com.raquo.airstream.state.{Val, Var}
 import com.raquo.laminar.api.L
-
-import scala.scalajs.js
 
 object DiaryDetailsTab {
   def apply(
@@ -40,9 +38,7 @@ object DiaryDetailsTab {
 
     val fuse = Fuse(
       cache.diaryTasks.values.toList.sortBy(_.id),
-      new FuseOptions {
-        keys = js.defined(js.Array("description"))
-      }
+      FuseSearch.textOptions("description")
     )
 
     TaskDetailsTab(

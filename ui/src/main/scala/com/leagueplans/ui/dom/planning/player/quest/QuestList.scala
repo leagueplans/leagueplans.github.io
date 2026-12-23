@@ -4,7 +4,6 @@ import com.leagueplans.ui.model.plan.Effect.CompleteQuest
 import com.leagueplans.ui.model.player.{Cache, Player, Quest}
 import com.leagueplans.uicommon.dom.ContextMenu
 import com.leagueplans.uicommon.dom.form.FuseSearch
-import com.leagueplans.uicommon.facades.fusejs.FuseOptions
 import com.leagueplans.uicommon.wrappers.fusejs.Fuse
 import com.raquo.airstream.core.{Observer, Signal}
 import com.raquo.laminar.api.{L, StringSeqValueMapper, seqToModifier, textToTextNode}
@@ -93,13 +92,7 @@ object QuestList {
   }
 
   private def toFuse(quests: List[Quest]) =
-    Fuse(
-      quests,
-      new FuseOptions {
-        keys = js.defined(js.Array("name"))
-        threshold = js.defined(0.3)
-      }
-    )
+    Fuse(quests, FuseSearch.textOptions("name"))
 
   private def category(
     name: String,
