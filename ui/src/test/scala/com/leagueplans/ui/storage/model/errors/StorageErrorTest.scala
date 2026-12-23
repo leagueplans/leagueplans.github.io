@@ -51,6 +51,12 @@ final class StorageErrorTest extends AnyFreeSpec with Matchers {
       )
     }
 
+    "says to reload when what's needed to bring a plan up to date can't be downloaded" in {
+      StoredPlanError.updating(MigrationError.NotDownloaded("TypeError: Failed to fetch"), id).message shouldEqual
+        "This plan was made with an older version of the site, and what's needed to bring it up to date couldn't be downloaded." +
+          " Reload the page, then try again. If you ask for help, include this: TypeError: Failed to fetch"
+    }
+
     "says that an up to date plan is damaged when it can't be decoded to copy it" in {
       StoredPlanError.copying(DecodingFailure("No data"), id) shouldEqual FileSystemError.Damaged("No data")
     }

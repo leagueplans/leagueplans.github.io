@@ -5,8 +5,20 @@ import com.leagueplans.ui.storage.migrations.MigrationError
 import com.leagueplans.ui.storage.model.PlanID
 
 object StoredPlanError {
-  /** For a plan made with an older version of the site, which reloading the page can't help with */
-  def outdated(what: String): StoredPlanError =
+  /** For a plan made with an older version of the site, that couldn't be brought up to date */
+  def migrating(error: MigrationError): StoredPlanError =
+    error match {
+      case MigrationError.NotDownloaded(cause) =>
+        StoredPlanError(
+          "This plan was made with an older version of the site, and what's needed to bring it up to date" +
+            " couldn't be downloaded. Reload the page, then try again.",
+          Some(cause)
+        )
+      case _ => outdated(error.message)
+    }
+
+  // Reloading the page can't help with this
+  private def outdated(what: String): StoredPlanError =
     StoredPlanError(
       "This plan was made with an older version of the site, and couldn't be brought up to date.",
       Some(what)
@@ -18,7 +30,7 @@ object StoredPlanError {
     error match {
       case error: FileSystemError => error
       case error: DecodingFailure => logged(outdated(error.getMessage), "update", plan)
-      case error: MigrationError => logged(outdated(error.message), "update", plan)
+      case error: MigrationError => logged(migrating(error), "update", plan)
     }
 
   /** As [[updating]], for a plan that can't be copied. Open plans are always up to date. */
@@ -26,7 +38,7 @@ object StoredPlanError {
     error match {
       case error: FileSystemError => error
       case error: DecodingFailure => logged(FileSystemError.Damaged(error.getMessage), "copy", plan)
-      case error: MigrationError => logged(outdated(error.message), "copy", plan)
+      case error: MigrationError => logged(migrating(error), "copy", plan)
     }
 
   private def logged(error: StorageError, action: String, plan: PlanID): StorageError = {
