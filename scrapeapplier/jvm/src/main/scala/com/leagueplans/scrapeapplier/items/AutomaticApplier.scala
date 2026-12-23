@@ -41,15 +41,9 @@ object AutomaticApplier {
 
   /** Icons that are in neither the dump nor the checkout, which the app would show as broken. */
   private def missingImages(root: Path, resolution: OutputResolver.Resolution): List[String] =
-    resolution.imagesToCopy.flatMap { copy =>
-      val available = listFiles(source(root, copy)) ++ listFiles(destination(root, copy))
-      copy
-        .images
-        .toList
-        .map(_.fileName)
-        .filterNot(available.contains)
-        .map(name => s"Item ${copy.to} would have no icon $name")
-    }
+    resolution.imagesToCopy.flatMap(copy =>
+      copy.missing(listFiles(resolve(root, copy.source)) ++ listFiles(resolve(root, copy.destination)))
+    )
 
   /** The rules never retire an item, so nothing here can delete one's icons. Were that to
     * change, this would have to as well. */
@@ -72,9 +66,9 @@ object AutomaticApplier {
   }
 
   private def copyImages(root: Path, copy: OutputResolver.ImageCopy): Unit = {
-    val from = source(root, copy)
-    val to = Files.createDirectories(destination(root, copy))
-    val wanted = copy.images.toList.map(_.fileName).toSet
+    val from = resolve(root, copy.source)
+    val to = Files.createDirectories(resolve(root, copy.destination))
+    val wanted = copy.fileNames
 
     listFiles(from)
       .intersect(wanted)
@@ -83,12 +77,6 @@ object AutomaticApplier {
     // Left behind by quantities that no longer have an icon of their own
     listFiles(to).diff(wanted).foreach(name => Files.delete(to.resolve(name)))
   }
-
-  private def source(root: Path, copy: OutputResolver.ImageCopy): Path =
-    resolve(root, ItemFiles.dumpImages ++ ItemChangeset.imageDirectory(copy.from).split('/'))
-
-  private def destination(root: Path, copy: OutputResolver.ImageCopy): Path =
-    resolve(root, ItemFiles.icons :+ copy.to.toString)
 
   private def listFiles(directory: Path): Set[String] =
     if (Files.isDirectory(directory))

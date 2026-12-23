@@ -8,7 +8,22 @@ import com.leagueplans.scrapeapplier.items.ReviewDecisions.Removal
 object OutputResolver {
 
   /** An item's images to be promoted from the scrape's dump into the accepted icons. */
-  final case class ImageCopy(from: InfoboxKey, to: Item.ID, images: NonEmptyList[ItemData.Image])
+  final case class ImageCopy(from: InfoboxKey, to: Item.ID, images: NonEmptyList[ItemData.Image]) {
+    /** The scrape's folder for the item, which only holds the images that changed */
+    def source: List[String] =
+      ItemFiles.dumpImages ++ ItemChangeset.imageDirectory(from).split('/')
+
+    /** The item's folder of accepted icons */
+    def destination: List[String] =
+      ItemFiles.icons :+ to.toString
+
+    def fileNames: Set[String] =
+      images.toList.map(_.fileName).toSet
+
+    /** The icons that the app would show as broken, given the files in both folders */
+    def missing(available: Set[String]): List[String] =
+      (fileNames -- available).toList.sorted.map(name => s"Item $to would have no icon $name")
+  }
 
   final case class Resolution(
     idMap: IDMap,
