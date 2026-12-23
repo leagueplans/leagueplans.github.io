@@ -2,7 +2,6 @@ package com.leagueplans.ui.projection.calculation.loops
 
 import com.leagueplans.common.model.Item
 import com.leagueplans.ui.model.player.Player
-import com.leagueplans.ui.model.player.item.Depository
 
 import scala.concurrent.duration.Duration
 
@@ -18,7 +17,7 @@ import scala.concurrent.duration.Duration
 final case class LoopContext(
   player: Player,
   items: Item.ID => Item,
-  shortfalls: Map[(Item.ID, Depository.Kind, Boolean), Int],
+  shortfalls: Shortfalls,
   inStep: Duration = Duration.Zero,
   inPlan: Duration = Duration.Zero
 )
