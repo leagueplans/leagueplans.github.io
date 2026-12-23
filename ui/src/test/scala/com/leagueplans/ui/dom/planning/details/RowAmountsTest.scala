@@ -3,7 +3,7 @@ package com.leagueplans.ui.dom.planning.details
 import cats.data.NonEmptyList
 import com.leagueplans.common.model.{InfoboxKey, Item, Skill}
 import com.leagueplans.ui.dom.planning.details.RowAmounts.{Amount, Tone}
-import com.leagueplans.ui.model.plan.{Effect, ItemChange, ItemQuantity, Requirement}
+import com.leagueplans.ui.model.plan.{Effect, ExpTarget, ItemChange, ItemQuantity, Requirement}
 import com.leagueplans.ui.model.player.item.Depository
 import com.leagueplans.ui.model.player.skill.{Exp, Level}
 import org.scalatest.freespec.AnyFreeSpec
@@ -80,6 +80,29 @@ final class RowAmountsTest extends AnyFreeSpec with Matchers {
 
     "makes a gain of several actions a single action of the new exp" in {
       withAmount(Effect.GainExp(Skill.Woodcutting, 2, Exp(25)), "60") shouldBe Right(Effect.GainExp(Skill.Woodcutting, 1, Exp(60)))
+    }
+
+    "keeps the actions of a gain whose total stays the same" in {
+      val gain: Effect = Effect.GainExp(Skill.Woodcutting, 50, Exp(37.5))
+      withAmount(gain, "1875") shouldBe Right(gain)
+      withAmount(gain, " 1,875.0") shouldBe Right(gain)
+    }
+
+    "gives back every kind of amount as it was when its text isn't changed" in {
+      List[Effect](
+        Effect.GainExp(Skill.Woodcutting, 3, Exp(12.5)),
+        Effect.GainExpToTarget(Skill.Woodcutting, ExpTarget.AtLevel(Level(30)), Some(Exp(25))),
+        Effect.GainExpToTarget(Skill.Woodcutting, ExpTarget.AtExp(Exp(1000)), None),
+        addLogs,
+        removeLogs,
+        addLogs.copy(change = ItemChange.Fill),
+        addLogs.copy(change = ItemChange.Empty),
+        moveLogs,
+        moveLogs.copy(quantity = ItemQuantity.Max),
+        withdrawLogs.copy(quantity = ItemQuantity.Max)
+      ).foreach(effect =>
+        withClue(effect)(withAmount(effect, amountOf(effect).get.editText) shouldBe Right(effect))
+      )
     }
 
     "rejects exp that can't be stored" in {
