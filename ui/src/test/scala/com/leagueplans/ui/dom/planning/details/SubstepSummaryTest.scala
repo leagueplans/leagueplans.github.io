@@ -36,6 +36,23 @@ final class SubstepSummaryTest extends AnyFreeSpec with Matchers {
       )
     }
 
+    "lists skills in the order the game shows them" in {
+      val after = start.copy(stats = Stats(Skill.Agility -> Exp(10), Skill.Mining -> Exp(10), Skill.Strength -> Exp(10)))
+      between(start, after).collect { case Change.ExpGained(skill, _, _) => skill } shouldBe
+        List(Skill.Mining, Skill.Strength, Skill.Agility)
+    }
+
+    "keeps items with their notes after them, in the order of their names" in {
+      val after = start.copy(depositories =
+        holding(Depository.Kind.Inventory, (logs, true) -> 1, (coins, false) -> 1) ++
+          holding(Depository.Kind.Bank, (logs, false) -> 1, (coins, false) -> 1)
+      )
+      val swapped = Map(logs -> "A", coins -> "B")
+      SubstepSummary.between(start, after, swapped, isMiniquest = _ => false).collect {
+        case Change.ItemsChanged(item, noted, _, _) => (item, noted)
+      } shouldBe List((logs, false), (logs, true), (coins, false), (coins, false))
+    }
+
     "reports items by name, whichever depository they're in" in {
       val before = start.copy(depositories =
         holding(Depository.Kind.Inventory, (logs, false) -> 5, (coins, false) -> 100)
@@ -60,6 +77,31 @@ final class SubstepSummaryTest extends AnyFreeSpec with Matchers {
       between(start, after) shouldBe List(
         Change.ItemsChanged(coins, noted = false, Depository.Kind.Bank, 100),
         Change.BankSlotsGained(120)
+      )
+    }
+
+    "leaves out what was already done before the step" in {
+      val before = start.copy(
+        completedQuests = Set(1),
+        completedDiaryTasks = Set(4),
+        leagueStatus = LeagueStatus(10, Set(7), Set(Skill.Sailing)),
+        gridStatus = GridStatus(Set(3))
+      )
+      between(before, before) shouldBe List.empty
+
+      val after = before.copy(
+        completedQuests = Set(1, 2),
+        completedDiaryTasks = Set(4, 5, 6),
+        leagueStatus = LeagueStatus(30, Set(7, 8), Set(Skill.Sailing, Skill.Agility)),
+        gridStatus = GridStatus(Set(3, 9))
+      )
+      between(before, after) shouldBe List(
+        Change.SkillsUnlocked(List(Skill.Agility)),
+        Change.Completed("Quests", 1),
+        Change.Completed("Diary tasks", 2),
+        Change.Completed("League tasks", 1),
+        Change.Completed("Grid tiles", 1),
+        Change.LeaguePointsGained(20)
       )
     }
 
