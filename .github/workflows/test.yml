@@ -1,6 +1,9 @@
 name: Test
 on:
+  # Other branches are tested through their pull requests. Testing main also saves the caches that
+  # pull requests start from, as they can't use each other's.
   push:
+    branches: [main]
   pull_request:
 
 # The tests run third-party code (npm packages, and the build's plugins and libraries), so they
