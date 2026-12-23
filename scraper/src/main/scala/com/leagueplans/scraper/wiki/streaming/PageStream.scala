@@ -26,12 +26,14 @@ extension [R, In] (self: PageStream.R[R, In]) {
     }
     
   def pageMapEither[R1 <: R, Out](f: In => Either[Throwable, Out])(using Trace): PageStream.R[R1, Out] =
-    pageMapZIO(in => ZIO.fromEither(f(in)))
+    pageMapZIO(in => ZIO.attempt(f(in)).absolve)
     
+  /** Anything thrown by `f` is an error with the page, like any other, so that one page doesn't stop
+    * the rest of the scrape */
   def pageMapZIO[R1 <: R, Out](f: In => RIO[R1, Out])(using Trace): PageStream.R[R1, Out] =
     self.mapZIO {
       case Right((page, in)) =>
-        withPageAnnotation(page)(f(in)).either.map {
+        withPageAnnotation(page)(ZIO.suspend(f(in))).either.map {
           case Right(out) => Right((page, out))
           case Left(error) => Left((page, error))
         }
@@ -39,13 +41,14 @@ extension [R, In] (self: PageStream.R[R, In]) {
         ZIO.succeed(Left(error))
     }
 
+  /** As with [[pageMapZIO]], anything thrown by `f` is an error with the page */
   def pageMapZIOPar[R1 <: R, Out](
     n: => Int,
     bufferSize: => Int = 16
   )(f: In => RIO[R1, Out])(using Trace): PageStream.R[R1, Out] =
     self.mapZIOPar(n, bufferSize) {
       case Right((page, in)) =>
-        withPageAnnotation(page)(f(in)).either.map {
+        withPageAnnotation(page)(ZIO.suspend(f(in))).either.map {
           case Right(out) => Right((page, out))
           case Left(error) => Left((page, error))
         }
