@@ -48,10 +48,12 @@ object RowAmounts {
 
   /** Applies an edited amount. "max", or "all", makes an item effect take as many as it can where
     * it applies: all that are held, or as many as fit. A removal stays a removal. An exp effect's
-    * new total becomes a single action of all of it. */
+    * new total becomes a single action of all of it. The same total keeps its actions, as the box
+    * saves what it holds when it's left, even if it was only looked at. */
   def withAmount(items: Item.ID => Item)(effect: Effect, text: String): Either[String, Effect] =
     effect match {
-      case e: Effect.GainExp => parseExp(text).map(exp => e.copy(actions = 1, expEach = exp))
+      case e: Effect.GainExp =>
+        parseExp(text).map(exp => if (exp == e.baseExp) e else e.copy(actions = 1, expEach = exp))
       case e @ Effect.GainExpToTarget(_, _: ExpTarget.AtLevel, _) =>
         parseLevel(text).map(level => e.copy(target = ExpTarget.AtLevel(level)))
       case e @ Effect.GainExpToTarget(_, _: ExpTarget.AtExp, _) =>
