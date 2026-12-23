@@ -268,7 +268,7 @@ final class PlanManager(val storage: StorageClient, val toasts: ToastHub.Publish
   private def update(request: Int, oldID: PlanID, metadata: PlanMetadata): Unit = {
     updates.update(oldID, request)
     leave(State.Updating(oldID, metadata.name))
-    val fetched = storage.fetch(oldID).changes.collectSome
+    val fetched = storage.fetch(oldID, includeDamaged = false).changes.collectSome
     val updated =
       fetched
         .andThen[DecodingFailure | MigrationError | FileSystemError, (PlanMetadata, Plan)](ExportedPlanDecoder.decode)

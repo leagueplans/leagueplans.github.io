@@ -37,7 +37,7 @@ object DuplicateButton {
     manager: PlanManager,
     toastPublisher: ToastHub.Publisher
   ): EventStream[Unit] =
-    val exportPromise = manager.storage.fetch(id).changes.collectSome
+    val exportPromise = manager.storage.fetch(id, includeDamaged = false).changes.collectSome
     exportPromise
       .andThen[DecodingFailure | MigrationError | FileSystemError, (PlanMetadata, Plan)](ExportedPlanDecoder.decode)
       .flatMapSwitch {

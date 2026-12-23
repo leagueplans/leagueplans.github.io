@@ -16,7 +16,8 @@ import scala.concurrent.duration.DurationInt
 import scala.scalajs.js.JSConverters.JSRichIterable
 import scala.scalajs.js.typedarray.AB2TA
 
-/** Downloads the plan as a gzipped file, named after the plan as it is when the button is pressed */
+/** Downloads the plan as a gzipped file, named after the plan as it is when the button is pressed. Any
+  * damaged files are included as they are, as people share plans that won't open to get help. */
 object DownloadButton {
   def apply(
     id: PlanID,
@@ -47,7 +48,7 @@ object DownloadButton {
     storage: StorageClient,
     toastPublisher: ToastHub.Publisher
   ): EventStream[Unit] =
-    storage.fetch(id).changes.collectSome.flatMapSwitch {
+    storage.fetch(id, includeDamaged = true).changes.collectSome.flatMapSwitch {
       case Left(error) =>
         toastPublisher.publish(
           ToastHub.Type.Error,

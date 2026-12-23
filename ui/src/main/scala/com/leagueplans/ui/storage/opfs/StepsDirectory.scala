@@ -67,14 +67,25 @@ final class StepsDirectory[T : DirectoryHandleLike](underlying: T) {
 
   /** The steps that have a file, without reading any */
   def list(): EventStream[Either[FileSystemError, Set[Step.ID]]] =
-    underlying.listFiles().map(_.map(_.map(toStepID).toSet))
+    listFiles().map(_.map(_.map(toStepID).toSet))
 
-  def fetch(): EventStream[Either[FileSystemError, Map[Step.ID, Encoding]]] =
-    underlying.listFiles().andThen(fileNames =>
+  /** @param includeDamaged whether steps that can't be parsed are included, as the bytes their files
+    *                       hold. A file that the browser can't read at all is then a failure, so that
+    *                       no step goes missing without a word. Otherwise, both are left out. */
+  def fetch(includeDamaged: Boolean): EventStream[Either[FileSystemError, Map[Step.ID, Encoding]]] =
+    listFiles().andThen(fileNames =>
       fileNames
-        .map(fileName => underlying.read[Encoding](fileName).map(fileName -> _))
+        .map(fileName => EncodedFile.read(underlying, fileName, includeDamaged).map(toStepID(fileName) -> _))
         .pipe(EventStream.safeSequence)
-        .map(_.collect { case (fileName, Right(encoding)) => toStepID(fileName) -> encoding }.toMap)
-        .map(Right(_))
+        .map { results =>
+          val failure = results.collectFirst { case (_, Left(error)) => error }
+          val steps = results.collect { case (id, Right(encoding)) => id -> encoding }.toMap
+          failure.filter(_ => includeDamaged).toLeft(steps)
+        }
     )
+
+  /** The files that hold steps. Browsers can leave behind files of their own from interrupted writes,
+    * such as Chrome's "<id>.bin.tmp.crswap". */
+  private def listFiles(): EventStream[Either[FileSystemError, List[String]]] =
+    underlying.listFiles().map(_.map(_.filter(fileName => fileName == toFileName(toStepID(fileName)))))
 }

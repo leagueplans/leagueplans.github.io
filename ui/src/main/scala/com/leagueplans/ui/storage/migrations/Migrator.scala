@@ -15,10 +15,19 @@ object Migrator {
       .fromValue(plan.metadata.as[(Encoding, Encoding, SchemaVersion)])
       .andThen((_, _, schemaVersion) =>
         toMigration(schemaVersion) match {
-          case Some(importedMigration) => run(importedMigration, plan).andThen(run)
+          case Some(importedMigration) => run(importedMigration, withoutDamagedSteps(plan)).andThen(run)
           case None => EventStream.fromValue(Right(plan))
         }
       )
+
+  /** Downloaded plans include the bytes of any files that were damaged. Migrations fail on a step
+    * like that, even if it's only one that was left behind and isn't in the plan. If it is in the plan,
+    * then the plan is refused later, for missing it. */
+  private def withoutDamagedSteps(plan: PlanExport): PlanExport =
+    plan.copy(steps = plan.steps.filter {
+      case (_, _: Encoding.Len) => false
+      case _ => true
+    })
 
   private def toMigration(schemaVersion: SchemaVersion): Option[Promise[PlanMigration]] =
     schemaVersion match {
