@@ -4,7 +4,7 @@ import com.leagueplans.codec.decoding.Decoder
 import com.leagueplans.codec.encoding.Encoder
 
 enum DeletionError(val plain: String, val detail: Option[String]) extends StorageError {
-  case PlanOpenInAnotherWindow extends DeletionError("Cannot delete plans that are open in other windows", None)
+  case PlanOpenInAnotherWindow extends DeletionError("This plan is open in another tab. Close it there, then try again.", None)
   case FileSystem(error: FileSystemError) extends DeletionError(error.plain, error.detail)
   case LockUnavailable(details: String) extends DeletionError(
     "The planner couldn't check whether the plan is open in another tab. Close any others, then try again.",
