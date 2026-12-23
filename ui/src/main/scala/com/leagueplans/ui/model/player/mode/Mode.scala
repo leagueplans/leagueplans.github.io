@@ -2,6 +2,7 @@ package com.leagueplans.ui.model.player.mode
 
 import com.leagueplans.codec.decoding.{Decoder, DecodingFailure}
 import com.leagueplans.codec.encoding.Encoder
+import com.leagueplans.common.model.{LeagueTask, LeagueTaskArea, LeagueTaskTier}
 import com.leagueplans.ui.model.plan.Plan
 
 trait Mode {
@@ -10,7 +11,14 @@ trait Mode {
 }
 
 object Mode {
-  trait League extends Mode
+  /** Each league says where its own tasks' details are, so that one can't be added without them */
+  trait League extends Mode {
+    /** The task's tier, or None if it isn't in this league */
+    def tierOf(task: LeagueTask): Option[LeagueTaskTier]
+
+    /** The task's area, or None if it isn't in this league, or the league's tasks have no areas */
+    def areaOf(task: LeagueTask): Option[LeagueTaskArea]
+  }
 
   object League {
     val all: List[League] =

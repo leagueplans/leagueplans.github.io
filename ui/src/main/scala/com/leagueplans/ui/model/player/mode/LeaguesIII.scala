@@ -1,11 +1,17 @@
 package com.leagueplans.ui.model.player.mode
 
-import com.leagueplans.common.model.{LeagueTaskTier, Skill}
+import com.leagueplans.common.model.{LeagueTask, LeagueTaskArea, LeagueTaskTier, Skill}
 import com.leagueplans.ui.model.plan.{ExpMultiplier, LeaguePointScoring, Plan}
 import com.leagueplans.ui.model.player.league.LeagueStatus
 
 object LeaguesIII extends Mode.League {
   val name: String = "Leagues III: Shattered Relics"
+
+  def tierOf(task: LeagueTask): Option[LeagueTaskTier] =
+    task.leagues3Props.map(_.tier)
+
+  def areaOf(task: LeagueTask): Option[LeagueTaskArea] =
+    None
 
   val settings: Plan.Settings.Explicit =
     Plan.Settings.Explicit(
