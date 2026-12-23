@@ -185,7 +185,7 @@ final class AutomaticReviewTest extends AnyFreeSpec with Matchers {
 
         val review = AutomaticReview.from(changeset, baseline)
         val resolution =
-          OutputResolver.resolve(review.changeset, idMap, baseline, review.decisions)
+          OutputResolver.resolve(review.changeset, idMap, baseline, Map.empty, review.decisions)
 
         resolution.idMap shouldBe
           IDMap(Map(renamedBucket._1 -> Item.ID(10), spade._1 -> Item.ID(11)), nextID = 12)

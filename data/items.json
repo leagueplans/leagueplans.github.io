@@ -15720,5 +15720,8 @@
 [[712007,[]],15803,{"gameID":35077,"name":"Red christmas present","examine":"A present. Looks like it can be delivered somewhere.","images":[{"bin":1,"extension":"png","hash":"5f06d031be6849db","wikiSHA1":"0492a7068f05a5aad205da38fcba78368666ed38"}],"bankable":{"No":{}},"stackable":false,"noteable":false,"equipmentType":null}],
 [[712008,[]],15804,{"gameID":35079,"name":"Blue christmas present","examine":"A present. Looks like it can be delivered somewhere.","images":[{"bin":1,"extension":"png","hash":"77781babba7626ff","wikiSHA1":"3cc0ecc3bc66d55665ca4df2915e7414bce9b719"}],"bankable":{"No":{}},"stackable":false,"noteable":false,"equipmentType":null}],
 [[712009,[]],15805,{"gameID":35080,"name":"Letter from santa","examine":"A letter from Santa.","images":[{"bin":1,"extension":"png","hash":"e0b55deb0a251be9","wikiSHA1":"2104e1c27bfe02296a3ab944227fdfedfff86ca5"}],"bankable":{"No":{}},"stackable":false,"noteable":false,"equipmentType":null}]
+],
+"retired":[
+[15582,{"MergedInto":{"item":15581}}]
 ]
 }

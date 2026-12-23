@@ -17,5 +17,6 @@ object ItemFiles {
   val accepted: List[String] = List("data", "items.json")
 
   val appItems: List[String] = List("ui", "src", "main", "web", "data", "items.json")
+  val appRetiredItems: List[String] = List("ui", "src", "main", "web", "data", "retiredItems.json")
   val appImages: List[String] = List("ui", "src", "main", "web") ++ images
 }

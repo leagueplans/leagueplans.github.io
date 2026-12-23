@@ -179,8 +179,8 @@ private[dom] object ReviewScreen {
             L.span(
               L.cls(Styles.error),
               s"${invalid.size} items are merged into something this review also retires. " +
-                "Answer those again on the Removed tab — a migration pointing at a retired " +
-                "ID is worse than leaving the plans alone."
+                "Answer those again on the Removed tab, as plans can only show a merged item as " +
+                "one that's still accepted."
             )
           )
         )
@@ -210,7 +210,7 @@ private[dom] object ReviewScreen {
 
   private def preview(inputs: ReviewInputs, decisions: ReviewDecisions): Previewed = {
     val resolution =
-      OutputResolver.resolve(inputs.changeset, inputs.idMap, inputs.baseline, decisions)
+      OutputResolver.resolve(inputs.changeset, inputs.idMap, inputs.baseline, inputs.retired, decisions)
     Previewed(
       resolution,
       ApplyPreview.from(inputs.changeset, inputs.idMap, inputs.baseline, decisions, resolution)
@@ -242,12 +242,7 @@ private[dom] object ReviewScreen {
     }
   }
 
-  private def describe(resolution: OutputResolver.Resolution): String = {
-    val migrations =
-      if (resolution.migrations.isEmpty) ""
-      else s" ${resolution.migrations.size} migration entries were written to tmp/migration-mapping.txt."
-
-    s"Applied: ${resolution.items.size} items written.$migrations This changeset is now marked " +
-      "as applied; run a new scrape to review anything further."
-  }
+  private def describe(resolution: OutputResolver.Resolution): String =
+    s"Applied: ${resolution.items.size} items written. This changeset is now marked as applied; " +
+      "run a new scrape to review anything further."
 }
