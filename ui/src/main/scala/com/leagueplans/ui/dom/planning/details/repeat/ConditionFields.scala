@@ -23,7 +23,7 @@ object ConditionFields {
   def text(leaf: Leaf): String =
     leaf match {
       case StopCondition.SkillReaches(_, ExpTarget.AtLevel(level), _) => level.toString
-      case StopCondition.SkillReaches(_, ExpTarget.AtExp(exp), _) => (exp.raw / 10).toString
+      case StopCondition.SkillReaches(_, ExpTarget.AtExp(exp), _) => exp.display.replace(",", "")
       case leaf: StopCondition.ItemCount => leaf.quantity.toString
       case leaf: StopCondition.FreeInventorySlots => leaf.slots.toString
       case leaf: StopCondition.TimeElapsed => DurationText.format(leaf.atLeast)

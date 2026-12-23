@@ -168,7 +168,7 @@ final class StepErrorFinder(settings: Plan.Settings, initialPlayer: Player, reso
   private def describe(target: ExpTarget): String =
     target match {
       case ExpTarget.AtLevel(level) => s"level $level"
-      case ExpTarget.AtExp(exp) => s"${(exp.raw / 10).withCommas} xp"
+      case ExpTarget.AtExp(exp) => s"${exp.display} xp"
     }
 
   private def advancePlayer(player: Player, step: Step): Player =
