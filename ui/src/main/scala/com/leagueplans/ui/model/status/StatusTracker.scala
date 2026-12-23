@@ -25,9 +25,6 @@ object StatusTracker {
 }
 
 final class StatusTracker(statuses: mutable.Map[String, Var[StatusTracker.Status]]) {
-  def get(id: String): Option[StrictSignal[StatusTracker.Status]] =
-    statuses.get(id).map(_.signal)
-    
   def getWithDefault(
     id: String,
     default: StatusTracker.Status = StatusTracker.Status.Idle
