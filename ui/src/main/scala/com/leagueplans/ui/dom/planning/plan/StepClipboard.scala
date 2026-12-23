@@ -4,17 +4,31 @@ import com.leagueplans.codec.decoding.Decoder
 import com.leagueplans.ui.dom.planning.forest.Forester
 import com.leagueplans.ui.model.common.forest.Forest
 import com.leagueplans.ui.model.plan.Step
+import com.leagueplans.ui.model.player.item.RetiredItems
 import com.leagueplans.uicommon.dom.ToastHub
 import com.leagueplans.uicommon.wrappers.Clipboard
 
 import scala.concurrent.duration.DurationInt
 import scala.scalajs.js
 
-/** Copies, cuts and pastes steps along with their substeps */
-final class StepClipboard(forester: Forester[Step.ID, Step], toastPublisher: ToastHub.Publisher) {
-  private val clipboard =
-    Clipboard[(Clipboard.Operation, Forest[Step.ID, Step])]("step", Decoder.decodeMessage)
+object StepClipboard {
+  type Contents = (Clipboard.Operation, Forest[Step.ID, Step])
 
+  def apply(
+    forester: Forester[Step.ID, Step],
+    retiredItems: RetiredItems,
+    toastPublisher: ToastHub.Publisher
+  ): StepClipboard =
+    new StepClipboard(forester, retiredItems, toastPublisher, Clipboard[Contents]("step", Decoder.decodeMessage))
+}
+
+/** Copies, cuts and pastes steps along with their substeps */
+final class StepClipboard(
+  forester: Forester[Step.ID, Step],
+  retiredItems: RetiredItems,
+  toastPublisher: ToastHub.Publisher,
+  clipboard: Clipboard[StepClipboard.Contents]
+) {
   def isSupported: Boolean =
     clipboard.isSupported
 
@@ -51,7 +65,8 @@ final class StepClipboard(forester: Forester[Step.ID, Step], toastPublisher: Toa
           forester.move(step, parent)
 
       case _ =>
-        val regeneratedForest = forest.map((_, step) => step.copy(id = Step.ID.generate()))
+        // The steps may come from a tab that has older game data
+        val regeneratedForest = retiredItems.replaceMerged(forest).map((_, step) => step.copy(id = Step.ID.generate()))
         forester.batch { batch =>
           regeneratedForest.roots.foreach(root =>
             regeneratedForest.get(root).foreach(

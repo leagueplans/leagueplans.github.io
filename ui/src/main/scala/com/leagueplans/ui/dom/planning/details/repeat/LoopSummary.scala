@@ -2,6 +2,7 @@ package com.leagueplans.ui.dom.planning.details.repeat
 
 import com.leagueplans.common.model.Item
 import com.leagueplans.ui.model.plan.{Repetitions, StopCondition}
+import com.leagueplans.ui.model.player.Cache
 import com.leagueplans.ui.projection.calculation.loops.{LoopMessages, StopConditions}
 import com.leagueplans.ui.projection.model.{LoopRun, StepLoop}
 import com.leagueplans.uicommon.utils.scala.IntOps.withCommas
@@ -39,13 +40,13 @@ object LoopSummary {
   }
 
   /** @param step the step's description */
-  def result(loop: StepLoop, step: String, items: Item.ID => Item): Result =
+  def result(loop: StepLoop, step: String, cache: Cache): Result =
     loop.repetitions match {
       case Repetitions.Fixed(_) =>
         Result.Stops(s"Stops after running ${times(loop.passes.map(_.reps).sum)}")
       case Repetitions.Until(condition, _) =>
-        LoopMessages.forPasses(loop.passes, condition, step, items) match {
-          case Nil => Result.Stops(stops(loop.passes, condition, items))
+        LoopMessages.forPasses(loop.passes, condition, step, cache) match {
+          case Nil => Result.Stops(stops(loop.passes, condition, cache.items))
           case problems => Result.Problems(problems)
         }
     }

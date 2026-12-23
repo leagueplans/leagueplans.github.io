@@ -6,6 +6,9 @@ import com.leagueplans.codec.encoding.Encoder
 
 /** Rewrites the item IDs held by a step's effects, requirements and repetitions.
   *
+  * Only for V4 and V7. Items that have been merged or dropped since don't need a migration: see
+  * [[com.leagueplans.ui.model.player.item.RetiredItems]].
+  *
   * Works on those fields rather than on whole steps, since the shape of a step has changed
   * between schema versions while these have not. Each migration decodes its own version's
   * step and hands the fields over. Repetitions only hold item IDs from V11 onwards.

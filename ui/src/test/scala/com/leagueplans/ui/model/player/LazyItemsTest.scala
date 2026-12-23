@@ -1,8 +1,8 @@
 package com.leagueplans.ui.model.player
 
 import cats.data.NonEmptyList
-import com.leagueplans.common.model.{InfoboxKey, Item}
-import com.leagueplans.ui.model.player.item.UnknownItem
+import com.leagueplans.common.model.{InfoboxKey, Item, RetiredItem}
+import com.leagueplans.ui.model.player.item.{RetiredItems, UnknownItem}
 import io.circe.scalajs.convertJsonToJs
 import io.circe.syntax.EncoderOps
 import org.scalatest.freespec.AnyFreeSpec
@@ -27,8 +27,11 @@ final class LazyItemsTest extends AnyFreeSpec with Matchers {
 
   private val items = List(item(1), item(2), item(3))
 
-  private def lazyItems(json: List[js.Any] = items.map(item => convertJsonToJs(item.asJson))): LazyItems =
-    LazyItems(js.Array(json.map(_.asInstanceOf[js.Dynamic])*))
+  private def lazyItems(
+    json: List[js.Any] = items.map(item => convertJsonToJs(item.asJson)),
+    retired: RetiredItems = RetiredItems.none
+  ): LazyItems =
+    LazyItems(js.Array(json.map(_.asInstanceOf[js.Dynamic])*), retired)
 
   "LazyItems" - {
     "looks up items by ID" in {
@@ -46,6 +49,19 @@ final class LazyItemsTest extends AnyFreeSpec with Matchers {
       // Such as when it's passed as a function
       List(Item.ID(2), Item.ID(9)).map(map) shouldEqual List(item(2), UnknownItem(Item.ID(9)))
       map.contains(Item.ID(9)) shouldBe false
+      map.values.toSet shouldEqual items.toSet
+    }
+
+    "gives anything that needs an item what a retired one is now, or was" in {
+      val map = lazyItems(retired = RetiredItems(List(
+        RetiredItem.MergedInto(Item.ID(7), Item.ID(2)),
+        RetiredItem.MergedInto(Item.ID(8), Item.ID(9)),
+        RetiredItem.Gone(item(9))
+      )))
+      map(Item.ID(7)) shouldEqual item(2)
+      map(Item.ID(8)) shouldEqual item(9)
+      map(Item.ID(9)) shouldEqual item(9)
+      List(7, 8, 9).flatMap(id => map.get(Item.ID(id))) shouldEqual List.empty
       map.values.toSet shouldEqual items.toSet
     }
 

@@ -3,6 +3,7 @@ package com.leagueplans.ui.projection.client
 import com.leagueplans.ui.model.common.forest.Forest
 import com.leagueplans.ui.model.plan.{Plan, Step}
 import com.leagueplans.ui.model.player.ViewerAccount
+import com.leagueplans.ui.model.player.item.RetiredItems
 import com.leagueplans.ui.model.status.StatusTracker
 import com.leagueplans.ui.projection.model.{Projection, StepError, StepLoop, StepTiming}
 import com.leagueplans.ui.projection.worker.ProjectionProtocol
@@ -22,7 +23,8 @@ object ProjectionClient {
   def apply(
     initialPlan: Forest[Step.ID, Step],
     initialSettings: Plan.Settings,
-    initialAccount: ViewerAccount
+    initialAccount: ViewerAccount,
+    retiredItems: RetiredItems
   ): ProjectionClient = {
     val worker = WorkerFactory.projectionWorker()
     val port = MessagePortClient[Inbound, Outbound](worker)
@@ -30,7 +32,7 @@ object ProjectionClient {
 
     new ProjectionClient(
       port,
-      Var(Projection(initialAccount.applyTo(initialSettings.initialPlayer))).distinct,
+      Var(Projection(initialAccount.applyTo(retiredItems.replaceMerged(initialSettings.initialPlayer)))).distinct,
       _stepsWithErrors = Var(Map.empty).distinct,
       _loops = Var(Map.empty).distinct,
       _timings = Var(Map.empty).distinct,

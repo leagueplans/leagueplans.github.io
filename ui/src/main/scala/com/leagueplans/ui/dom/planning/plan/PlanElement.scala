@@ -7,6 +7,7 @@ import com.leagueplans.ui.dom.planning.forest.Forester
 import com.leagueplans.ui.dom.planning.plan.history.{UndoController, UndoToasts}
 import com.leagueplans.ui.model.plan.Step
 import com.leagueplans.ui.model.player.FocusContext
+import com.leagueplans.ui.model.player.item.RetiredItems
 import com.leagueplans.common.model.Item
 import com.leagueplans.ui.projection.client.{StepLoops, StepTimings}
 import com.leagueplans.uicommon.dom.{ContextMenu, Modal, ToastHub, Tooltip}
@@ -42,6 +43,7 @@ object PlanElement {
     timings: StepTimings,
     loops: StepLoops,
     items: Item.ID => Item,
+    retiredItems: RetiredItems,
     tooltip: Tooltip,
     contextMenu: ContextMenu,
     modal: Modal,
@@ -49,7 +51,7 @@ object PlanElement {
   ): L.Div = {
     val newStepDraft = NewStepDraft(forester)
     val stepDeleter = StepDeleter(forester, focusController, UndoToasts(forester, toastPublisher))
-    val stepClipboard = StepClipboard(forester, toastPublisher)
+    val stepClipboard = StepClipboard(forester, retiredItems, toastPublisher)
     val stepMover = StepMover(forester)
     val undoController = UndoController(forester, focusController, toastPublisher)
 

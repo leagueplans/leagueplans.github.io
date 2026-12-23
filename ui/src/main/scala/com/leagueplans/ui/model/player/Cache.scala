@@ -1,8 +1,8 @@
 package com.leagueplans.ui.model.player
 
-import com.leagueplans.common.model.{GridTile, Item, LeagueTask}
+import com.leagueplans.common.model.{GridTile, Item, LeagueTask, RetiredItem}
 import com.leagueplans.ui.model.player.diary.DiaryTask
-import com.leagueplans.ui.model.player.item.{Depository, ItemStack, StackRun}
+import com.leagueplans.ui.model.player.item.{Depository, ItemStack, RetiredItems, StackRun, UnknownItem}
 import io.circe.Decoder
 import io.circe.scalajs.decodeJs
 import org.scalajs.dom
@@ -27,6 +27,7 @@ object Cache {
       diaryTasks.map(task => task.id -> task).toMap,
       leagueTasks.map(task => task.id -> task).toMap,
       gridTiles.map(task => task.id -> task).toMap,
+      RetiredItems.none
     )
     
   /** Reads the game data. The files are fetched rather than bundled with the code, so that the page
@@ -34,12 +35,20 @@ object Cache {
   def load(): js.Promise[Either[(String, Throwable), Cache]] =
     // The imports are read inside the dynamic import, which keeps them out of the main module
     js.dynamicImport(
-      DataUrls(DataUrls.items, DataUrls.quests, DataUrls.diaryTasks, DataUrls.leagueTasks, DataUrls.gridTiles)
+      DataUrls(
+        DataUrls.items,
+        DataUrls.retiredItems,
+        DataUrls.quests,
+        DataUrls.diaryTasks,
+        DataUrls.leagueTasks,
+        DataUrls.gridTiles
+      )
     ).toFuture.flatMap(load).toJSPromise
 
   private def load(urls: DataUrls): Future[Either[(String, Throwable), Cache]] = {
     // Started together, so that they download in parallel
     val items = fetchJson("items", urls.items)
+    val retiredItems = fetchJson("retired items", urls.retiredItems)
     val quests = fetchJson("quests", urls.quests)
     val diaryTasks = fetchJson("diary tasks", urls.diaryTasks)
     val leagueTasks = fetchJson("league tasks", urls.leagueTasks)
@@ -47,22 +56,25 @@ object Cache {
 
     (for {
       itemsJson <- items
+      retiredItemsJson <- retiredItems
       questsJson <- quests
       diaryTasksJson <- diaryTasks
       leagueTasksJson <- leagueTasks
       gridTilesJson <- gridTiles
     } yield for {
       itemsJson <- itemsJson
+      retiredItems <- retiredItemsJson.flatMap(decode[List[RetiredItem]]("retired items", _)).map(RetiredItems(_))
       quests <- questsJson.flatMap(decode[Set[Quest]]("quests", _))
       diaryTasks <- diaryTasksJson.flatMap(decode[Set[DiaryTask]]("diary tasks", _))
       leagueTasks <- leagueTasksJson.flatMap(decode[Set[LeagueTask]]("league tasks", _))
       gridTiles <- gridTilesJson.flatMap(decode[Set[GridTile]]("grid tiles", _))
     } yield Cache(
-      LazyItems(itemsJson.asInstanceOf[js.Array[js.Dynamic]]),
+      LazyItems(itemsJson.asInstanceOf[js.Array[js.Dynamic]], retiredItems),
       quests.map(quest => quest.id -> quest).toMap,
       diaryTasks.map(task => task.id -> task).toMap,
       leagueTasks.map(task => task.id -> task).toMap,
-      gridTiles.map(tile => tile.id -> tile).toMap
+      gridTiles.map(tile => tile.id -> tile).toMap,
+      retiredItems
     ))
   }
 
@@ -81,6 +93,7 @@ object Cache {
     * resolved by Vite, not in tests. */
   private final case class DataUrls(
     items: String,
+    retiredItems: String,
     quests: String,
     diaryTasks: String,
     leagueTasks: String,
@@ -90,6 +103,9 @@ object Cache {
   private object DataUrls {
     @js.native @JSImport("@gameData/items.json?url", JSImport.Default)
     def items: String = js.native
+
+    @js.native @JSImport("@gameData/retiredItems.json?url", JSImport.Default)
+    def retiredItems: String = js.native
 
     @js.native @JSImport("/data/quests.json?url", JSImport.Default)
     def quests: String = js.native
@@ -110,8 +126,15 @@ final case class Cache(
   quests: Map[Int, Quest],
   diaryTasks: Map[Int, DiaryTask],
   leagueTasks: Map[Int, LeagueTask],
-  gridTiles: Map[Int, GridTile]
+  gridTiles: Map[Int, GridTile],
+  retiredItems: RetiredItems = RetiredItems.none
 ) {
+  /** What's wrong with a part of a plan that uses an item, if the item isn't in the game */
+  def problemWith(id: Item.ID): Option[String] =
+    Option.unless(items.contains(retiredItems.current(id)))(
+      retiredItems.whenLastSeen(id).fold(UnknownItem.problem)(item => s"${item.fullName} is no longer in the game")
+    )
+
   /** The stacks that a place's contents are shown as, in order */
   def stackRuns(depository: Depository): List[StackRun] = {
     val stacks =
