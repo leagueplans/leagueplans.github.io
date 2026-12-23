@@ -5,7 +5,7 @@ import com.leagueplans.codec.parsing.ParsingFailure
 import com.leagueplans.common.model.Skill
 import com.leagueplans.ui.model.common.forest.Forest
 import com.leagueplans.ui.model.plan.{Plan, Repetitions, Requirement, Step}
-import com.leagueplans.ui.model.player.{Player, ViewerAccount}
+import com.leagueplans.ui.model.player.ViewerAccount
 import com.leagueplans.ui.model.player.mode.MainGame
 import com.leagueplans.ui.model.player.skill.{Exp, Level, Stats}
 import com.leagueplans.ui.model.status.StatusTracker.Status
@@ -77,7 +77,7 @@ final class ProjectionClientTest extends AnyFreeSpec with Matchers {
   }
 
   "ProjectionClient" - {
-    "numbers each message it sends" in test { (client, port, shown) =>
+    "numbers each message it sends" in test { (client, port, _) =>
       client.changeFocus(Some(step.id))
       client.updateSettings(settings)
       client.updateAccount(ViewerAccount.default)
@@ -107,7 +107,7 @@ final class ProjectionClientTest extends AnyFreeSpec with Matchers {
       shown.statuses shouldBe (Status.Idle, foundProblems)
     }
 
-    "passes on everything that's worked out alongside the problems" in test { (client, port, shown) =>
+    "passes on everything that's worked out alongside the problems" in test { (client, port, _) =>
       val loops = Map(step.id -> StepLoop(Repetitions.once, List(LoopRun(3, LoopRun.Outcome.NoProgress, List.empty))))
       val timing = StepTiming(Some(1.minute), Some(2.minutes), Some(2.minutes), Some(2.minutes), totalReps = 1, insideLoop = false)
       port.receive(Outbound.ErrorsComputed(0, Map.empty, loops, Map(step.id -> timing), 3.minutes))
