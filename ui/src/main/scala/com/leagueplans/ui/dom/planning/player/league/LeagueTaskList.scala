@@ -61,7 +61,7 @@ object LeagueTaskList {
     )
   }
 
-  private def enumerateTasks(
+  private[league] def enumerateTasks(
     cache: Cache,
     completedTasks: Set[Int],
     leagueFilter: Option[Mode.League],
