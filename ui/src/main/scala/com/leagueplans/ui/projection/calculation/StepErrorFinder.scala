@@ -76,7 +76,7 @@ final class StepErrorFinder(settings: Plan.Settings, initialPlayer: Player, reso
         (0 until reps).foldLeft((errors, completionOwners, player)) { case ((errors, owners, repPlayer), repIndex) =>
           val overallReps = priorReps + repIndex + 1
           if (errors.contains(step.id))
-            (errors, owners, advancePlayer(repPlayer, step))
+            (errors, owners, resolver.resolveStep(repPlayer, step, reps = 1))
           else {
             val (stepErrors, updatedPlayer, updatedOwners) = validateStep(step.id, repPlayer, step, owners)
             val prefixedErrors =
@@ -170,9 +170,6 @@ final class StepErrorFinder(settings: Plan.Settings, initialPlayer: Player, reso
       case ExpTarget.AtLevel(level) => s"level $level"
       case ExpTarget.AtExp(exp) => s"${(exp.raw / 10).withCommas} xp"
     }
-
-  private def advancePlayer(player: Player, step: Step): Player =
-    step.directEffects.underlying.foldLeft(player)(resolver.resolve)
 
   private def validateStep(
     stepId: Step.ID,

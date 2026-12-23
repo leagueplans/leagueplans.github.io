@@ -1,7 +1,7 @@
 package com.leagueplans.ui.projection.calculation
 
 import com.leagueplans.common.model.{LeagueTask, LeagueTaskTier, Skill}
-import com.leagueplans.ui.model.plan.{Effect, ExpMultiplier, ExpTarget}
+import com.leagueplans.ui.model.plan.{Effect, EffectList, ExpMultiplier, ExpTarget, Step}
 import com.leagueplans.ui.model.player.league.LeagueStatus
 import com.leagueplans.ui.model.player.skill.{Exp, Level, Stats}
 import com.leagueplans.ui.model.player.{Cache, GridStatus, Player}
@@ -75,6 +75,28 @@ final class EffectResolverTest extends AnyFreeSpec with Matchers {
         val once = scored.resolve(player, Effect.CompleteLeagueTask(task.id))
         once.leagueStatus shouldBe LeagueStatus(10, Set(task.id), Set.empty)
         scored.resolve(once, Effect.CompleteLeagueTask(task.id)) shouldBe once
+      }
+    }
+
+    "playing a step" - {
+      def step(effects: Effect*): Step = Step("Train").deepCopy(directEffects = EffectList(effects.toList))
+      val gain = Effect.GainExp(Skill.Attack, 1, Exp(1000))
+      val toLevel10 = Effect.GainExpToTarget(Skill.Attack, ExpTarget.AtLevel(Level(10)), None)
+
+      "applies its effects in order" in {
+        // Level 10 is 1,154 xp, so the target adds only 154 xp after the gain
+        resolver(1).resolveStep(player, step(gain, toLevel10), reps = 1).stats(Skill.Attack) shouldBe Exp(1154)
+        resolver(1).resolveStep(player, step(toLevel10, gain), reps = 1).stats(Skill.Attack) shouldBe Exp(2154)
+      }
+
+      "applies all of its effects in each repetition, before starting the next" in {
+        // Only the first repetition's target adds anything. Applying the gain three times first
+        // would come to 3,000 xp, with nothing left for the target to add.
+        resolver(1).resolveStep(player, step(gain, toLevel10), reps = 3).stats(Skill.Attack) shouldBe Exp(3154)
+      }
+
+      "changes nothing with no repetitions" in {
+        resolver(1).resolveStep(player, step(gain), reps = 0) shouldBe player
       }
     }
 

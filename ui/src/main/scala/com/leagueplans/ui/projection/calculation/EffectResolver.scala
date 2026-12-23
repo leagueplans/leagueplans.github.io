@@ -1,7 +1,7 @@
 package com.leagueplans.ui.projection.calculation
 
 import com.leagueplans.common.model.LeagueTask
-import com.leagueplans.ui.model.plan.{Effect, ExpMultiplier, Plan}
+import com.leagueplans.ui.model.plan.{Effect, ExpMultiplier, Plan, Step}
 import com.leagueplans.ui.model.player.item.ItemEffects
 import com.leagueplans.ui.model.player.skill.{Exp, ExpGain, Stats}
 import com.leagueplans.ui.model.player.{Cache, Player}
@@ -11,6 +11,11 @@ trait EffectResolver {
   
   final def resolve(player: Player, effects: Effect*): Player =
     effects.foldLeft(player)(resolve)
+
+  /** The player once the step's own effects have applied in order, as many times over as there are
+    * repetitions. Its substeps aren't included. */
+  final def resolveStep(player: Player, step: Step, reps: Int): Player =
+    (0 until reps).foldLeft(player)((player, _) => resolve(player, step.directEffects.underlying*))
 }
 
 object EffectResolver {

@@ -81,7 +81,7 @@ final class Projector(initialPlayer: Player, effectResolver: EffectResolver, cac
           case None => Future.successful(None)
           case Some((playerBeforeFocus, _)) =>
             val playerAfterEffects = focusedStep match {
-              case Some(step) => effectResolver.resolve(playerBeforeFocus, step.directEffects.underlying*)
+              case Some(step) => effectResolver.resolveStep(playerBeforeFocus, step, reps = 1)
               case None => playerBeforeFocus
             }
 
@@ -129,9 +129,6 @@ final class Projector(initialPlayer: Player, effectResolver: EffectResolver, cac
     }
   }
 
-  private def resolvePlayer(player: Player, step: Step, reps: Int): Player =
-    effectResolver.resolve(player, List.fill(reps)(step.directEffects.underlying).flatten*)
-
   private def firstRepOnly(repetitions: Repetitions): Repetitions =
     repetitions match {
       case Repetitions.Fixed(n) => Repetitions.Fixed(Math.min(n, 1))
@@ -145,6 +142,6 @@ final class Projector(initialPlayer: Player, effectResolver: EffectResolver, cac
     signal: dom.AbortSignal,
     withholdLastRepOf: Option[Step.ID] = None
   ): Future[Option[(Player, Option[Duration])]] =
-    ForestFolder.foldLeftAsync(forest, from._1, signal, looping, from._2, withholdLastRepOf)(resolvePlayer)
+    ForestFolder.foldLeftAsync(forest, from._1, signal, looping, from._2, withholdLastRepOf)(effectResolver.resolveStep)
       .map(_.map(result => (result.acc, result.elapsed)))
 }
