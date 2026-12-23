@@ -1,44 +1,48 @@
 package com.leagueplans.ui.projection.calculation
 
 import com.leagueplans.ui.model.common.forest.Forest
-import org.scalajs.dom.AbortController
+import com.leagueplans.ui.model.plan.Repetitions
+import com.leagueplans.ui.projection.calculation.loops.{LoopContext, Shortfalls}
+import org.scalajs.dom.{AbortController, AbortSignal}
 import org.scalajs.macrotaskexecutor.MacrotaskExecutor
 import org.scalatest.freespec.AsyncFreeSpec
 import org.scalatest.matchers.should.Matchers
 
+import scala.concurrent.duration.Duration
 import scala.concurrent.{ExecutionContext, Future}
 
 final class ForestFolderTest extends AsyncFreeSpec with Matchers {
   override implicit val executionContext: ExecutionContext = MacrotaskExecutor.Implicits.global
 
-  private type Iter = ForestFolder.Iteration[Int, String]
-  private val collect: (List[(String, Int)], String, Int) => List[(String, Int)] = (acc, v, r) => acc :+ (v, r)
+  private type Iter = (id: Int, value: String, reps: Int)
+  private val collect: (List[(String, Int)], Iter, Int) => List[(String, Int)] = (acc, it, r) => acc :+ (it.value, r)
   private def iter(id: Int, value: String, reps: Int): Iter = (id = id, value = value, reps = reps)
   private def iterForest(nodes: Map[Int, Iter], parentsToChildren: Map[Int, List[Int]] = Map.empty, roots: List[Int]): Forest[Int, Iter] =
     Forest.from(nodes, parentsToChildren, roots)
+
+  /** Steps that only ever repeat a fixed number of times, and take no time */
+  private val looping = new ForestFolder.Looping[Iter, List[(String, Int)]] {
+    def repetitions(it: Iter): Repetitions = Repetitions.Fixed(it.reps)
+    def duration(it: Iter): Option[Duration] = None
+    def context(acc: List[(String, Int)], shortfalls: Shortfalls): LoopContext =
+      throw IllegalStateException("A fixed number of repetitions has no condition to check")
+    def shortfalls(acc: List[(String, Int)], it: Iter, reps: Int): Shortfalls = Shortfalls.none
+  }
 
   // Uses a large yield interval by default so reps are never split mid-batch,
   // keeping traversal-correctness tests readable.
   private def runAsync(
     f: Forest[Int, Iter],
-    remaining: List[Iter] = null,
+    signal: AbortSignal = new AbortController().signal,
     yieldInterval: Int = 1000
-  ): Future[Option[List[(String, Int)]]] = {
-    val rem = if (remaining == null) f.roots.flatMap(f.get) else remaining
-    ForestFolder.foldLeftAsync(f, List.empty, rem, new AbortController().signal, yieldInterval)(collect)
-  }
+  ): Future[Option[List[(String, Int)]]] =
+    ForestFolder.foldLeftAsync(f, List.empty, signal, looping, yieldInterval = yieldInterval)(collect).map(_.map(_.acc))
 
   "foldLeftAsync" - {
     "returns None if signal is already aborted" in {
       val controller = new AbortController()
       controller.abort()
-      ForestFolder.foldLeftAsync(
-        iterForest(Map(1 -> iter(1, "a", 3)), roots = List(1)),
-        List.empty,
-        List(iter(1, "a", 3)),
-        controller.signal,
-        yieldInterval = 1
-      )(collect).map(_ shouldBe None)
+      runAsync(iterForest(Map(1 -> iter(1, "a", 3)), roots = List(1)), controller.signal, yieldInterval = 1).map(_ shouldBe None)
     }
 
     "returns None if signal is aborted mid-computation" in {
@@ -46,13 +50,13 @@ final class ForestFolderTest extends AsyncFreeSpec with Matchers {
       val controller = new AbortController()
       // yieldInterval=1 causes a yield after the first rep. Aborting synchronously
       // here (before the continuation fires) means the next iteration sees aborted=true.
-      val future = ForestFolder.foldLeftAsync(f, List.empty, f.roots.flatMap(f.get), controller.signal, 1)(collect)
+      val future = runAsync(f, controller.signal, yieldInterval = 1)
       controller.abort()
       future.map(_ shouldBe None)
     }
 
     "empty forest returns the accumulator unchanged" in {
-      runAsync(iterForest(Map.empty, roots = List.empty), remaining = List.empty).map {
+      runAsync(iterForest(Map.empty, roots = List.empty)).map {
         _ shouldBe Some(List.empty)
       }
     }
