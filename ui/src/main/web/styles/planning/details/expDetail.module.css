@@ -22,3 +22,8 @@
 .edit button:focus-visible {
   outline: none;
 }
+
+.edit button:focus-visible .number {
+  outline: var(--focus-ring);
+  outline-offset: 1px;
+}

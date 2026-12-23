@@ -45,7 +45,11 @@
 .button:hover:not(:disabled), .button:focus-visible {
   background-color: var(--navy-bar);
   color: var(--text-bright);
-  outline: none;
+}
+
+.button:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: -2px;
 }
 
 .button:disabled {

@@ -61,7 +61,10 @@ button.row {
 
 button.row:hover, button.row:focus-visible {
   filter: brightness(1.12);
-  outline: none;
+}
+
+button.row:focus-visible {
+  outline: var(--focus-ring-brown);
 }
 
 .track {

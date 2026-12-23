@@ -38,7 +38,6 @@
 
 .slots:hover, .slots:focus-visible {
   background-color: #4a3f33;
-  outline: none;
 }
 
 .slots[aria-expanded="true"] {
@@ -58,7 +57,6 @@
 /* Styled like the game's bank buttons */
 .segments {
   display: inline-flex;
-  overflow: hidden;
 
   border: 1px solid #1d1813;
   border-radius: 6px;
@@ -75,13 +73,21 @@
   cursor: pointer;
 }
 
+/* Rounded here, rather than clipped by the group, which would cut off the focus ring */
+.segment:first-child {
+  border-radius: 5px 0 0 5px;
+}
+
+.segment:last-child {
+  border-radius: 0 5px 5px 0;
+}
+
 .segment + .segment, .segment + .xInput, .xInput + .segment {
   border-left: 1px solid #1d1813;
 }
 
 .segment:hover, .segment:focus-visible {
   background-color: #4a3f33;
-  outline: none;
 }
 
 .segment[aria-pressed="true"] {
@@ -111,11 +117,6 @@
 
 .xInput::placeholder {
   color: var(--text-dim);
-}
-
-.xInput:focus-visible {
-  outline: 1px solid var(--navy-accent);
-  outline-offset: -1px;
 }
 
 .tooltip {
@@ -169,7 +170,19 @@
 .deposit:enabled:hover, .deposit:enabled:focus-visible {
   background-color: #4a3f33;
   color: var(--text-bright);
-  outline: none;
+}
+
+.slots:focus-visible,
+.segment:focus-visible,
+.xInput:focus-visible,
+.deposit:enabled:focus-visible {
+  outline: var(--focus-ring-brown);
+  outline-offset: -1px;
+}
+
+.segment:focus-visible, .xInput:focus-visible {
+  /* Over the options beside it */
+  z-index: 1;
 }
 
 .deposit:disabled {

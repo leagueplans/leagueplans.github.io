@@ -64,7 +64,6 @@
 .subject:hover, .subject:focus-visible, .subject.open {
   border-color: var(--navy-accent);
   background-color: var(--navy-bar);
-  outline: none;
 }
 
 .icon {
@@ -119,7 +118,12 @@
 
 .remove:hover, .remove:focus-visible {
   color: var(--red);
-  outline: none;
+}
+
+.subject:focus-visible,
+.remove:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 1px;
 }
 
 .check {

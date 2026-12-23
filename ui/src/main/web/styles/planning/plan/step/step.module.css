@@ -16,8 +16,15 @@
   content-visibility: auto;
 }
 
+/* Around its header only, as a step holds its substeps too. A pixel inside the header's edge, as a step's
+ * height isn't a whole number of pixels, and the edge can be cut off. */
 .step:focus-visible {
   outline: none;
+}
+
+.step:focus-visible > .header {
+  outline: var(--focus-ring);
+  outline-offset: -3px;
 }
 
 .header {

@@ -31,7 +31,6 @@
 .switch {
   display: inline-flex;
   flex: none;
-  overflow: hidden;
 
   border: 1px solid var(--navy-border);
   border-radius: 5px;
@@ -48,13 +47,21 @@
   cursor: pointer;
 }
 
+/* Rounded here, rather than clipped by the group, which would cut off the focus ring */
+.switch button:first-child {
+  border-radius: 4px 0 0 4px;
+}
+
+.switch button:last-child {
+  border-radius: 0 4px 4px 0;
+}
+
 .switch button + button {
   border-left: 1px solid var(--navy-border);
 }
 
 .switch button:hover, .switch button:focus-visible {
   background-color: var(--navy-bar-hover);
-  outline: none;
 }
 
 .switch .on, .switch .on:hover {
@@ -86,7 +93,6 @@
 .countButton:hover, .countButton:focus-visible {
   border-color: var(--navy-accent);
   background-color: var(--navy-bar);
-  outline: none;
 }
 
 .value {
@@ -192,7 +198,18 @@
   border-style: solid;
   border-color: var(--navy-accent);
   background-color: var(--navy-bar);
-  outline: none;
+}
+
+.switch button:focus-visible,
+.countButton:focus-visible,
+.add:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.switch button:focus-visible {
+  /* Over the options beside it */
+  z-index: 1;
 }
 
 /* The loop ended as asked */

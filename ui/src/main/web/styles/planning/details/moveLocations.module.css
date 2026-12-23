@@ -21,7 +21,11 @@
 .location:hover, .location:focus-visible {
   border-color: var(--navy-accent);
   color: var(--text-bright);
-  outline: none;
+}
+
+.location:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 1px;
 }
 
 .arrow {

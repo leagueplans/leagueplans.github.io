@@ -33,6 +33,11 @@
   color: var(--text-bright);
 }
 
+.substepsToggle:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: -2px;
+}
+
 /* The times drop below the description, on the right, when it would get less than its width there */
 .title {
   grid-column: 2;

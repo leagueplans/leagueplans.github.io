@@ -31,10 +31,6 @@
   color: var(--text-dim);
 }
 
-.searchInput:focus-visible {
-  outline: 1px solid var(--navy-accent);
-}
-
 .searchCounts {
   flex: none;
 
@@ -57,4 +53,8 @@
   color: var(--text-muted);
   font-family: var(--font-ui);
   font-size: 0.8rem;
+}
+
+.searchInput:focus-visible {
+  outline: var(--focus-ring-brown);
 }
