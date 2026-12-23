@@ -1,5 +1,6 @@
 package com.leagueplans.ui.storage.migrations
 
+import com.leagueplans.codec.Encoding
 import com.leagueplans.codec.decoding.Decoder
 import com.leagueplans.ui.storage.ExportedPlanDecoder
 import com.leagueplans.ui.storage.model.{PlanExport, SchemaVersion}
@@ -11,6 +12,7 @@ import org.scalatest.matchers.should.Matchers
 import org.scalatest.{EitherValues, TryValues}
 
 import scala.concurrent.{ExecutionContext, Promise}
+import scala.scalajs.js
 
 final class MigratorTest extends AsyncFreeSpec with Matchers with EitherValues with TryValues {
   override implicit val executionContext: ExecutionContext = MacrotaskExecutor.Implicits.global
@@ -48,6 +50,19 @@ final class MigratorTest extends AsyncFreeSpec with Matchers with EitherValues w
           }
         }
       )
+    }
+
+    "says when a migration can't be downloaded, rather than never finishing" in {
+      val plan = PlanExport(Encoding.Len(Array.empty), Encoding.Len(Array.empty), Encoding.Len(Array.empty), Map.empty)
+      val missing = js.Promise.reject(js.Error("Failed to fetch")).asInstanceOf[js.Promise[PlanMigration]]
+      val owner = new ManualOwner
+      val result = Promise[Any]()
+      Migrator.run(missing, plan).foreach(migrated => result.trySuccess(migrated): Unit)(using owner)
+
+      result.future.map { migrated =>
+        owner.killSubscriptions()
+        migrated shouldEqual Left(MigrationError.NotDownloaded("Error: Failed to fetch"))
+      }
     }
   }
 }

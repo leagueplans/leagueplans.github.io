@@ -173,7 +173,7 @@ object PlanFileImport {
         EventStream.fromValue(Left(s"$notAPlan (${error.getMessage})"))
 
       case Left(error: MigrationError) =>
-        EventStream.fromValue(Left(StoredPlanError.outdated(error.message).message))
+        EventStream.fromValue(Left(StoredPlanError.migrating(error).message))
 
       case Right((_, plan)) =>
         // Imported plans count as new, so they're listed first
