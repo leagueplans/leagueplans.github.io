@@ -9,6 +9,23 @@ import scala.collection.immutable.BitSet
 
 final class GameMapGeographyTest extends AnyFreeSpec with Matchers {
   "GameMapGeography" - {
+    "combine" - {
+      val zone = Listed(3, Piece(0, 0, 0, 1, 8, 8), square = false)
+      val otherMap = Listed(4, Piece(0, 0, 0, 1, 16, 16), square = false)
+
+      "puts together what a map's pieces draw in a square, apart from other maps' and other squares'" in {
+        GameMapGeography.combine(List(
+          (10, 20) -> (List(square, zone, otherMap), Some(List(BitSet(1), BitSet(2), BitSet(3)))),
+          (11, 20) -> (List(square), Some(List(BitSet(4))))
+        )) shouldBe Map(3 -> Map((10, 20) -> BitSet(1, 2), (11, 20) -> BitSet(4)), 4 -> Map((10, 20) -> BitSet(3)))
+      }
+
+      "draws all of a square that couldn't be read" in {
+        GameMapGeography.combine(List((10, 20) -> (List(zone), None))) shouldBe
+          Map(3 -> Map((10, 20) -> BitSet(0 until 4096*)))
+      }
+    }
+
     "parse" - {
       "finds the tiles each kind of tile record draws, column by column" in {
         val tiles =

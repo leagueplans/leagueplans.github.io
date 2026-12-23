@@ -34,13 +34,7 @@ object GameMapsReader {
 
     val worldMap = WorldMapManager(store)
     worldMap.load()
-    val links =
-      worldMap.getIntermapLinks.asScala.toList
-        .flatMap((from, to) => resolve(from, maps, locator).zip(resolve(to, maps, locator)).map(Link(_, _)))
-        .filter(link => link.from.map != link.to.map)
-        .sortBy(link => (link.from.map, link.from.x, link.from.y, link.from.plane))
-
-    GameMaps(maps, links)
+    GameMaps(maps, links(worldMap.getIntermapLinks.asScala.toList, maps, locator))
   }
 
   def write(store: Store, out: Path): GameMaps = {
@@ -116,7 +110,7 @@ object GameMapsReader {
 
   /** Where the game opens the map, which it gives as a point in the world. Failing that, the
     * middle of what the map shows. */
-  private def start(map: GameMap, position: Position, locator: GameMapLocator): Point =
+  private[maprenderer] def start(map: GameMap, position: Position, locator: GameMapLocator): Point =
     Option(position)
       .flatMap(position => locator.locate(position.getX, position.getY, position.getZ))
       .filter(_.map == map.id)
@@ -125,6 +119,13 @@ object GameMapsReader {
         if (pieces.isEmpty) map.start
         else Point(map.id, pieces.map(_.displayX).sum / pieces.size, pieces.map(_.displayY).sum / pieces.size, 0)
       }
+
+  /** The game's links that lead from one map to another */
+  private[maprenderer] def links(all: List[(Position, Position)], maps: List[GameMap], locator: GameMapLocator): List[Link] =
+    all
+      .flatMap((from, to) => resolve(from, maps, locator).zip(resolve(to, maps, locator)).map(Link(_, _)))
+      .filter(link => link.from.map != link.to.map)
+      .sortBy(link => (link.from.map, link.from.x, link.from.y, link.from.plane))
 
   /** A link's end, which the game mostly gives as a point in the world, and otherwise as a point on
     * a map other than the surface */

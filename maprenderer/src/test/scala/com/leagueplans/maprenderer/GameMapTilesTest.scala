@@ -42,6 +42,8 @@ final class GameMapTilesTest extends AnyFreeSpec with Matchers {
       "draws nothing on a floor beyond a piece's levels, or from a region with no tile" in
         TempDirectory("maps") { out =>
           region(out, TileKey.ofRegion(45, 83, 0), colour = 0xFF112233)
+          // The world has something above the first piece, which the map doesn't show
+          region(out, TileKey.ofRegion(45, 83, 1), colour = 0xFF445566)
           val map = dungeon(squares = List(Piece(45 * 64, 83 * 64, 0, 1, 0, 0), Piece(0, 0, 0, 2, 64, 0)))
 
           GameMapTiles.draw(out, map, floor = 1).toMap shouldBe Map.empty
