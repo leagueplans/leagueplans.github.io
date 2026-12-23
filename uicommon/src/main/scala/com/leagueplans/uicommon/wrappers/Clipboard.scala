@@ -3,6 +3,7 @@ package com.leagueplans.uicommon.wrappers
 import com.leagueplans.codec.decoding.Decoder
 import com.leagueplans.codec.encoding.Encoder
 import com.leagueplans.uicommon.facades.clipboard.ClipboardItem
+import com.leagueplans.uicommon.utils.dom.DOMException
 import org.scalajs.dom
 import org.scalajs.dom.{Blob, BlobPropertyBag, console, window, Clipboard as Facade}
 
@@ -46,6 +47,8 @@ final class Clipboard[T : {Decoder, Encoder}](
     underlying.write(Array(item).toJSArray)
   }
 
+  /** What's on the clipboard, or None if it isn't one of these. The promise rejects if the browser
+    * won't let the page look. */
   def read(): js.Promise[Option[T]] =
     js.async(
       try {
@@ -57,9 +60,12 @@ final class Clipboard[T : {Decoder, Encoder}](
             val buffer = js.await(blob.arrayBuffer())
             decodeBuffer(buffer)
         }
-      } catch { case error: Throwable =>
-        console.warn("Failed to read clipboard", error)
-        None
+      } catch {
+        case refused @ DOMException.NotAllowed(_) =>
+          throw refused
+        case error: Throwable =>
+          console.warn("Failed to read clipboard", error)
+          None
       }
     )
 
