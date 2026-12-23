@@ -45,7 +45,6 @@ object PlanHeader {
     val iconButton: String = js.native
     val icon: String = js.native
     val spacer: String = js.native
-    val textButton: String = js.native
     val textButtonIcon: String = js.native
     val addStepButton: String = js.native
     val addStepLabel: String = js.native
