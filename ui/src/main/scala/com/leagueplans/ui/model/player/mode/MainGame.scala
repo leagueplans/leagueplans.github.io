@@ -10,6 +10,7 @@ import com.leagueplans.ui.model.player.skill.{Level, Stats}
 
 object MainGame extends Mode {
   val name: String = "Main game"
+  val key: String = "main-game"
 
   val initialInventory: Map[(Item.ID, Boolean), Int] =
     Map(
