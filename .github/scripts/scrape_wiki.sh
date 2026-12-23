@@ -10,7 +10,7 @@ readonly SCRAPER=$1
 readonly TMP='tmp'
 
 run () {
-  sbt "wikiScraper/run \"scraper=${SCRAPER}\" \"target-directory=${TMP}\" $*"
+  sbt "scraper/run \"scraper=${SCRAPER}\" \"target-directory=${TMP}\" $*"
 }
 
 case "${SCRAPER}" in

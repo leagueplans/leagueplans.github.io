@@ -6,14 +6,14 @@
     "uicommon",
     "ui",
     "taskimporter",
-    "scrapereview"
+    "scrapereviewer"
   ],
   "scripts": {
     "dev": "npm run dev --workspace ui",
     "build": "npm run build --workspace ui",
     "preview": "npm run preview --workspace ui",
     "taskimporter": "npm run dev --workspace taskimporter",
-    "scrapereview": "npm run dev --workspace scrapereview"
+    "scrapereviewer": "npm run dev --workspace scrapereviewer"
   },
   "devDependencies": {
     "vite": "8.4.2"
