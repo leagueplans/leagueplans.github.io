@@ -31,8 +31,8 @@ jobs:
         && contains(github.event.comment.body, '@claude'))
       || (github.event_name == 'pull_request_review'
         && github.event.review.user.id == 25806275)
-    # https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2404-Readme.md
-    runs-on: ubuntu-24.04
+    # https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2604-Readme.md
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:
       pull-requests: read
