@@ -55,7 +55,7 @@ private[dom] object LoadScreen {
       .flatMap((root, inputs) =>
         // Answers from an earlier sitting, if there are any.
         ReviewProgress
-          .load(root, ReviewDecisions.from(inputs.changeset))
+          .load(root, inputs.changeset, inputs.idMap)
           .map((root, inputs, _))
       )
       .onComplete {
