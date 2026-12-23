@@ -71,10 +71,11 @@ final class HTTPClient(
   requestCounter: Metric.Counter[Long],
   responseCounter: Metric.Counter[Long],
 ) {
+  /** @param retryPolicy given each response, or why there wasn't one */
   def execute(
     request: Request,
     kindLabel: String,
-    retryPolicy: Schedule[Any, Response, ?]
+    retryPolicy: Schedule[Any, Either[Throwable, Response], ?]
   )(using Trace): Task[Response] = {
     val withRequestAnnotations =
       WithAnnotation.forLogs(
@@ -91,7 +92,7 @@ final class HTTPClient(
         ZIO.logTrace("Request queued") *>
         defer(request)
 
-    withRequestAnnotations(iteration.repeat(schedule))
+    withRequestAnnotations(iteration.either.repeat(schedule).absolve)
   }
 
   private def defer(request: Request)(using Trace): Task[Response] =
@@ -118,13 +119,16 @@ final class HTTPClient(
     )
 
   private def addResponseLogging(
-    retryPolicy: Schedule[Any, Response, ?],
+    retryPolicy: Schedule[Any, Either[Throwable, Response], ?],
     recordResponse: Response => UIO[Unit]
-  )(using Trace): Schedule[Any, Response, Response] =
-    (Schedule.count && retryPolicy.passthrough[Response])
-      .tapOutput((retryCount, response) =>
+  )(using Trace): Schedule[Any, Either[Throwable, Response], Either[Throwable, Response]] =
+    (Schedule.count && retryPolicy.passthrough[Either[Throwable, Response]])
+      .tapOutput((retryCount, result) =>
         WithAnnotation.forLogs("retry-count" -> retryCount.toString)(
-          recordResponse(response)
+          result.fold(
+            error => ZIO.logWarning(s"Received no response: $error"),
+            recordResponse
+          )
         )
       )
       .onDecision {
@@ -135,5 +139,5 @@ final class HTTPClient(
             ZIO.logDebug("Scheduling retry for request")
           )
       }
-      .map((_, response) => response)
+      .map((_, result) => result)
 }

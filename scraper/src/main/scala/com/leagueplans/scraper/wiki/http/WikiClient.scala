@@ -3,6 +3,7 @@ package com.leagueplans.scraper.wiki.http
 import cats.data.NonEmptyList
 import com.leagueplans.common.utils.circe.JsonObjectOps.{decodeNestedField, decodeOptField}
 import com.leagueplans.scraper.http.HTTPClient
+import com.leagueplans.scraper.ratelimiting.RateLimitException
 import com.leagueplans.scraper.telemetry.{WithAnnotation, WithStreamAnnotation}
 import com.leagueplans.scraper.wiki.http.response.{FilePage, WikiResponse}
 import com.leagueplans.scraper.wiki.model.{FileInfo, PageDescriptor}
@@ -18,16 +19,21 @@ import java.nio.charset.StandardCharsets
 private object WikiClient {
   private val retryableStatuses: Set[Status] = Set(
     Status.RequestTimeout,
+    Status.TooManyRequests,
     Status.InternalServerError,
     Status.BadGateway,
     Status.ServiceUnavailable,
     Status.GatewayTimeout,
   )
 
-  private val isRetryableHTTPError: Schedule[Any, Response, Response] =
-    Schedule.recurWhile[Response](response =>
-      retryableStatuses.contains(response.status)
-    )
+  /** A request that got no answer, such as when the connection is lost, may get one if it's made
+    * again. One that the rate limiter turned away won't, as it has shut down. */
+  private val isRetryable: Schedule[Any, Either[Throwable, Response], ?] =
+    Schedule.recurWhile {
+      case Right(response) => retryableStatuses.contains(response.status)
+      case Left(_: RateLimitException) => false
+      case Left(_) => true
+    }
     
   private val streamFanOut = 4
 }
@@ -180,7 +186,7 @@ final class WikiClient(
       .execute(
         request,
         kindLabel,
-        retrySchedule.contramap[Any, Response](_ => ()) && WikiClient.isRetryableHTTPError
+        retrySchedule.contramap[Any, Either[Throwable, Response]](_ => ()) && WikiClient.isRetryable
       )
       .flatMap(response => response.body.asArray.map((response.status, _)))
       .flatMap {
