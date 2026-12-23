@@ -87,6 +87,12 @@ final class MessageTest extends SerialisationSpec {
       }
     }
 
+    // Comparing messages ignores the order of a field's values, so this looks at the values themselves
+    "parsing should keep a field's values in order" in {
+      val message = Parser.parseMessage(Array[Byte](0x0, 0x3, 0x0, 0x1, 0x0, 0x2)).value
+      message.get(FieldNumber(0)) shouldEqual List("11", "1", "10").map(bits => Encoding.Varint(BinaryString.unsafe(bits)))
+    }
+
     "should receive back the same values after round-trip serialisation for generator-driven values" in
       forAll(Generators.messageGenerator(depth = 3))(testRoundTripSerialisation(_, Parser.parseMessage))
 
@@ -107,6 +113,16 @@ final class MessageTest extends SerialisationSpec {
           Parser.parseMessage(bytes).left.value shouldEqual ParsingFailure(
             position = 0,
             ParsingFailure.Cause.FailedToParseFieldNumber(s"1${"0".repeat(32)}"),
+            bytes
+          )
+        }
+
+        "is too long for 64 bits, though those that fit give one" in {
+          // Parsed as 1, followed by 70 0s, of which the last three are the discriminant
+          val bytes = Array.fill[Byte](10)(-0x80) :+ 0x1.toByte
+          Parser.parseMessage(bytes).left.value shouldEqual ParsingFailure(
+            position = 0,
+            ParsingFailure.Cause.FailedToParseFieldNumber(s"1${"0".repeat(67)}"),
             bytes
           )
         }
@@ -157,6 +173,24 @@ final class MessageTest extends SerialisationSpec {
             bytes
           )
         }
+
+        "is too long for 64 bits, though those that fit give one" in {
+          val bytes = 0x3.toByte +: Array.fill[Byte](10)(-0x80) :+ 0x1.toByte
+          Parser.parseMessage(bytes).left.value shouldEqual ParsingFailure(
+            position = 1,
+            ParsingFailure.Cause.FailedToParseLength(s"1${"0".repeat(70)}", Discriminant.Len),
+            bytes
+          )
+        }
+
+        "is more than the bytes that are left" in {
+          val bytes = Array[Byte](0x3, 0x3, 0x0, 0x0)
+          Parser.parseMessage(bytes).left.value shouldEqual ParsingFailure(
+            position = 2,
+            ParsingFailure.Cause.NotEnoughBytesRemaining(3, Discriminant.Len),
+            bytes
+          )
+        }
       }
 
       "a message length" - {
@@ -183,6 +217,15 @@ final class MessageTest extends SerialisationSpec {
           Parser.parseMessage(bytes).left.value shouldEqual ParsingFailure(
             position = 1,
             ParsingFailure.Cause.NegativeLength(-1, Discriminant.Message),
+            bytes
+          )
+        }
+
+        "is more than the bytes that are left, though they hold a message" in {
+          val bytes = Array[Byte](0x4, 0x3, 0x0, 0x0)
+          Parser.parseMessage(bytes).left.value shouldEqual ParsingFailure(
+            position = 2,
+            ParsingFailure.Cause.NotEnoughBytesRemaining(3, Discriminant.Message),
             bytes
           )
         }
