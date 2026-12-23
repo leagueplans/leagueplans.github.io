@@ -65,6 +65,10 @@ final class StepsDirectory[T : DirectoryHandleLike](underlying: T) {
       })
   }
 
+  /** The steps that have a file, without reading any */
+  def list(): EventStream[Either[FileSystemError, Set[Step.ID]]] =
+    underlying.listFiles().map(_.map(_.map(toStepID).toSet))
+
   def fetch(): EventStream[Either[FileSystemError, Map[Step.ID, Encoding]]] =
     underlying.listFiles().andThen(fileNames =>
       fileNames

@@ -47,49 +47,6 @@ object Forest {
     } yield from(nodes, parentsToChildren, roots)
   }
 
-  /** Like [[from]], but first checks that the inputs contain no cycles, which would make
-    * traversals loop forever. Unlike [[validated]], other faults are tolerated. */
-  def acyclic[ID, T](
-    nodes: Map[ID, T],
-    parentsToChildren: Map[ID, List[ID]],
-    roots: List[ID]
-  ): Either[String, Forest[ID, T]] =
-    findCycle(parentsToChildren)
-      .toLeft(from(nodes, parentsToChildren, roots))
-      .left.map(id => s"Step $id is its own ancestor")
-
-  private def findCycle[ID](parentsToChildren: Map[ID, List[ID]]): Option[ID] = {
-    val finished = mutable.Set.empty[ID]
-    val onPath = mutable.Set.empty[ID]
-    val path = mutable.Stack.empty[(ID, Iterator[ID])]
-    var cycle = Option.empty[ID]
-
-    def enter(id: ID): Unit = {
-      onPath += id
-      path.push((id, parentsToChildren.getOrElse(id, List.empty).iterator))
-    }
-
-    val starts = parentsToChildren.keysIterator
-    while (cycle.isEmpty && (path.nonEmpty || starts.hasNext)) {
-      if (path.isEmpty) {
-        val start = starts.next()
-        if (!finished.contains(start)) enter(start)
-      } else {
-        val (id, children) = path.top
-        if (children.hasNext) {
-          val child = children.next()
-          if (onPath.contains(child)) cycle = Some(child)
-          else if (!finished.contains(child)) enter(child)
-        } else {
-          path.pop()
-          onPath -= id
-          finished += id
-        }
-      }
-    }
-    cycle
-  }
-
   private def countReachable[ID](parentsToChildren: Map[ID, List[ID]], roots: List[ID]): Int = {
     var count = 0
     val remaining = mutable.Stack.from(roots)

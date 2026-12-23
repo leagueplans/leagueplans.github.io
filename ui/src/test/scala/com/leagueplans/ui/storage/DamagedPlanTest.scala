@@ -37,7 +37,7 @@ final class DamagedPlanTest extends AnyFreeSpec with Matchers with OptionValues 
       case Right(plan) =>
         Using(new ManualOwner) { owner =>
           var result = Option.empty[Either[Any, Any]]
-          ExportedPlanDecoder.decodeImport(plan).recoverToTry.foreach(answer => result = Some(answer.get))(using owner)
+          ExportedPlanDecoder.decode(plan).recoverToTry.foreach(answer => result = Some(answer.get))(using owner)
           result
         }(using _.killSubscriptions()).get
     }
