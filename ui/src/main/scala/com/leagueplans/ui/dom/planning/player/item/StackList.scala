@@ -9,7 +9,7 @@ import org.scalajs.dom.html.OList
 object StackList {
   /** @param stacksSignal the stacks, each with its index in its place */
   def apply(
-    stacksSignal: Signal[List[(ItemStack, Int)]],
+    stacksSignal: Signal[List[(ItemStack, Long)]],
     toElement: ItemStack => L.Modifier[L.HtmlElement]
   ): ReactiveHtmlElement[OList] =
     L.ol(

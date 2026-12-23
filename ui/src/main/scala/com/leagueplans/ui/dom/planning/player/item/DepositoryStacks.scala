@@ -1,6 +1,6 @@
 package com.leagueplans.ui.dom.planning.player.item
 
-import com.leagueplans.ui.model.player.item.ItemStack
+import com.leagueplans.ui.model.player.item.{ItemStack, StackRun}
 import com.leagueplans.uicommon.utils.scala.IntOps.withCommas
 import com.raquo.airstream.core.Signal
 import com.raquo.laminar.api.{L, StringSeqValueMapper, seqToModifier, textToTextNode}
@@ -27,18 +27,16 @@ object DepositoryStacks {
     case FillWidth
   }
 
-  /** Numbers each stack by its index in the place */
-  def numbered(stacks: List[ItemStack]): List[(ItemStack, Int)] =
-    stacks.zipWithIndex
-
   /** The stacks that fit in the place */
   def within(
-    stacks: Signal[List[(ItemStack, Int)]],
+    stacks: Signal[List[StackRun]],
     capacity: Signal[Int],
     layout: Layout,
     toElement: ItemStack => L.Modifier[L.HtmlElement]
   ): ReactiveHtmlElement[OList] =
-    StackList(Signal.combine(stacks, capacity).map((stacks, capacity) => stacks.filter((_, index) => index < capacity)), toElement).amend(
+    StackList(Signal.combine(stacks, capacity).map((stacks, capacity) =>
+      StackRun.listFrom(stacks, index = 0).takeWhile((_, index) => index < capacity).toList
+    ), toElement).amend(
       L.cls(Styles.stacks),
       gridTemplate(layout)
     )
@@ -47,26 +45,30 @@ object DepositoryStacks {
     * capacity. Only so many are shown, to keep the page quick.
     */
   def beyond(
-    stacks: Signal[List[(ItemStack, Int)]],
+    stacks: Signal[List[StackRun]],
     capacity: Signal[Int],
     renderLimit: Int,
     layout: Layout,
     toElement: ItemStack => L.Modifier[L.HtmlElement]
   ): Signal[Option[L.Div]] = {
-    val extras = Signal.combine(stacks, capacity).map((stacks, capacity) => stacks.filter((_, index) => index >= capacity))
+    val extras = Signal.combine(stacks, capacity).map((stacks, capacity) =>
+      StackRun.listFrom(stacks, index = capacity).take(renderLimit).toList
+    )
+    val count = Signal.combine(stacks, capacity).map(StackRun.countFrom(_, _))
+
     extras.map(_.nonEmpty).distinct.map(isOver =>
       Option.when(isOver)(
         L.div(
           L.cls(Styles.beyond),
           L.div(L.cls(Styles.rule)),
-          StackList(extras.map(_.take(renderLimit)), toElement).amend(
+          StackList(extras, toElement).amend(
             L.cls(Styles.stacks, Styles.extras),
             gridTemplate(layout match {
               case Layout.Columns(count, _) => Layout.Columns(count)
               case Layout.FillWidth => Layout.FillWidth
             })
           ),
-          L.child.maybe <-- extras.map(_.size - renderLimit).map(hidden =>
+          L.child.maybe <-- count.map(_ - renderLimit).map(hidden =>
             Option.when(hidden > 0)(L.p(L.cls(Styles.hidden), s"and ${hidden.withCommas} more, not shown"))
           )
         )

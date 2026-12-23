@@ -40,7 +40,8 @@ object EquipmentElement {
           EquipmentSlot.values.toList.map(slot =>
             EquipmentSlotElement(
               slot,
-              cache.itemise(player.get(slot)),
+              cache.itemise(player.get(slot), limit = EquipmentSlotElement.listed),
+              cache.slotsFilled(player.get(slot)),
               itemCards,
               itemDrag,
               tooltip

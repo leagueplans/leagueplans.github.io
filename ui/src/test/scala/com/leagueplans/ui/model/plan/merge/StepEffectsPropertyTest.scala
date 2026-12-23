@@ -170,7 +170,7 @@ final class StepEffectsPropertyTest extends AnyFreeSpec with Matchers with Scala
     }
 
   private def fits(player: Player): Boolean =
-    player.depositories.forall((kind, d) => cache.itemise(d).size <= kind.capacity)
+    player.depositories.forall((kind, d) => cache.slotsFilled(d) <= kind.capacity)
 
   private def contents(player: Player): Map[Depository.Kind, Map[(Item.ID, Boolean), Int]] =
     player.depositories.map((kind, d) => kind -> d.contents).filter(_._2.nonEmpty)

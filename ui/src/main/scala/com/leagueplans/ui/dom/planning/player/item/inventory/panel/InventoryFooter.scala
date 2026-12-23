@@ -2,6 +2,7 @@ package com.leagueplans.ui.dom.planning.player.item.inventory.panel
 
 import com.leagueplans.ui.dom.planning.player.card.Card
 import com.leagueplans.ui.model.plan.Step
+import com.leagueplans.ui.model.player.Cache
 import com.leagueplans.ui.model.player.item.{BankTags, Depository, ItemStack}
 import com.leagueplans.uicommon.dom.{Tooltip, ToastHub}
 import com.leagueplans.uicommon.facades.fontawesome.freesolid.FreeSolid
@@ -19,15 +20,27 @@ import scala.util.{Failure, Success}
   * copies the inventory as a RuneLite bank tag tab.
   */
 object InventoryFooter {
+  /** The most stacks a bank tag tab is given. It's far more than a player can carry, but a plan can
+    * hold billions, which is too many to list. */
+  private val maxTagged = 1000
+
   /** @param focusID the focused step, which the bank tag tab is named after */
-  def apply(stacks: Signal[List[ItemStack]], focusID: Signal[Option[Step.ID]], toasts: ToastHub.Publisher, tooltip: Tooltip): L.Div =
+  def apply(
+    inventory: Signal[Depository],
+    cache: Cache,
+    focusID: Signal[Option[Step.ID]],
+    toasts: ToastHub.Publisher,
+    tooltip: Tooltip
+  ): L.Div = {
+    val slotsUsed = inventory.map(cache.slotsFilled)
+
     L.div(
       L.cls(Styles.footer),
       L.span(L.cls(Styles.label), "Slots"),
       L.span(
         L.cls(Styles.used),
-        L.cls(Styles.over) <-- stacks.map(_.size > Depository.Kind.Inventory.capacity),
-        L.text <-- stacks.map(stacks => s"${stacks.size}/${Depository.Kind.Inventory.capacity}")
+        L.cls(Styles.over) <-- slotsUsed.map(_ > Depository.Kind.Inventory.capacity),
+        L.text <-- slotsUsed.map(used => s"$used/${Depository.Kind.Inventory.capacity}")
       ),
       L.span(L.cls(Styles.spacer)),
       Card.withTooltip(
@@ -36,16 +49,19 @@ object InventoryFooter {
           L.tpe("button"),
           L.aria.label("Copy a RuneLite bank tag for the inventory"),
           FontAwesome.icon(FreeSolid.faTag),
-          L.disabled <-- stacks.map(_.isEmpty),
-          L.onClick.compose(_.sample(stacks, focusID)) --> ((stacks, focusID) => copyTags(stacks, BankTags.tabName(focusID), toasts))
+          L.disabled <-- slotsUsed.map(_ == 0),
+          L.onClick.compose(_.sample(inventory, focusID)) --> ((inventory, focusID) =>
+            copyTags(cache.itemise(inventory, limit = maxTagged), BankTags.tabName(focusID), toasts)
+          )
         ),
-        stacks.map(stacks =>
-          if (stacks.isEmpty) "The inventory is empty, so there's nothing to tag"
+        slotsUsed.map(slotsUsed =>
+          if (slotsUsed == 0) "The inventory is empty, so there's nothing to tag"
           else "Copy a RuneLite bank tag for the inventory"
         ),
         tooltip
       )
     )
+  }
 
   private def copyTags(stacks: List[ItemStack], tabName: String, toasts: ToastHub.Publisher): Unit = {
     import org.scalajs.macrotaskexecutor.MacrotaskExecutor.Implicits.global
