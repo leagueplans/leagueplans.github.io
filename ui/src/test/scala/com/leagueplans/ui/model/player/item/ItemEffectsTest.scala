@@ -86,6 +86,15 @@ final class ItemEffectsTest extends AnyFreeSpec with Matchers {
       ItemEffects.count(MoveItem(lobster.id, Max, Kind.Bank, false, Kind.Inventory, true), before, items) shouldBe 300
     }
 
+    "puts what equipping from the bank takes off in the inventory if it can't be banked" in {
+      val relic = item(5, bankable = Item.Bankable.No, equipmentType = Some(EquipmentType.Weapon))
+      val before = player(((Kind.Bank, scimitar, false), 1), ((EquipmentSlot.Weapon, relic, false), 1))
+      val after = ItemEffects(before, MoveItem(scimitar.id, Max, Kind.Bank, false, EquipmentSlot.Weapon, false), items + (relic.id -> relic))
+      after.get(EquipmentSlot.Weapon).contents shouldBe Map((scimitar.id, false) -> 1)
+      after.get(Kind.Inventory).contents shouldBe Map((relic.id, false) -> 1)
+      after.get(Kind.Bank).contents shouldBe empty
+    }
+
     "removes all that's held" in {
       val before = player(((Kind.Inventory, lobster, false), 6))
       ItemEffects(before, AddItem(lobster.id, ItemChange.Empty, Kind.Inventory, note = false), items).get(Kind.Inventory).contents shouldBe empty

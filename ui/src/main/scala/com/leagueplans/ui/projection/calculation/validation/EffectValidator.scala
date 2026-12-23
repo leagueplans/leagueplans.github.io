@@ -72,17 +72,24 @@ object EffectValidator extends EffectValidator[Effect] {
     )
 
   private val moveItemValidator: EffectValidator[MoveItem] =
-    from(
-      pre = move => Validator.possibleRoute(move) +: (move.quantity match {
-        case ItemQuantity.Exact(n) => List(Validator.hasItem(move.source, move.item, move.notedInSource, n))
-        case ItemQuantity.Max => List(Validator.allComesToSome(move))
-      }),
-      // Equipping can displace items, which have to fit where they go
-      post = move => (move.target match {
-        case _: Depository.Kind.EquipmentSlot => List(move.target, EquipPlan.returnTo(move.source))
-        case _ => List(move.target)
-      }).map(Validator.depositorySize)
-    )
+    new EffectValidator[MoveItem] {
+      def validate(move: MoveItem)(
+        preEffectPlayer: Player,
+        postEffectPlayer: Player,
+        league: Option[Mode.League],
+        cache: Cache
+      ): List[String] = {
+        // Equipping can displace items, which have to fit where they go
+        val filled = (move.target +: EquipPlan.displaced(move, preEffectPlayer, cache.items).map(_.target)).distinct
+        from[MoveItem](
+          pre = move => Validator.possibleRoute(move) +: (move.quantity match {
+            case ItemQuantity.Exact(n) => List(Validator.hasItem(move.source, move.item, move.notedInSource, n))
+            case ItemQuantity.Max => List(Validator.allComesToSome(move))
+          }),
+          post = _ => filled.map(Validator.depositorySize)
+        ).validate(move)(preEffectPlayer, postEffectPlayer, league, cache)
+      }
+    }
 
   private val depositAllValidator: EffectValidator[DepositAll] =
     from(

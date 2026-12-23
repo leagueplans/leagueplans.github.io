@@ -23,12 +23,15 @@ final class StepEffectsTest extends AnyFreeSpec with Matchers {
   private val shield = Item.ID(6)
   private val greatsword = Item.ID(7)
   private val bolts = Item.ID(8)
+  /** Worn as a weapon, and can't be banked */
+  private val relic = Item.ID(9)
 
   private val wornAs: Map[Item.ID, EquipmentType] = Map(
     sword -> EquipmentType.Weapon,
     dagger -> EquipmentType.Weapon,
     shield -> EquipmentType.Shield,
     greatsword -> EquipmentType.TwoHanded,
+    relic -> EquipmentType.Weapon,
     bolts -> EquipmentType.Ammo
   )
 
@@ -40,7 +43,7 @@ final class StepEffectsTest extends AnyFreeSpec with Matchers {
         s"Item $id",
         examine = "",
         NonEmptyList.one((Item.Image.Bin(1), Item.Image.Path("1/1.png"))),
-        Item.Bankable.Yes(stacks = true),
+        if (id == relic) Item.Bankable.No else Item.Bankable.Yes(stacks = true),
         stackable,
         noteable = !stackable,
         equipmentType = wornAs.get(id),
@@ -109,6 +112,16 @@ final class StepEffectsTest extends AnyFreeSpec with Matchers {
         List(equip, DepositAll(DepositSource.Inventory))
       merged(DepositAll(DepositSource.Inventory), Effect.CompleteQuest(1), DepositAll(DepositSource.Inventory)) shouldBe
         List(DepositAll(DepositSource.Inventory), Effect.CompleteQuest(1))
+    }
+
+    "lets a deposit take the place of equipping from the bank, unless that took off something that can't be banked" in {
+      val equip = move(sword, Exact(1), Kind.Bank, EquipmentSlot.Weapon)
+      val effects = List(equip, DepositAll(DepositSource.Equipment))
+      def mergedFrom(worn: Item.ID) =
+        StepEffects.reconcile(EffectList(effects), Some(player((Kind.Bank, sword) -> 1, (EquipmentSlot.Weapon, worn) -> 1)), items).underlying
+      mergedFrom(dagger) shouldBe List(DepositAll(DepositSource.Equipment))
+      mergedFrom(relic) shouldBe effects
+      merged(effects*) shouldBe effects
     }
 
     "lets filling a place take the place of earlier changes to it, for items that take a slot each" in {
