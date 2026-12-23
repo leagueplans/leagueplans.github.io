@@ -5,7 +5,7 @@ import com.leagueplans.ui.dom.planning.plan.history.UndoToasts
 import com.leagueplans.ui.dom.planning.player.card.Card
 import com.leagueplans.ui.dom.planning.player.item.ItemActionRunner
 import com.leagueplans.ui.model.plan.{ItemQuantity, Requirement}
-import com.leagueplans.ui.model.player.item.{Depository, ItemActions, ItemEffects, ItemStack}
+import com.leagueplans.ui.model.player.item.{Depository, ItemActions, ItemEffects, ItemStack, ItemTransfer}
 import com.leagueplans.uicommon.dom.Tooltip
 import com.raquo.airstream.core.{Observer, Signal}
 import com.raquo.airstream.state.Var
@@ -33,14 +33,7 @@ object AddItemCard {
     close: () => Unit
   ): L.Div = {
     val amount = draft.amount.signal.map(ItemCardParts.parseAmount)
-    // Max only works where each item takes a slot of its own
-    val unavailable =
-      Signal.combine(amount, draft.target.signal, draft.noted.signal).map {
-        case (Some(ItemQuantity.Max), target, noted) if !ItemEffects.canFill(item, noted && item.noteable, target) =>
-          Some(ItemActions.fillReason)
-        case _ =>
-          None
-      }
+    val unavailable = Signal.combine(amount, draft.target.signal, draft.noted.signal).map(problem(item, _, _, _))
 
     L.div(
       L.cls(Card.Styles.card),
@@ -114,6 +107,16 @@ object AddItemCard {
       ItemCardParts.footer(item, leading = ItemCardParts.requireButton(item, requirementObserver, undoToasts, tooltip, close))
     )
   }
+
+  /** Why the item can't be added as the card is set, if it can't */
+  private[card] def problem(item: Item, amount: Option[ItemQuantity], target: Depository.Kind, noted: Boolean): Option[String] =
+    if (target == Depository.Kind.Bank && item.bankable == Item.Bankable.No)
+      Some(ItemTransfer.Rejection.NotBankable.message)
+    // Max only works where each item takes a slot of its own
+    else if (amount.contains(ItemQuantity.Max) && !ItemEffects.canFill(item, noted && item.noteable, target))
+      Some(ItemActions.fillReason)
+    else
+      None
 
   private val amountID = "add-item-card-amount"
 }
