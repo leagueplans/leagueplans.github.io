@@ -109,11 +109,14 @@ final class StorageClient(coordinator: MessagePortClient[ToCoordinator, ToClient
     promise.signal
   }
 
-  def fetch(id: PlanID): StrictSignal[Option[Either[FileSystemError, PlanExport]]] = {
+  /** @param includeDamaged whether files that can't be read are included, as the bytes they hold, for
+    *                       someone to look into. Otherwise, a step that can't be read is left out,
+    *                       and any other file that can't be is a failure. */
+  def fetch(id: PlanID, includeDamaged: Boolean): StrictSignal[Option[Either[FileSystemError, PlanExport]]] = {
     val requestID = nextID()
     val promise = Var[Option[Either[FileSystemError, PlanExport]]](None)
     requests.fetches += requestID -> promise.someWriter
-    coordinator.send(ToCoordinator.Fetch(requestID, id))
+    coordinator.send(ToCoordinator.Fetch(requestID, id, includeDamaged))
     setBusy()
     promise.signal
   }

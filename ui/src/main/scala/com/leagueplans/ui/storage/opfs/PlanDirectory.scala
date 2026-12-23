@@ -1,6 +1,5 @@
 package com.leagueplans.ui.storage.opfs
 
-import com.leagueplans.codec.Encoding
 import com.leagueplans.ui.model.common.forest.Forest
 import com.leagueplans.ui.model.common.forest.Forest.Update
 import com.leagueplans.ui.model.plan.{Plan, Step}
@@ -62,12 +61,15 @@ final class PlanDirectory[T : DirectoryHandleLike](underlying: T) {
       .andThen(_.write(plan.steps.nodes.values))
   }
   
-  def fetch(): EventStream[Either[FileSystemError, PlanExport]] =
-    underlying.read[Encoding](metadataFileName).andThen(metadata =>
-      underlying.read[Encoding](settingsFileName).andThen(settings =>
-        underlying.read[Encoding](parentChildMappingsFileName).andThen(mappings =>
+  /** @param includeDamaged whether files that can't be parsed are included, as the bytes they hold.
+    *                       Otherwise, a damaged step is left out, and any other damaged file is a
+    *                       failure. */
+  def fetch(includeDamaged: Boolean): EventStream[Either[FileSystemError, PlanExport]] =
+    EncodedFile.read(underlying, metadataFileName, includeDamaged).andThen(metadata =>
+      EncodedFile.read(underlying, settingsFileName, includeDamaged).andThen(settings =>
+        EncodedFile.read(underlying, parentChildMappingsFileName, includeDamaged).andThen(mappings =>
           acquireStepsDirectory()
-            .andThen(_.fetch())
+            .andThen(_.fetch(includeDamaged))
             .map(_.map(steps => PlanExport(metadata, settings, mappings, steps)))
         )
       )

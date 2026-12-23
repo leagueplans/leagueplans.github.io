@@ -113,18 +113,21 @@ final class DirectoryHandle(underlying: FileSystemDirectoryHandle) {
         liftValue(Right(data))
 
       case None =>
-        getAsyncFileHandle(name)
-          .andThen {
-            case Some(fileHandle) => fileHandle.read()
-            case None => liftValue(Left(FileDoesNotExist(name)))
-          }
-          .map(maybeFileContents =>
-            for {
-              fileContents <- maybeFileContents
-              encoding <- decode[FileEncoding](name, fileContents)
-              data <- decode[T](name, encoding.contents)
-            } yield data
-          )
+        readBytes(name).map(maybeFileContents =>
+          for {
+            fileContents <- maybeFileContents
+            encoding <- decode[FileEncoding](name, fileContents)
+            data <- decode[T](name, encoding.contents)
+          } yield data
+        )
+    }
+
+  /** Everything in the file, exactly as it's stored. Unlike [[read]], this works for a file that's
+    * damaged, but doesn't finish a write that was interrupted. */
+  def readBytes(name: String): EventStream[Either[FileSystemError, Array[Byte]]] =
+    getAsyncFileHandle(name).andThen {
+      case Some(fileHandle) => fileHandle.read()
+      case None => liftValue(Left(FileDoesNotExist(name)))
     }
 
   private def readTmpFile[T : Decoder](name: String): EventStream[Either[FileSystemError, Option[T]]] = {

@@ -1,17 +1,20 @@
 package com.leagueplans.ui.storage.worker
 
+import com.leagueplans.codec.Encoding
 import com.leagueplans.codec.decoding.DecodingFailure
+import com.leagueplans.codec.encoding.Encoder
 import com.leagueplans.codec.parsing.ParsingFailure
 import com.leagueplans.ui.model.common.forest.Forest.Update
 import com.leagueplans.ui.model.common.forest.{Forest, ForestResolver}
-import com.leagueplans.ui.model.plan.{Plan, Step}
+import com.leagueplans.ui.model.plan.{Plan, Step, StepDetails}
 import com.leagueplans.ui.model.player.mode.Armageddon
+import com.leagueplans.ui.storage.ExportedPlanDecoder
 import com.leagueplans.ui.storage.model.errors.{FileSystemError, SubscriptionError, UpdateError}
-import com.leagueplans.ui.storage.model.{LamportTimestamp, PlanID, PlanMetadata, Rename, StepUpdates}
+import com.leagueplans.ui.storage.model.{LamportTimestamp, PlanExport, PlanID, PlanMetadata, Rename, SchemaVersion, StepUpdates}
 import com.leagueplans.ui.storage.worker.StorageProtocol.{ToClient, ToCoordinator, WireUpdate}
 import com.leagueplans.uicommon.utils.airstream.ObservableOps.flatMapConcat
 import com.leagueplans.uicommon.wrappers.locks.Locks
-import com.leagueplans.uicommon.wrappers.opfs.FakeFileSystem
+import com.leagueplans.uicommon.wrappers.opfs.{FakeFileSystem, FileEncoding}
 import com.leagueplans.uicommon.wrappers.opfs.FakeFileSystem.Outcome
 import com.leagueplans.uicommon.wrappers.workers.{MessagePortClient, WorkerScope}
 import com.raquo.airstream.eventbus.EventBus
@@ -22,7 +25,7 @@ import org.scalatest.freespec.AsyncFreeSpec
 import org.scalatest.matchers.should.Matchers
 
 import scala.collection.mutable
-import scala.concurrent.{ExecutionContext, Future}
+import scala.concurrent.{ExecutionContext, Future, Promise}
 import scala.scalajs.js
 import scala.util.Random
 
@@ -130,8 +133,8 @@ final class StorageCoordinatorTest extends AsyncFreeSpec with Matchers with Insp
     (message, reply) match {
       case (ToCoordinator.ListPlans(id), ToClient.Plans(to, _)) => id == to
       case (ToCoordinator.ListPlans(id), ToClient.ListPlansFailed(to, _)) => id == to
-      case (ToCoordinator.Fetch(id, _), ToClient.FetchSucceeded(to, _, _)) => id == to
-      case (ToCoordinator.Fetch(id, _), ToClient.FetchFailed(to, _, _)) => id == to
+      case (ToCoordinator.Fetch(id, _, _), ToClient.FetchSucceeded(to, _, _)) => id == to
+      case (ToCoordinator.Fetch(id, _, _), ToClient.FetchFailed(to, _, _)) => id == to
       case (ToCoordinator.Subscribe(id, _), ToClient.Subscription(to, _, _, _)) => id == to
       case (ToCoordinator.Subscribe(id, _), ToClient.SubscriptionFailed(to, _, _)) => id == to
       case (ToCoordinator.Update(_, lamport, _), ToClient.UpdateSucceeded(_, to)) => lamport == to
@@ -171,7 +174,7 @@ final class StorageCoordinatorTest extends AsyncFreeSpec with Matchers with Insp
             val i = random.nextInt(2)
             val message = random.nextInt(9) match {
               case 0 => ToCoordinator.ListPlans(requestID)
-              case 1 => ToCoordinator.Fetch(requestID, planID)
+              case 1 => ToCoordinator.Fetch(requestID, planID, includeDamaged = random.nextBoolean())
               case 2 | 3 => ToCoordinator.Subscribe(requestID, planID)
               case 4 => ToCoordinator.Unsubscribe(requestID, planID)
               case 5 => ToCoordinator.CancelSubscribe(requestID - 1)
@@ -348,6 +351,167 @@ final class StorageCoordinatorTest extends AsyncFreeSpec with Matchers with Insp
           )
           told shouldEqual List(ToClient.SubscriptionTerminated(planID))
           after should contain theSameElementsAs refusal(planID, first)
+        }
+      }
+    }
+
+    "fetching a plan with a damaged file" - {
+      // Cutting a file short breaks its wrapper. A single byte that isn't an encoding, wrapped as it
+      // should be, breaks what's inside.
+      val cutShort = (contents: Array[Byte]) => contents.dropRight(1)
+      val garbled = (_: Array[Byte]) => FileEncoding(Array[Byte](-1)).encoded.getBytes
+      val emptied = (_: Array[Byte]) => Array.empty[Byte]
+      val damages = List("cut short" -> cutShort, "garbled" -> garbled, "empty" -> emptied)
+
+      val stray = Step.ID.fromString("stray")
+      def stepFile(id: Step.ID): String = s"steps/$id.bin"
+
+      def fetch(files: FakeFileSystem, id: PlanID, includeDamaged: Boolean): Future[Either[FileSystemError, PlanExport]] =
+        Browser(files.open()).ask(Tab(), ToCoordinator.Fetch(1, id, includeDamaged)).map {
+          case List(ToClient.FetchSucceeded(_, _, plan)) => Right(plan)
+          case List(ToClient.FetchFailed(_, _, reason)) => Left(reason)
+          case other => fail(s"Not a reply to a fetch: $other")
+        }
+
+      // Encodings hold arrays, which are only equal to themselves
+      def toBytes(exported: Either[FileSystemError, PlanExport]): Either[FileSystemError, List[Byte]] =
+        exported.map(_.encoded.getBytes.toList)
+
+      def pathOf(files: FakeFileSystem, name: String): String =
+        files.files.keys.find(_.endsWith(s"/$name")).get
+
+      /** The plan's files, with one damaged, and the damaged file's contents */
+      def damaged(name: String, damage: Array[Byte] => Array[Byte]): Future[(FakeFileSystem, PlanID, Array[Byte])] = {
+        val files = FakeFileSystem()
+        create(files).map { id =>
+          files.damage(pathOf(files, name))(damage)
+          (files, id, files.files(pathOf(files, name)))
+        }
+      }
+
+      /** What an update or a copy makes of the plan */
+      def decode(files: FakeFileSystem, id: PlanID): Future[Either[Any, Plan]] =
+        fetch(files, id, includeDamaged = false).flatMap(finish)
+
+      /** What importing a download of the plan gives */
+      def reimport(files: FakeFileSystem, id: PlanID): Future[Either[Any, Plan]] =
+        fetch(files, id, includeDamaged = true).flatMap(finish)
+
+      def finish(fetched: Either[FileSystemError, PlanExport]): Future[Either[Any, Plan]] =
+        fetched match {
+          case Left(error) => Future.successful(Left(error))
+          case Right(exported) =>
+            val decoded = Promise[Either[Any, Plan]]()
+            ExportedPlanDecoder.decode(exported).foreach(result => decoded.success(result.map(_._2)))(using new ManualOwner)
+            decoded.future
+        }
+
+      /** Adds a step's file that the plan's structure doesn't mention, as closing the app while a step
+        * is being added can */
+      def addStray(files: FakeFileSystem, id: PlanID): Future[Unit] = {
+        val tab = Tab()
+        val adding = StepUpdates(List(Update.AddNode(stray, Step(stray, StepDetails("Stray")))))
+        // The app closes just before the structure is written
+        val browser = Browser(files.open((operation, name) =>
+          if (operation == "createWritable" && name.startsWith("step-mappings.bin")) Outcome.Crash else Outcome.Succeed
+        ))
+        for {
+          _ <- browser.ask(tab, ToCoordinator.Subscribe(1, id))
+          _ <- browser.ask(tab, ToCoordinator.Update(id, LamportTimestamp.initial.increment, adding))
+        } yield files.files.keys.exists(_.endsWith(stepFile(stray))) shouldBe true: Unit
+      }
+
+      damages.foreach { (kind, damage) =>
+        s"includes the file's exact bytes if they're asked for, when it's $kind" - {
+          List[(String, String, PlanExport => Encoding)](
+            ("the metadata", "metadata.bin", _.metadata),
+            ("the settings", "settings.bin", _.settings),
+            ("the structure", "step-mappings.bin", _.mappings),
+            ("a step", stepFile(child.id), _.steps(child.id))
+          ).foreach { (description, name, find) =>
+            description in {
+              for {
+                (files, id, contents) <- damaged(name, damage)
+                exported <- fetch(files, id, includeDamaged = true)
+              } yield exported.map(find) match {
+                case Right(Encoding.Len(bytes)) => bytes.toList shouldEqual contents.toList
+                case other => fail(s"Not the file's bytes: $other")
+              }
+            }
+          }
+        }
+
+        s"can't be updated, copied, or imported from a download if the plan needs the file, when it's $kind" in {
+          Future
+            .traverse(List("metadata.bin", "settings.bin", "step-mappings.bin", stepFile(child.id)))(name =>
+              for {
+                (files, id, _) <- damaged(name, damage)
+                decoded <- decode(files, id)
+                reimported <- reimport(files, id)
+              } yield withClue(s"$name: ") {
+                decoded shouldBe a[Left[?, ?]]
+                reimported shouldBe a[Left[?, ?]]
+              }
+            )
+            .map(_ => succeed)
+        }
+      }
+
+      "gives the rest of the plan as it is when the damaged files are included" in {
+        for {
+          (files, id, _) <- damaged(stepFile(child.id), cutShort)
+          whole <- fetch(files, id, includeDamaged = false)
+          exported <- fetch(files, id, includeDamaged = true)
+        } yield toBytes(exported.map(plan => plan.copy(steps = plan.steps - child.id))) shouldEqual toBytes(whole)
+      }
+
+      "changes nothing about a plan with no damage" in {
+        val files = FakeFileSystem()
+        for {
+          id <- create(files)
+          without <- fetch(files, id, includeDamaged = false)
+          including <- fetch(files, id, includeDamaged = true)
+        } yield {
+          without shouldBe a[Right[?, ?]]
+          toBytes(including) shouldEqual toBytes(without)
+        }
+      }
+
+      "can still be copied, or imported from a download, if it's only a step that isn't in the plan" in {
+        val files = FakeFileSystem()
+        for {
+          id <- create(files)
+          _ <- addStray(files, id)
+          _ = files.damage(pathOf(files, stepFile(stray)))(cutShort)
+          exported <- fetch(files, id, includeDamaged = true)
+          decoded <- decode(files, id)
+          reimported <- reimport(files, id)
+        } yield {
+          exported.map(_.steps(stray)) should matchPattern { case Right(_: Encoding.Len) => }
+          decoded shouldEqual Right(plan)
+          reimported shouldEqual Right(plan)
+        }
+      }
+
+      "can still be updated from an older version, or imported from a download, if it's only a step that isn't in the plan" in {
+        val files = FakeFileSystem()
+        def write[T : Encoder](name: String, contents: T): Unit =
+          files.damage(pathOf(files, name))(_ => FileEncoding(contents.encoded.getBytes).encoded.getBytes)
+        // In V10, a step's repetitions were only ever a number
+        def writeStep(step: Step): Unit =
+          write(stepFile(step.id), (step.details.description, List.empty[Encoding], List.empty[Encoding], 1, step.duration))
+
+        for {
+          id <- create(files)
+          _ <- addStray(files, id)
+          _ = write("metadata.bin", PlanMetadata(plan.name, new js.Date(0), SchemaVersion.V10))
+          _ = List(parent, child).foreach(writeStep)
+          _ = files.damage(pathOf(files, stepFile(stray)))(cutShort)
+          decoded <- decode(files, id)
+          reimported <- reimport(files, id)
+        } yield {
+          decoded shouldEqual Right(plan)
+          reimported shouldEqual Right(plan)
         }
       }
     }
