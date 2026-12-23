@@ -109,6 +109,11 @@ final class ItemEffectsTest extends AnyFreeSpec with Matchers {
       ItemEffects.count(AddItem(lobster.id, ItemChange.Fill, Kind.Inventory, note = false), before, items) shouldBe 3
     }
 
+    "has no free slots when more items are held than an Int can count" in {
+      val before = player(((Kind.Inventory, lobster, false), Int.MaxValue), ((Kind.Inventory, scimitar, false), Int.MaxValue))
+      ItemEffects.freeInventorySlots(before, items) shouldBe 0
+    }
+
     "can't fill with a stackable item, which has no limit" in {
       ItemEffects.count(AddItem(coins.id, ItemChange.Fill, Kind.Inventory, note = false), player(), items) shouldBe 0
     }

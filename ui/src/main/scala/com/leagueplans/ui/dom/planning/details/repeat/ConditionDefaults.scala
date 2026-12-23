@@ -74,14 +74,16 @@ object ConditionDefaults {
 
   /** As many as fill the inventory, for an item that takes a slot each. A stack can grow without
     * limit, so for one of those, and elsewhere than the inventory, it's the next round thousand that's at
-    * least 600 more than are held. */
+    * least 600 more than are held. Never more than a stack can hold. */
   private def suggestedAmount(item: Item, where: ItemLocation, forms: ItemForms, player: Player, items: Item.ID => Item): Int = {
     val noted = forms == ItemForms.Noted
-    val held = places(where).map(player.get(_).count(item.id, noted)).sum
-    if (where == ItemLocation.Inventory && !item.stackable && !noted)
-      held + ItemEffects.freeInventorySlots(player, items)
-    else
-      (held + 600 + 999) / 1000 * 1000
+    val held = places(where).map(player.get(_).count(item.id, noted).toLong).sum
+    val suggested =
+      if (where == ItemLocation.Inventory && !item.stackable && !noted)
+        held + ItemEffects.freeInventorySlots(player, items)
+      else
+        (held + 600 + 999) / 1000 * 1000
+    math.min(suggested, Int.MaxValue).toInt
   }
 
   private def places(where: ItemLocation): List[Depository.Kind] =
