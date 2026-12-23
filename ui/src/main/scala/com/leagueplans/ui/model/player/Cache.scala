@@ -43,7 +43,11 @@ object Cache {
         DataUrls.leagueTasks,
         DataUrls.gridTiles
       )
-    ).toFuture.flatMap(load).toJSPromise
+    ).toFuture
+      .flatMap(load)
+      // The import fails if its script can't be fetched
+      .recover { case error => Left(("game data", error)) }
+      .toJSPromise
 
   private def load(urls: DataUrls): Future[Either[(String, Throwable), Cache]] = {
     // Started together, so that they download in parallel
