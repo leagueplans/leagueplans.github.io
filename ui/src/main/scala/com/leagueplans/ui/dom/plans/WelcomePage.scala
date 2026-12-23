@@ -75,6 +75,16 @@ object WelcomePage {
   def suggestedName(mode: Mode): String =
     s"My ${shortName(mode)} route"
 
+  /** What the import card says about the chosen file. One that has been read stays chosen after its
+    * import fails, when the card is ready for another. */
+  def importPrompt(selection: Selection, isImporting: Boolean): String =
+    (selection, isImporting) match {
+      case (Selection.Reading(file), _) => s"Reading ${file.name}…"
+      case (Selection.Readable(file, _), true) => s"Importing ${file.name}…"
+      case (_, true) => "Importing…"
+      case (_, false) => "Drop it here"
+    }
+
   /** @param cache the game data, which the animation of how the planner works is drawn from once it's read
     * @param onStart called when the user makes or imports a plan from here
     */
@@ -356,12 +366,7 @@ object WelcomePage {
         ),
         L.div(
           L.cls(Styles.dropTitle),
-          L.text <-- Signal.combine(selection, isImporting).map {
-            case (Selection.Reading(file), _) => s"Reading ${file.name}…"
-            case (Selection.Readable(file, _), _) => s"Importing ${file.name}…"
-            case (_, true) => "Importing…"
-            case _ => "Drop it here"
-          }
+          L.text <-- Signal.combine(selection, isImporting).map(importPrompt(_, _))
         ),
         L.div(L.cls(Styles.hint), "A .plan or .plan.gz file, from a friend or another browser"),
         Button(_.handled --> Observer[Unit](_ => input.ref.click())).amend(
