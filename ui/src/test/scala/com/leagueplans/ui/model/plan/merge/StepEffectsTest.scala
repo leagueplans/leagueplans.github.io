@@ -22,16 +22,18 @@ final class StepEffectsTest extends AnyFreeSpec with Matchers {
   private val dagger = Item.ID(5)
   private val shield = Item.ID(6)
   private val greatsword = Item.ID(7)
+  private val bolts = Item.ID(8)
 
   private val wornAs: Map[Item.ID, EquipmentType] = Map(
     sword -> EquipmentType.Weapon,
     dagger -> EquipmentType.Weapon,
     shield -> EquipmentType.Shield,
-    greatsword -> EquipmentType.TwoHanded
+    greatsword -> EquipmentType.TwoHanded,
+    bolts -> EquipmentType.Ammo
   )
 
   private val items: Map[Item.ID, Item] =
-    (List(logs -> false, lobster -> false, arrows -> true, BankSpace.coins -> true) ++ wornAs.keys.map(_ -> false)).map((id, stackable) =>
+    (List(logs -> false, lobster -> false, arrows -> true, BankSpace.coins -> true) ++ wornAs.keys.map(id => id -> (id == bolts))).map((id, stackable) =>
       id -> Item(
         id,
         gameID = None,
@@ -84,6 +86,11 @@ final class StepEffectsTest extends AnyFreeSpec with Matchers {
       merged(add(ItemChange.By(5)), add(ItemChange.By(-5))) shouldBe List.empty
     }
 
+    "keeps noted and unnoted items apart" in {
+      val addNoted = AddItem(logs, ItemChange.By(3), Kind.Inventory, note = true)
+      merged(add(ItemChange.By(2)), addNoted) shouldBe List(add(ItemChange.By(2)), addNoted)
+    }
+
     "lets a move of everything take the place of earlier moves between the same places, either way" in {
       merged(withdraw(Exact(2)), withdraw(Max)) shouldBe List(withdraw(Max))
       merged(withdraw(Exact(5)), bank(Max)) shouldBe List(bank(Max))
@@ -117,6 +124,15 @@ final class StepEffectsTest extends AnyFreeSpec with Matchers {
       merged(add(ItemChange.By(2)), add(ItemChange.Fill)) shouldBe List(add(ItemChange.Fill))
       merged(add(ItemChange.Fill), add(ItemChange.By(2))) shouldBe List(add(ItemChange.By(2)))
       merged(add(ItemChange.Empty), add(ItemChange.By(-4))) shouldBe List(add(ItemChange.By(-4)))
+    }
+
+    "keeps an addition after emptying a place, which leaves only what's added" in {
+      merged(add(ItemChange.Empty), add(ItemChange.By(4))) shouldBe List(add(ItemChange.Empty), add(ItemChange.By(4)))
+    }
+
+    "puts what stands in for an earlier effect where that was, if what came between needs the space it frees" in {
+      val addLobsters = add(ItemChange.By(3), lobster)
+      merged(bank(Exact(3)), addLobsters, bank(Max)) shouldBe List(bank(Max), addLobsters)
     }
 
     "doesn't merge past an effect the later one depends on" - {
@@ -163,6 +179,11 @@ final class StepEffectsTest extends AnyFreeSpec with Matchers {
     "keeps one equip of an unstackable item equipped twice, as the second swaps it for itself" in {
       val equip = move(sword, Exact(1), Kind.Inventory, EquipmentSlot.Weapon)
       merged(equip, equip) shouldBe List(equip)
+    }
+
+    "adds up a stackable item equipped twice" in {
+      val equip = move(bolts, Exact(1), Kind.Inventory, EquipmentSlot.Ammo)
+      merged(equip, equip) shouldBe List(move(bolts, Exact(2), Kind.Inventory, EquipmentSlot.Ammo))
     }
 
     "merges equipping and unequipping into what equipping took off" - {
@@ -214,6 +235,8 @@ final class StepEffectsTest extends AnyFreeSpec with Matchers {
       // Deleting what separated a fill from an exact addition doesn't replace the fill
       StepEffects.reconcile(EffectList(List(add(ItemChange.Fill), add(ItemChange.By(2)))), playerAtStart = None, items).underlying shouldBe
         List(add(ItemChange.Fill), add(ItemChange.By(2)))
+      StepEffects.reconcile(EffectList(List(withdraw(Max), withdraw(Exact(2)))), playerAtStart = None, items).underlying shouldBe
+        List(withdraw(Max), withdraw(Exact(2)))
       StepEffects.reconcile(EffectList(List(withdraw(Exact(2)), removeLobsters, withdraw(Exact(3)))), playerAtStart = None, items).underlying shouldBe
         List(withdraw(Exact(2)), removeLobsters, withdraw(Exact(3)))
     }
@@ -296,8 +319,19 @@ final class StepEffectsTest extends AnyFreeSpec with Matchers {
         added(player((Kind.Bank, arrows) -> 100, (EquipmentSlot.Ammo, arrows) -> 5), equip, unequip) shouldBe List(unequip)
       }
 
-      "but keeps an effect that comes to nothing when it's added on its own" in {
+      "whichever kind of effect it is" in {
+        added(player(), add(ItemChange.By(3)), add(ItemChange.Empty)) shouldBe empty
+        added(player((Kind.Bank, logs) -> 5), withdraw(Exact(5)), DepositAll(DepositSource.Inventory)) shouldBe empty
+      }
+
+      "but keeps what comes to something only because of an earlier effect" in {
+        added(player(), add(ItemChange.By(5)), bank(Exact(2)), bank(Max)) shouldBe List(add(ItemChange.By(5)), bank(Max))
+      }
+
+      "but keeps an effect that comes to nothing when it's added on its own, even if it's repeated" in {
         added(player(), unequip) shouldBe List(unequip)
+        val deposit = DepositAll(DepositSource.Inventory)
+        added(player(), deposit, deposit) shouldBe List(deposit)
       }
 
       "when reconciled, but not what was already there, nor without the player at the start" in {
