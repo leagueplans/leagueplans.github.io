@@ -50,20 +50,23 @@ object StepHeader {
       L.div(
         L.cls(Styles.title),
         isFocusedSignal.changes.filterNot(identity) --> draggableObserver,
-        L.child <-- isFocusedSignal.splitBoolean(
-          whenTrue = _ => toDragIcon(draggableObserver, tooltip),
-          whenFalse = _ => L.emptyNode
-        ),
-        L.child.maybe <-- Signal.combine(isCompletedSignal, hasErrorsSignal).distinct.map(toStateIcon),
-        L.child.maybe <-- stepSignal.map(_.repetitions).distinct.map {
-          case Repetitions.Fixed(count) =>
-            Option.when(count > 1)(toRepetitionsBadge(count, tooltip))
-          case Repetitions.Until(condition, _) =>
-            Some(toLoopBadge(condition, loops.get(stepSignal), items, tooltip))
-        },
-        L.p(
-          L.cls(Styles.description),
-          L.text <-- stepSignal.map(_.description)
+        L.div(
+          L.cls(Styles.main),
+          L.child <-- isFocusedSignal.splitBoolean(
+            whenTrue = _ => toDragIcon(draggableObserver, tooltip),
+            whenFalse = _ => L.emptyNode
+          ),
+          L.child.maybe <-- Signal.combine(isCompletedSignal, hasErrorsSignal).distinct.map(toStateIcon),
+          L.child.maybe <-- stepSignal.map(_.repetitions).distinct.map {
+            case Repetitions.Fixed(count) =>
+              Option.when(count > 1)(toRepetitionsBadge(count, tooltip))
+            case Repetitions.Until(condition, _) =>
+              Some(toLoopBadge(condition, loops.get(stepSignal), items, tooltip))
+          },
+          L.p(
+            L.cls(Styles.description),
+            L.text <-- stepSignal.map(_.description)
+          )
         ),
         L.child.maybe <-- toTimingInfo(stepID, timings)
       )
@@ -75,6 +78,7 @@ object StepHeader {
     val substepsToggleIcon: String = js.native
     val substepsToggle: String = js.native
     val title: String = js.native
+    val main: String = js.native
     val dragIcon: String = js.native
     val errorIcon: String = js.native
     val completeIcon: String = js.native
