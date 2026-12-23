@@ -49,10 +49,13 @@ object AutomaticReviewReport {
     ).flatten.mkString("", "\n\n", "\n")
 
   private def summary(review: AutomaticReview, preview: ApplyPreview): String =
-    s"""## Item changes
-       || Added | Moved | Changed | Redrawn icons | Left for a person |
-       ||---|---|---|---|---|
-       || ${preview.newItems.size} | ${preview.moves.size} | ${preview.acceptedModifications} | ${preview.reimaged} | ${review.kept.size + review.heldBack.size} |""".stripMargin
+    // Not a multi-line string, which would have whatever line endings Git checked this file out with
+    List(
+      "## Item changes",
+      "| Added | Moved | Changed | Redrawn icons | Left for a person |",
+      "|---|---|---|---|---|",
+      s"| ${preview.newItems.size} | ${preview.moves.size} | ${preview.acceptedModifications} | ${preview.reimaged} | ${review.kept.size + review.heldBack.size} |"
+    ).mkString("\n")
 
   private def section(title: String, explanation: String, lines: List[String]): Option[String] =
     Option.when(lines.nonEmpty) {
