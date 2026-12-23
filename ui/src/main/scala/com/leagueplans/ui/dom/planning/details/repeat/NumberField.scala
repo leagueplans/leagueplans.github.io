@@ -40,11 +40,11 @@ final class NumberField[T](
       _.filterNot(text => blank.nonEmpty && text.trim.isEmpty).flatMap(text => parse(text).left.toOption)
     ).distinct
 
-  def input(label: String, inputMode: String, autofocus: Boolean): L.Input =
+  def input(label: Signal[String], inputMode: String, autofocus: Boolean): L.Input =
     L.input(
       L.typ("text"),
       L.inputMode(inputMode),
-      L.aria.label(label),
+      L.aria.label <-- label,
       SelectOnClick(),
       L.placeholder <-- placeholder,
       L.value <-- Signal.combine(typed.signal, saved).map((typed, saved) => typed.getOrElse(saved)),

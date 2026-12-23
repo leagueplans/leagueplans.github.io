@@ -54,13 +54,7 @@ object ConditionRow {
     def change(f: Leaf => StopCondition): Unit = onChange.onNext(ConditionFields.asLeaf(f(current)))
 
     val numberInput = number.input(
-      label = initial match {
-        case SkillReaches(_, _: ExpTarget.AtLevel, _) => "Level"
-        case _: SkillReaches => "Xp"
-        case _: ItemCount => "Amount"
-        case _: StopCondition.FreeInventorySlots => "Free slots"
-        case _: StopCondition.TimeElapsed => "Time"
-      },
+      label = leaf.map(numberLabel).distinct,
       inputMode = if (initial.isInstanceOf[StopCondition.TimeElapsed]) "text" else "numeric",
       autofocus = isDraft
     ).amend(L.cls(Styles.number), L.when(initial.isInstanceOf[StopCondition.TimeElapsed])(L.cls(Styles.wide)))
@@ -171,12 +165,6 @@ object ConditionRow {
           )
       }
 
-    val hint = initial match {
-      case _: SkillReaches => "Type a level to add this"
-      case _: StopCondition.TimeElapsed => "Type a time to add this"
-      case _ => "Type an amount to add this"
-    }
-
     L.div(
       L.cls(Styles.condition),
       leaf --> (leaf => current = leaf),
@@ -191,7 +179,7 @@ object ConditionRow {
       ),
       L.child <-- number.error.map {
         case Some(error) => L.p(L.cls(Styles.error), error)
-        case None if isDraft => L.p(L.cls(Styles.pending), hint)
+        case None if isDraft => L.p(L.cls(Styles.pending), L.text <-- leaf.map(draftHint).distinct)
         case None => L.emptyNode
       }
     )
@@ -229,7 +217,7 @@ object ConditionRow {
         line(
           L.span(L.cls(Styles.or), "Or"),
           "stop after at most",
-          number.input("Most times", "numeric", autofocus = isDraft).amend(L.cls(Styles.number), L.cls(Styles.wide)),
+          number.input(Signal.fromValue("Most times"), "numeric", autofocus = isDraft).amend(L.cls(Styles.number), L.cls(Styles.wide)),
           "times",
           removeButton("Remove the limit", number, onRemove)
         )
@@ -241,6 +229,25 @@ object ConditionRow {
       }
     )
   }
+
+  /** The name of the box for a condition's number, for screen readers */
+  private def numberLabel(leaf: Leaf): String =
+    leaf match {
+      case SkillReaches(_, _: ExpTarget.AtLevel, _) => "Level"
+      case SkillReaches(_, _: ExpTarget.AtExp, _) => "Xp"
+      case _: ItemCount => "Amount"
+      case _: StopCondition.FreeInventorySlots => "Free slots"
+      case _: StopCondition.TimeElapsed => "Time"
+    }
+
+  /** What a draft is waiting for */
+  private def draftHint(leaf: Leaf): String =
+    leaf match {
+      case SkillReaches(_, _: ExpTarget.AtLevel, _) => "Type a level to add this"
+      case SkillReaches(_, _: ExpTarget.AtExp, _) => "Type an amount of xp to add this"
+      case _: StopCondition.TimeElapsed => "Type a time to add this"
+      case _: ItemCount | _: StopCondition.FreeInventorySlots => "Type an amount to add this"
+    }
 
   private def removeButton(label: String, number: NumberField[?], onRemove: () => Unit): L.Button =
     L.button(
