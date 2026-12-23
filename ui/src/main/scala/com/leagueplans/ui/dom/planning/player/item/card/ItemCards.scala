@@ -84,17 +84,25 @@ final class ItemCards(
     tooltip.close()
     popover.open(
       anchor,
-      ItemCard(holding, initialAmount(holding), runner, requirementObserver, cache, undoToasts, tooltip, () => popover.close()),
+      ItemCard(holding, ItemCards.initialAmount(holding, transferSettings.now().quantity), runner, requirementObserver, cache, undoToasts, tooltip, () => popover.close()),
       boundary()
     )
   }
 
+  private def isActivation(event: KeyboardEvent): Boolean =
+    event.key == "Enter" || event.key == " "
+}
+
+object ItemCards {
   /** A bank stack's card starts on the bank's quantity setting. An inventory stack that's a single
-    * item, as unnoted unstackable items are, starts on 1. Other cards start on the whole stack. */
-  private def initialAmount(holding: Holding): String =
+    * item, as unnoted unstackable items are, starts on 1. Other cards start on the whole stack.
+    *
+    * @param bankQuantity the bank's quantity setting
+    */
+  private[card] def initialAmount(holding: Holding, bankQuantity: ItemTransfer.Quantity): String =
     holding.place match {
       case Kind.Bank =>
-        transferSettings.now().quantity match {
+        bankQuantity match {
           case ItemTransfer.Quantity.One => "1"
           case ItemTransfer.Quantity.Five => "5"
           case ItemTransfer.Quantity.Ten => "10"
@@ -105,11 +113,6 @@ final class ItemCards(
       case _ => "Max"
     }
 
-  private def isActivation(event: KeyboardEvent): Boolean =
-    event.key == "Enter" || event.key == " "
-}
-
-object ItemCards {
   @js.native @JSImport("/styles/planning/player/item/card/itemCards.module.css", JSImport.Default)
   private object Styles extends js.Object {
     val trigger: String = js.native
