@@ -6,8 +6,8 @@ import com.leagueplans.ui.model.common.forest.Forest
 import com.leagueplans.ui.model.plan.Plan
 import com.leagueplans.ui.model.player.mode.Armageddon
 import com.leagueplans.ui.model.status.StatusTracker.Status
-import com.leagueplans.ui.storage.model.errors.SubscriptionError
-import com.leagueplans.ui.storage.model.{LamportTimestamp, LoadProgress, PlanID}
+import com.leagueplans.ui.storage.model.errors.{DeletionError, FileSystemError, SubscriptionError, UpdateError}
+import com.leagueplans.ui.storage.model.{LamportTimestamp, LoadProgress, PlanID, PlanMetadata}
 import com.leagueplans.ui.storage.worker.StorageProtocol.{ToClient, ToCoordinator}
 import com.leagueplans.uicommon.wrappers.workers.MessagePortClient
 import com.raquo.airstream.ownership.ManualOwner
@@ -15,6 +15,7 @@ import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should.Matchers
 
 import scala.collection.mutable
+import scala.scalajs.js
 
 final class StorageClientTest extends AnyFreeSpec with Matchers {
   private val planID = PlanID.fromString("plan")
@@ -47,7 +48,47 @@ final class StorageClientTest extends AnyFreeSpec with Matchers {
     f(new StorageClient(coordinator), coordinator): Unit
   }
 
+  /** What's written to the console as errors while `f` runs */
+  private def errorsLoggedBy(f: => Unit): List[String] = {
+    val console = js.Dynamic.global.console
+    val original = console.error
+    val logged = mutable.ListBuffer.empty[String]
+    val record: js.Function1[js.Any, Unit] = message => logged += message.toString: Unit
+    console.error = record
+    try f
+    finally console.error = original
+    logged.toList
+  }
+
   "StorageClient" - {
+    "records each failure in the page's console, with what was being done, the plan, and the detail" in test { (client, coordinator) =>
+      val error = FileSystemError.Damaged("settings.bin: No data")
+      client.delete(planID)
+      client.create(PlanMetadata(plan.name), plan)
+      client.refreshPlans()
+      client.subscribe(planID)
+      val requests = coordinator.sent.toList
+
+      errorsLoggedBy {
+        requests.foreach {
+          case ToCoordinator.Delete(id, _) => coordinator.reply(ToClient.DeleteFailed(id, planID, DeletionError.FileSystem(error)))
+          case ToCoordinator.Create(id, _, _) => coordinator.reply(ToClient.CreateFailed(id, error))
+          case ToCoordinator.Subscribe(id, _) => coordinator.reply(ToClient.SubscriptionFailed(id, planID, SubscriptionError.FileSystem(error)))
+          case _ => ()
+        }
+        requests.collectFirst { case ToCoordinator.ListPlans(id) => id }.foreach(id => coordinator.reply(ToClient.ListPlansFailed(id, error)))
+        coordinator.reply(ToClient.FetchFailed(requestID = 0, planID, error))
+        coordinator.reply(ToClient.UpdateFailed(planID, LamportTimestamp.initial, UpdateError.FileSystem(error)))
+      } should contain theSameElementsAs List(
+        "Couldn't read all of plan [plan]: settings.bin: No data",
+        "Couldn't delete plan [plan]: settings.bin: No data",
+        "Couldn't save a new plan: settings.bin: No data",
+        "Couldn't list plans: settings.bin: No data",
+        "Couldn't open plan [plan]: settings.bin: No data",
+        "Couldn't save a change to plan [plan]: settings.bin: No data"
+      )
+    }
+
     "subscribe" - {
       "reports progress as the coordinator sends it" in test { (client, coordinator) =>
         val owner = new ManualOwner

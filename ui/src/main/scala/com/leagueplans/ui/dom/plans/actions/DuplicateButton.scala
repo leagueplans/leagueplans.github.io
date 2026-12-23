@@ -6,7 +6,7 @@ import com.leagueplans.ui.model.plan.Plan
 import com.leagueplans.ui.storage.ExportedPlanDecoder
 import com.leagueplans.ui.storage.local.PlanLocalStorage
 import com.leagueplans.ui.storage.migrations.MigrationError
-import com.leagueplans.ui.storage.model.errors.FileSystemError
+import com.leagueplans.ui.storage.model.errors.{FileSystemError, StoredPlanError}
 import com.leagueplans.ui.storage.model.{PlanID, PlanMetadata}
 import com.leagueplans.uicommon.dom.ToastHub
 import com.leagueplans.uicommon.utils.airstream.EventStreamOps.andThen
@@ -44,16 +44,8 @@ object DuplicateButton {
         case Right((_, plan)) =>
           report(id, manager.create(PlanMetadata(copyName), plan.copy(name = copyName)), toastPublisher)
 
-        case Left(error: DecodingFailure) =>
-          fail(error.getMessage, toastPublisher)
-          EventStream.fromValue(())
-
-        case Left(error: MigrationError) =>
-          fail(error.message, toastPublisher)
-          EventStream.fromValue(())
-
-        case Left(error: FileSystemError) =>
-          fail(error.message, toastPublisher)
+        case Left(error) =>
+          fail(StoredPlanError.copying(error, id).message, toastPublisher)
           EventStream.fromValue(())
       }
 

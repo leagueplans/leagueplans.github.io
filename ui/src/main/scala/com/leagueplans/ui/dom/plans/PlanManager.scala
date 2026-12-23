@@ -8,7 +8,7 @@ import com.leagueplans.ui.storage.ExportedPlanDecoder
 import com.leagueplans.ui.storage.client.{PendingSubscription, PlanSubscription, StorageClient}
 import com.leagueplans.ui.storage.local.{LocalStorage, PlanLocalStorage}
 import com.leagueplans.ui.storage.migrations.MigrationError
-import com.leagueplans.ui.storage.model.errors.{FileSystemError, SubscriptionError}
+import com.leagueplans.ui.storage.model.errors.{FileSystemError, StoredPlanError, SubscriptionError}
 import com.leagueplans.ui.storage.model.{LoadProgress, PlanID, PlanMetadata, SchemaVersion}
 import com.leagueplans.uicommon.dom.ToastHub
 import com.leagueplans.uicommon.utils.airstream.EventStreamOps.andThen
@@ -279,8 +279,9 @@ final class PlanManager(val storage: StorageClient, val toasts: ToastHub.Publish
       val latest = updates.remove(oldID).getOrElse(request)
       result match {
         case Left(error) =>
+          val problem = StoredPlanError.updating(error, oldID)
           if (latest == currentRequest)
-            stateVar.set(State.Picker(Some(Notice.Problem(s"Couldn't update “${metadata.name}”", describe(error)))))
+            stateVar.set(State.Picker(Some(Notice.Problem(s"Couldn't update “${metadata.name}”", problem.message))))
 
         case Right(newID) =>
           PlanLocalStorage.move(oldID, newID)
@@ -324,13 +325,6 @@ final class PlanManager(val storage: StorageClient, val toasts: ToastHub.Publish
     if (!taken.contains(name)) name
     else LazyList.from(2).map(n => s"$name ($n)").find(!taken.contains(_)).get
   }
-
-  private def describe(error: DecodingFailure | MigrationError | FileSystemError): String =
-    error match {
-      case failure: DecodingFailure => failure.getMessage
-      case migration: MigrationError => migration.message
-      case fileSystem: FileSystemError => fileSystem.message
-    }
 
   /** Calls `f` with the signal's first defined value, then stops listening */
   private def whenDone[T](signal: Signal[Option[T]])(f: T => Unit): Unit = {

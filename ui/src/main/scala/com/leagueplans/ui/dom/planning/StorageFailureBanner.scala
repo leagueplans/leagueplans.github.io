@@ -18,7 +18,7 @@ object StorageFailureBanner {
       FreeSolid.faCircleExclamation,
       "Lost connection with the file system. Changes to this plan can't be saved.",
       "Reload the page to reconnect. Changes made since the connection was lost won't be kept." +
-        s" Cause: $cause"
+        s" $cause"
     )
 
   // Nothing has gone wrong here, so this is styled as a warning rather than an error
