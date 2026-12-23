@@ -107,6 +107,18 @@ final class AutomaticApplierTest extends AnyFreeSpec with Matchers {
       }
     }
 
+    "writes a line for each item" in {
+      val changeset = ItemChangeset.empty.copy(added = List(key(20) -> item("Chisel", 400, 1)))
+
+      test(changeset, 20 -> "1.png") { root =>
+        AutomaticApplier(root)
+        List(ItemFiles.accepted, ItemFiles.appItems).foreach(file =>
+          read(root, file).linesIterator.count(_.contains("\"name\"")) shouldBe 4
+        )
+        succeed
+      }
+    }
+
     "marks the changeset as applied when nothing is left for a person" in {
       val changeset = ItemChangeset.empty.copy(added = List(key(20) -> item("Chisel", 400, 1)))
 

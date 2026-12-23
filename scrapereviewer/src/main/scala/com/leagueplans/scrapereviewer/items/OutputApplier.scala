@@ -1,9 +1,8 @@
 package com.leagueplans.scrapereviewer.items
 
 import com.leagueplans.common.model.{Item, ItemChangeset}
-import com.leagueplans.scrapeapplier.items.{ItemFiles, OutputResolver}
+import com.leagueplans.scrapeapplier.items.{ItemFiles, LinePerEntryPrinter, OutputResolver}
 import com.leagueplans.scrapereviewer.filesystem.PickedDirectory
-import io.circe.syntax.EncoderOps
 import org.scalajs.macrotaskexecutor.MacrotaskExecutor.Implicits.global
 
 import scala.concurrent.Future
@@ -47,8 +46,8 @@ object OutputApplier {
       }
       _ = report("Writing data files…")
       _ <- writeMigrations(root, resolution.migrations)
-      _ <- root.writeText(resolution.items.asJson.noSpaces, ItemFiles.appItems*)
-      _ <- root.writeText(resolution.accepted.asJson.noSpaces, ItemFiles.accepted*)
+      _ <- root.writeText(LinePerEntryPrinter.print(resolution.items), ItemFiles.appItems*)
+      _ <- root.writeText(LinePerEntryPrinter.print(resolution.accepted), ItemFiles.accepted*)
       _ <- ReviewInputs.markApplied(root)
     } yield ()
   }
