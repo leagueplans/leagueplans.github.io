@@ -1,7 +1,8 @@
 package com.leagueplans.scrapeapplier.items
 
 import cats.data.NonEmptyList
-import com.leagueplans.common.model.{AcceptedItems, InfoboxKey, Item, ItemChangeset, ItemData}
+import com.leagueplans.common.model.AcceptedItems.Retirement
+import com.leagueplans.common.model.{AcceptedItems, InfoboxKey, Item, ItemChangeset, ItemData, RetiredItem}
 import com.leagueplans.scrapeapplier.items.ReviewDecisions.Removal
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should.Matchers
@@ -34,9 +35,10 @@ final class OutputResolverTest extends AnyFreeSpec with Matchers {
 
   private def resolve(
     changeset: ItemChangeset,
-    decisions: ReviewDecisions = ReviewDecisions(Map.empty, Set.empty)
+    decisions: ReviewDecisions = ReviewDecisions(Map.empty, Set.empty),
+    retired: Map[Item.ID, Retirement] = Map.empty
   ): OutputResolver.Resolution =
-    OutputResolver.resolve(changeset, idMap, baseline, decisions)
+    OutputResolver.resolve(changeset, idMap, baseline, retired, decisions)
 
   "OutputResolver" - {
     "when nothing changed" - {
@@ -47,7 +49,7 @@ final class OutputResolverTest extends AnyFreeSpec with Matchers {
         resolution.idMap shouldBe idMap
         resolution.imagesToCopy shouldBe empty
         resolution.imagesToDelete shouldBe empty
-        resolution.migrations shouldBe empty
+        resolution.retired shouldBe empty
       }
 
       "builds items addressed by ID rather than by wiki page" in {
@@ -60,7 +62,7 @@ final class OutputResolverTest extends AnyFreeSpec with Matchers {
 
       "saves each accepted item with its ID" in {
         resolve(ItemChangeset.empty).accepted shouldBe
-          AcceptedItems(nextID = 12, Vector((key(1), Item.ID(10), bucket), (key(2), Item.ID(11), spade)))
+          AcceptedItems(nextID = 12, Vector((key(1), Item.ID(10), bucket), (key(2), Item.ID(11), spade)), retired = Map.empty)
       }
     }
 
@@ -76,7 +78,8 @@ final class OutputResolverTest extends AnyFreeSpec with Matchers {
         resolve(changeset).accepted shouldBe
           AcceptedItems(
             nextID = 13,
-            Vector((key(1), Item.ID(10), bucket), (key(2), Item.ID(11), spade), (key(3), Item.ID(12), shears))
+            Vector((key(1), Item.ID(10), bucket), (key(2), Item.ID(11), spade), (key(3), Item.ID(12), shears)),
+            retired = Map.empty
           )
       }
 
@@ -118,8 +121,8 @@ final class OutputResolverTest extends AnyFreeSpec with Matchers {
         resolve(changeset, decisions).idMap.nextID shouldBe 12
       }
 
-      "needs no migration, since no plan's item changed" in {
-        resolve(changeset, decisions).migrations shouldBe empty
+      "retires nothing, since no plan's item changed" in {
+        resolve(changeset, decisions).retired shouldBe empty
       }
 
       "promotes the images to the inherited ID" in {
@@ -137,9 +140,23 @@ final class OutputResolverTest extends AnyFreeSpec with Matchers {
       val decisions =
         ReviewDecisions(Map(key(1) -> Some(Removal.MergedInto(Item.ID(11)))), Set.empty)
 
-      "records a migration from the retired ID to the survivor" in {
-        resolve(changeset, decisions).migrations shouldBe
-          List(OutputResolver.Migration(Item.ID(10), Item.ID(11), "Bucket"))
+      "records which item it became" in {
+        val resolution = resolve(changeset, decisions)
+
+        resolution.accepted.retired shouldBe Map(Item.ID(10) -> Retirement.MergedInto(Item.ID(11)))
+        resolution.retiredItems shouldBe Vector(RetiredItem.MergedInto(Item.ID(10), into = Item.ID(11)))
+      }
+
+      "points earlier merges into it at the item it became" in {
+        val retired =
+          Map(
+            Item.ID(3) -> Retirement.MergedInto(Item.ID(10)),
+            Item.ID(4) -> Retirement.MergedInto(Item.ID(11)),
+            Item.ID(5) -> Retirement.Gone(key(9), spade)
+          )
+
+        resolve(changeset, decisions, retired).retired shouldBe
+          retired + (Item.ID(3) -> Retirement.MergedInto(Item.ID(11))) + (Item.ID(10) -> Retirement.MergedInto(Item.ID(11)))
       }
 
       "retires the ID without freeing it for reuse" in {
@@ -185,8 +202,7 @@ final class OutputResolverTest extends AnyFreeSpec with Matchers {
       }
 
       "points plans using the merged item at the survivor" in {
-        resolve(changeset, decisions).migrations shouldBe
-          List(OutputResolver.Migration(Item.ID(10), Item.ID(11), "Bucket"))
+        resolve(changeset, decisions).retired shouldBe Map(Item.ID(10) -> Retirement.MergedInto(Item.ID(11)))
       }
 
       "passes the preview's checks" in {
@@ -203,8 +219,21 @@ final class OutputResolverTest extends AnyFreeSpec with Matchers {
         resolve(changeset, decisions).baseline.map(_._1) should not contain key(1)
       }
 
-      "records no migration, since there is nothing to point at" in {
-        resolve(changeset, decisions).migrations shouldBe empty
+      "keeps its last data, for plans that still have it" in {
+        val resolution = resolve(changeset, decisions)
+
+        resolution.accepted.retired shouldBe Map(Item.ID(10) -> Retirement.Gone(key(1), bucket))
+        resolution.retiredItems shouldBe resolve(ItemChangeset.empty).items.filter(_.id == Item.ID(10)).map(RetiredItem.Gone(_))
+      }
+
+      "keeps its images" in {
+        resolve(changeset, decisions).imagesToDelete shouldBe empty
+      }
+
+      "leaves earlier merges into it as they were" in {
+        val retired = Map(Item.ID(3) -> Retirement.MergedInto(Item.ID(10)))
+
+        resolve(changeset, decisions, retired).retired shouldBe retired + (Item.ID(10) -> Retirement.Gone(key(1), bucket))
       }
 
       // A later item taking this ID would silently repoint every plan still using it.
@@ -237,8 +266,8 @@ final class OutputResolverTest extends AnyFreeSpec with Matchers {
         resolve(changeset, decisions).imagesToCopy shouldBe empty
       }
 
-      "records no migration" in {
-        resolve(changeset, decisions).migrations shouldBe empty
+      "retires nothing" in {
+        resolve(changeset, decisions).retired shouldBe empty
       }
 
       "leaves the whole resolution identical to having made no change at all" in {
@@ -366,10 +395,10 @@ final class OutputResolverTest extends AnyFreeSpec with Matchers {
           Set.empty
         )
 
-      val first = OutputResolver.resolve(changeset, fullIDMap, fullBaseline, decisions)
+      val first = OutputResolver.resolve(changeset, fullIDMap, fullBaseline, Map.empty, decisions)
 
       def sameAsFirst(idMap: IDMap, baseline: Vector[(InfoboxKey, ItemData)]) = {
-        val again = OutputResolver.resolve(changeset, idMap, baseline, decisions)
+        val again = OutputResolver.resolve(changeset, idMap, baseline, Map.empty, decisions)
         again.idMap shouldBe first.idMap
         again.baseline shouldBe first.baseline
         again.items shouldBe first.items

@@ -1,7 +1,8 @@
 package com.leagueplans.scrapeapplier.items
 
 import cats.data.NonEmptyList
-import com.leagueplans.common.model.{AcceptedItems, InfoboxKey, Item, ItemChangeset, ItemData}
+import com.leagueplans.common.model.AcceptedItems.Retirement
+import com.leagueplans.common.model.{AcceptedItems, InfoboxKey, Item, ItemChangeset, ItemData, RetiredItem}
 import io.circe.parser.decode
 import io.circe.syntax.EncoderOps
 import org.scalatest.Assertion
@@ -38,7 +39,8 @@ final class AutomaticApplierTest extends AnyFreeSpec with Matchers {
   private val accepted =
     AcceptedItems(
       nextID = 13,
-      Vector((key(1), Item.ID(10), bucket), (key(2), Item.ID(11), spade), (key(3), Item.ID(12), coins))
+      Vector((key(1), Item.ID(10), bucket), (key(2), Item.ID(11), spade), (key(3), Item.ID(12), coins)),
+      retired = Map(Item.ID(9) -> Retirement.MergedInto(Item.ID(10)))
     )
 
   private def path(root: Path, names: List[String]): Path = names.foldLeft(root)(_.resolve(_))
@@ -92,6 +94,9 @@ final class AutomaticApplierTest extends AnyFreeSpec with Matchers {
 
         val result = decode[AcceptedItems](read(root, ItemFiles.accepted)).toTry.get
         result.nextID shouldBe 14
+        result.retired shouldBe accepted.retired
+        decode[Vector[RetiredItem]](read(root, ItemFiles.appRetiredItems)) shouldBe
+          Right(Vector(RetiredItem.MergedInto(Item.ID(9), into = Item.ID(10))))
         result.ids shouldBe
           Map(key(20) -> Item.ID(10), key(2) -> Item.ID(11), key(3) -> Item.ID(12), key(21) -> Item.ID(13))
         result.data.toMap.apply(key(3)).examine shouldBe "Lovely money!"

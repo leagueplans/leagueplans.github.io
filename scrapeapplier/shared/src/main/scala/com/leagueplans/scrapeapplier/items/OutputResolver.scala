@@ -1,7 +1,8 @@
 package com.leagueplans.scrapeapplier.items
 
 import cats.data.NonEmptyList
-import com.leagueplans.common.model.{AcceptedItems, InfoboxKey, Item, ItemChangeset, ItemData}
+import com.leagueplans.common.model.AcceptedItems.Retirement
+import com.leagueplans.common.model.{AcceptedItems, InfoboxKey, Item, ItemChangeset, ItemData, RetiredItem}
 import com.leagueplans.scrapeapplier.items.ReviewDecisions.Removal
 
 object OutputResolver {
@@ -9,17 +10,21 @@ object OutputResolver {
   /** An item's images to be promoted from the scrape's dump into the app's assets. */
   final case class ImageCopy(from: InfoboxKey, to: Item.ID, images: NonEmptyList[ItemData.Image])
 
-  /** One line of an item ID migration: plans pointing at `from` should point at `to`. */
-  final case class Migration(from: Item.ID, to: Item.ID, name: String)
-
   final case class Resolution(
     idMap: IDMap,
     baseline: Vector[(InfoboxKey, ItemData)],
     items: Vector[Item],
     imagesToCopy: List[ImageCopy],
     imagesToDelete: List[Item.ID],
-    migrations: List[Migration]
+    retired: Map[Item.ID, Retirement]
   ) {
+    /** The retired items as the app reads them */
+    def retiredItems: Vector[RetiredItem] =
+      retired.toVector.sortBy((id, _) => id: Int).map {
+        case (id, Retirement.MergedInto(into)) => RetiredItem.MergedInto(id, into)
+        case (id, Retirement.Gone(key, data)) => RetiredItem.Gone(toItem(id, key, data))
+      }
+
     /** The accepted data and its IDs, as they're saved together. Every accepted item has an ID,
       * since an item is only accepted along with the ID it's given.
       */
@@ -28,7 +33,8 @@ object OutputResolver {
         idMap.nextID,
         baseline.map((key, data) =>
           (key, idMap.get(key).getOrElse(throw IllegalStateException(s"No ID for accepted item $key")), data)
-        )
+        ),
+        retired
       )
   }
 
@@ -41,6 +47,7 @@ object OutputResolver {
     changeset: ItemChangeset,
     idMap: IDMap,
     baseline: Vector[(InfoboxKey, ItemData)],
+    retired: Map[Item.ID, Retirement],
     decisions: ReviewDecisions
   ): Resolution = {
     val accepted = baseline.toMap
@@ -96,8 +103,8 @@ object OutputResolver {
       baseline = newBaseline,
       items = toItems(newBaseline, newMappings),
       imagesToCopy = imagesToCopy(changeset, addedByKey, idsForAdded, newMappings, decisions),
-      imagesToDelete = retiredImageIDs(decisions, idMap),
-      migrations = migrations(decisions, idMap, accepted)
+      imagesToDelete = mergedIDs(decisions, idMap),
+      retired = retire(retired, decisions, idMap, accepted)
     )
   }
 
@@ -177,28 +184,44 @@ object OutputResolver {
     (added ++ modified ++ reimaged).sortBy(_.to: Int)
   }
 
-  private def retiredImageIDs(decisions: ReviewDecisions, idMap: IDMap): List[Item.ID] =
+  /** The items whose icons nothing shows any more. A plan shows a merged item as the one it
+    * became, but one that has gone as it was. */
+  private def mergedIDs(decisions: ReviewDecisions, idMap: IDMap): List[Item.ID] =
     decisions
       .removals
       .toList
-      .collect {
-        case (key, Some(Removal.MergedInto(_)) | Some(Removal.Gone)) => idMap.get(key)
-      }
+      .collect { case (key, Some(Removal.MergedInto(_))) => idMap.get(key) }
       .flatten
       .sortBy(id => id: Int)
 
-  private def migrations(
+  /** Adds what this review retires to what was retired before. Earlier merges into an item that is
+    * now merged itself are pointed at the item it became. */
+  private def retire(
+    retired: Map[Item.ID, Retirement],
     decisions: ReviewDecisions,
     idMap: IDMap,
     accepted: Map[InfoboxKey, ItemData]
-  ): List[Migration] =
-    decisions
-      .removals
-      .toList
-      .collect {
+  ): Map[Item.ID, Retirement] = {
+    val retiring =
+      decisions.removals.toList.flatMap {
         case (key, Some(Removal.MergedInto(target))) =>
-          idMap.get(key).map(Migration(_, target, accepted.get(key).fold("")(_.fullName(key))))
-      }
-      .flatten
-      .sortBy(_.from: Int)
+          idMap.get(key).map(_ -> Retirement.MergedInto(target))
+        case (key, Some(Removal.Gone)) =>
+          idMap.get(key).zip(accepted.get(key)).map((id, data) => id -> Retirement.Gone(key, data))
+        case _ =>
+          None
+      }.toMap
+
+    val repointed =
+      retired.view.mapValues {
+        case merge @ Retirement.MergedInto(target) =>
+          retiring.get(target) match {
+            case Some(onwards: Retirement.MergedInto) => onwards
+            case _ => merge
+          }
+        case gone => gone
+      }.toMap
+
+    repointed ++ retiring
+  }
 }

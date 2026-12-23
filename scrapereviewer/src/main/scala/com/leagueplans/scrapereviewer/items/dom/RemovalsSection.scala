@@ -13,8 +13,8 @@ import com.raquo.laminar.api.{L, eventPropToProcessor, seqToModifier, textToText
 private[dom] object RemovalsSection {
 
   /** Every removal has to be answered, and the three answers lead somewhere very
-    * different: a move keeps the item's ID, a merge retires it and writes a migration, and
-    * a disappearance retires it with nothing taking its place. None of those is safe to
+    * different: a move keeps the item's ID, a merge retires it and has plans show another
+    * item, and a disappearance retires it with nothing taking its place. None of those is safe to
     * pick on the reviewer's behalf, which is why this is the only section that blocks.
     */
   def apply(
@@ -49,9 +49,9 @@ private[dom] object RemovalsSection {
       L.div(
         L.cls(Styles.facts),
         meaning("Keep as it is", "the page is still on the wiki and the scrape misread it; nothing changes"),
-        meaning("Moved", "same item at a new page; keeps its ID, no migration needed"),
-        meaning("Merged", "folded into another item; ID retires and a migration repoints plans"),
-        meaning("Gone", "ID retires permanently; affected plans must be fixed by hand")
+        meaning("Moved", "same item at a new page; keeps its ID, so plans are unaffected"),
+        meaning("Merged", "folded into another item; ID retires and plans show the other item"),
+        meaning("Gone", "nothing took its place; ID retires, but plans still show the item")
       ),
       PagedList(inputs.changeset.removed)((key, item) =>
         removal(
@@ -369,8 +369,8 @@ private[dom] object RemovalsSection {
           survivors(
             text,
             // Anything this review retires is not a thing to merge into — least of all the
-            // item being decided, which would delete its own icons and write a migration
-            // pointing at itself.
+            // item being decided, which would delete its own icons and be merged
+            // into itself.
             include = (survivorKey, _, _) =>
               survivorKey != key && !current.retiredKeys.contains(survivorKey)
           )

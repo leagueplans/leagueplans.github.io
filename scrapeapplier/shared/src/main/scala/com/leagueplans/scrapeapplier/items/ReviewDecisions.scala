@@ -18,18 +18,18 @@ object ReviewDecisions {
     case Retained
 
     /** The wiki restructured its pages and the item is now at `added`. It keeps its ID, so
-      * plans referring to it are unaffected and no migration is needed.
+      * plans referring to it are unaffected.
       */
     case MovedTo(added: InfoboxKey)
 
-    /** The game folded this item into another. Its ID is retired, and a migration points
-      * plans at the survivor.
+    /** The game folded this item into another. Its ID is retired, and plans that hold it show
+      * the survivor instead.
       */
     case MergedInto(item: Item.ID)
 
     /** The item is gone with nothing taking its place. Its ID is retired and never
-      * reissued, so plans referring to it keep pointing at something absent rather than
-      * silently acquiring an unrelated item.
+      * reissued, and its last data and its icons are kept, so that plans referring to it can
+      * still show it.
       */
     case Gone
   }
@@ -94,9 +94,8 @@ final case class ReviewDecisions(
   /** Merges whose target will not survive this review.
     *
     * Catches an item merged into itself, and an item merged into another that is later
-    * marked as gone. Both would write a migration pointing plans at an ID that no longer
-    * resolves to anything — worse than leaving those plans alone, because the damage looks
-    * like a deliberate decision.
+    * marked as gone or merged. The first two are contradictions, and the last would leave a
+    * merge that leads to another merge, which plans don't follow.
     *
     * The UI does not offer these targets, but a decision made while a target still looked
     * safe survives that target being changed afterwards, so it has to be checked rather

@@ -1,7 +1,7 @@
 package com.leagueplans.scrapereviewer.items
 
 import cats.data.NonEmptyList
-import com.leagueplans.common.model.{AcceptedItems, InfoboxKey, ItemChangeset, ItemData}
+import com.leagueplans.common.model.{AcceptedItems, InfoboxKey, Item, ItemChangeset, ItemData}
 import com.leagueplans.scrapeapplier.items.{IDMap, ItemFiles}
 import com.leagueplans.scrapereviewer.filesystem.PickedDirectory
 import io.circe.Decoder
@@ -22,7 +22,7 @@ object ReviewInputs {
       changeset <- read[ItemChangeset](root, ItemFiles.changeset)
       accepted <- read[AcceptedItems](root, ItemFiles.accepted)
       // Sorted here as well as by the scraper, for changesets written before it sorted.
-    } yield ReviewInputs(changeset.sorted, IDMap.from(accepted), accepted.data)
+    } yield ReviewInputs(changeset.sorted, IDMap.from(accepted), accepted.data, accepted.retired)
 
   /** Retires the changeset once everything it implies has been written.
     *
@@ -74,7 +74,8 @@ object ReviewInputs {
 final case class ReviewInputs(
   changeset: ItemChangeset,
   idMap: IDMap,
-  baseline: Vector[(InfoboxKey, ItemData)]
+  baseline: Vector[(InfoboxKey, ItemData)],
+  retired: Map[Item.ID, AcceptedItems.Retirement]
 ) {
   /** The reimaged items worth looking at: those whose icons show a different picture, rather
     * than ones merely re-uploaded to the wiki. The rest are still applied.

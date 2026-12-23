@@ -1,6 +1,7 @@
 package com.leagueplans.scrapeapplier.items
 
 import cats.data.NonEmptyList
+import com.leagueplans.common.model.AcceptedItems.Retirement
 import com.leagueplans.common.model.{InfoboxKey, Item, ItemChangeset, ItemData}
 import com.leagueplans.scrapeapplier.items.ReviewDecisions.Removal
 import org.scalatest.Assertion
@@ -55,13 +56,16 @@ final class ApplyPreviewTest extends AnyFreeSpec with Matchers {
       Set.empty
     )
 
-  private val resolution = OutputResolver.resolve(changeset, idMap, baseline, decisions)
+  private val resolution = OutputResolver.resolve(changeset, idMap, baseline, Map.empty, decisions)
 
   private def preview(of: OutputResolver.Resolution = resolution): ApplyPreview =
     ApplyPreview.from(changeset, idMap, baseline, decisions, of)
 
   private def withMappings(change: Map[InfoboxKey, Item.ID] => Map[InfoboxKey, Item.ID]) =
     resolution.copy(idMap = resolution.idMap.copy(mappings = change(resolution.idMap.mappings)))
+
+  private def withRetired(change: Map[Item.ID, Retirement] => Map[Item.ID, Retirement]) =
+    resolution.copy(retired = change(resolution.retired))
 
   private def reports(of: OutputResolver.Resolution, fragment: String): Assertion =
     withClue(preview(of).problems)(preview(of).problems.exists(_.contains(fragment)) shouldBe true)
@@ -98,10 +102,14 @@ final class ApplyPreviewTest extends AnyFreeSpec with Matchers {
       "doesn't count an icon that was only re-uploaded to the wiki as changed" in {
         val reuploaded = key(2) -> item("Spade").images.map(_.copy(wikiSHA1 = "9a8b7c6d"))
         val withReupload = changeset.copy(reimaged = reuploaded :: changeset.reimaged)
-        val resolved = OutputResolver.resolve(withReupload, idMap, baseline, decisions)
+        val resolved = OutputResolver.resolve(withReupload, idMap, baseline, Map.empty, decisions)
 
         ApplyPreview.from(withReupload, idMap, baseline, decisions, resolved).reimaged shouldBe 1
       }
+    }
+
+    "accepts an earlier merge into an item that has now gone" in {
+      preview(withRetired(_.updated(Item.ID(5), Retirement.MergedInto(Item.ID(12))))).problems shouldBe empty
     }
 
     // Each of these corrupts a sound result in one way, to show the check would stop Apply.
@@ -120,6 +128,18 @@ final class ApplyPreviewTest extends AnyFreeSpec with Matchers {
 
       "an ID at or above the next one to hand out" in
         reports(resolution.copy(idMap = resolution.idMap.copy(nextID = 12)), "at or above the next ID")
+
+      "an ID that's both in use and retired" in
+        reports(withRetired(_.updated(Item.ID(11), Retirement.Gone(key(2), item("Spade")))), "Spade would hold item 11, which is retired")
+
+      "a merge into an item that isn't there" in
+        reports(withRetired(_.updated(Item.ID(13), Retirement.MergedInto(Item.ID(7)))), "Item 13 would be merged into item 7")
+
+      "a merge into an item that was merged itself" in
+        reports(withRetired(_.updated(Item.ID(5), Retirement.MergedInto(Item.ID(13)))), "Item 5 would be merged into item 13")
+
+      "an ID dropped without a word" in
+        reports(withRetired(_ - Item.ID(12)), "Item 12, Shears, would be dropped")
 
       "the two item files disagreeing" in
         reports(resolution.copy(items = resolution.items.tail), "would hold 4 items but the accepted data 5")

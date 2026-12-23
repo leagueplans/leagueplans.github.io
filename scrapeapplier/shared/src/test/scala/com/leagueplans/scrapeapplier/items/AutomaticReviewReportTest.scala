@@ -25,7 +25,7 @@ final class AutomaticReviewReportTest extends AnyFreeSpec with Matchers {
     val idMap =
       IDMap(baseline.zipWithIndex.map { case ((key, _), i) => key -> Item.ID(10 + i) }.toMap, 10 + baseline.size)
     val review = AutomaticReview.from(changeset, baseline)
-    val resolution = OutputResolver.resolve(review.changeset, idMap, baseline, review.decisions)
+    val resolution = OutputResolver.resolve(review.changeset, idMap, baseline, Map.empty, review.decisions)
     val preview = ApplyPreview.from(review.changeset, idMap, baseline, review.decisions, resolution)
     AutomaticReviewReport.format(review, preview.copy(problems = problems))
   }

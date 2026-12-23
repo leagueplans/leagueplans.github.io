@@ -1,6 +1,6 @@
 package com.leagueplans.scrapereviewer.items
 
-import com.leagueplans.common.model.{Item, ItemChangeset}
+import com.leagueplans.common.model.ItemChangeset
 import com.leagueplans.scrapeapplier.items.{ItemFiles, LinePerEntryPrinter, OutputResolver}
 import com.leagueplans.scrapereviewer.filesystem.PickedDirectory
 import org.scalajs.macrotaskexecutor.MacrotaskExecutor.Implicits.global
@@ -8,8 +8,6 @@ import org.scalajs.macrotaskexecutor.MacrotaskExecutor.Implicits.global
 import scala.concurrent.Future
 
 object OutputApplier {
-  private val migrationPath = List("tmp", "migration-mapping.txt")
-
   /** Writes everything the review decided, then marks the changeset as spent.
     *
     * The order is what makes a failure partway safe to retry.
@@ -19,9 +17,9 @@ object OutputApplier {
     * describes the state the assets were in before any of this started.
     *
     * The accepted items go last. Retiring an item takes it and its ID out of them, and both
-    * the migration lines and the icons to delete are worked out from which IDs they still
-    * hold. So those are written before them, and until they are written a retry recomputes
-    * exactly what the failed attempt would have written.
+    * what is retired and the icons to delete are worked out from which IDs they still hold.
+    * So until they are written, a retry recomputes exactly what the failed attempt would have
+    * written.
     *
     * `report` hears what is being written as it happens. The first Apply after a long gap
     * copies well over a thousand icon folders one at a time, which without it looks the
@@ -41,12 +39,12 @@ object OutputApplier {
         copyImages(root, copy)
       }
       _ <- sequentially(deletions.zipWithIndex) { (id, index) =>
-        report(f"Deleting retired icons: ${index + 1}%,d of ${deletions.size}%,d")
+        report(f"Deleting merged items' icons: ${index + 1}%,d of ${deletions.size}%,d")
         root.delete(ItemFiles.appImages :+ id.toString*)
       }
       _ = report("Writing data files…")
-      _ <- writeMigrations(root, resolution.migrations)
       _ <- root.writeText(LinePerEntryPrinter.print(resolution.items), ItemFiles.appItems*)
+      _ <- root.writeText(LinePerEntryPrinter.print(resolution.retiredItems), ItemFiles.appRetiredItems*)
       _ <- root.writeText(LinePerEntryPrinter.print(resolution.accepted), ItemFiles.accepted*)
       _ <- ReviewInputs.markApplied(root)
     } yield ()
@@ -73,25 +71,6 @@ object OutputApplier {
       )
     } yield ()
   }
-
-  private def writeMigrations(
-    root: PickedDirectory,
-    migrations: List[OutputResolver.Migration]
-  ): Future[Unit] =
-    if (migrations.isEmpty)
-      Future.unit
-    else
-      root.writeText(
-        migrations
-          .map(m => f"${m.from: Int}%8d -> ${m.to: Int}, // ${m.name}")
-          .mkString(
-            "// Item ID migration. Drop into a new VNPlanMigration.\n" +
-              "private val itemIDMigrations: Map[Int, Int] =\n  Map(\n",
-            "\n",
-            "\n  )\n"
-          ),
-        migrationPath*
-      )
 
   /** Runs one after another rather than all at once. Each write is a round trip through
     * the browser's file system API, and thousands in flight together is a reliable way to

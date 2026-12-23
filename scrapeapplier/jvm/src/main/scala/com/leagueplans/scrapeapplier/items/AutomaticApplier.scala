@@ -26,11 +26,11 @@ object AutomaticApplier {
     val idMap = IDMap.from(accepted)
 
     val review = AutomaticReview.from(changeset, accepted.data)
-    val resolution = OutputResolver.resolve(review.changeset, idMap, accepted.data, review.decisions)
+    val resolution = OutputResolver.resolve(review.changeset, idMap, accepted.data, accepted.retired, review.decisions)
     val preview = ApplyPreview.from(review.changeset, idMap, accepted.data, review.decisions, resolution)
     val checked =
       preview.copy(problems =
-        preview.problems ++ missingImages(root, resolution) ++ retirements(resolution)
+        preview.problems ++ missingImages(root, resolution) ++ retirements(accepted, resolution)
       )
 
     if (checked.isSafe)
@@ -51,11 +51,12 @@ object AutomaticApplier {
         .map(name => s"Item ${copy.to} would have no icon $name")
     }
 
-  /** The rules never retire an item, so nothing here can delete one's icons or migrate plans
-    * away from it. Were that to change, this would have to as well. */
-  private def retirements(resolution: OutputResolver.Resolution): List[String] =
-    (resolution.imagesToDelete ++ resolution.migrations.map(_.from))
-      .distinct
+  /** The rules never retire an item, so nothing here can delete one's icons. Were that to
+    * change, this would have to as well. */
+  private def retirements(accepted: AcceptedItems, resolution: OutputResolver.Resolution): List[String] =
+    (resolution.retired.keySet -- accepted.retired.keySet)
+      .toList
+      .sortBy(id => id: Int)
       .map(id => s"Item $id would be retired, which takes a person")
 
   /** In the same order as the review tool, and for the same reason: until the accepted items are
@@ -63,6 +64,7 @@ object AutomaticApplier {
   private def write(root: Path, review: AutomaticReview, resolution: OutputResolver.Resolution): Unit = {
     resolution.imagesToCopy.foreach(copyImages(root, _))
     writeText(resolve(root, ItemFiles.appItems), LinePerEntryPrinter.print(resolution.items))
+    writeText(resolve(root, ItemFiles.appRetiredItems), LinePerEntryPrinter.print(resolution.retiredItems))
     writeText(resolve(root, ItemFiles.accepted), LinePerEntryPrinter.print(resolution.accepted))
 
     val changeset = resolve(root, ItemFiles.changeset)

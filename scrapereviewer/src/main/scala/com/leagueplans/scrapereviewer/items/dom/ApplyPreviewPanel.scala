@@ -55,7 +55,7 @@ private[dom] object ApplyPreviewPanel {
       L.span(
         L.cls(Styles.decision),
         "Checked: no existing item changes its ID, no ID passes to another item except by a " +
-          "page move, and every item has exactly one."
+          "page move, every item has exactly one, and every retired item says what became of it."
       )
     else
       L.div(

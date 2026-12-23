@@ -1,5 +1,6 @@
 package com.leagueplans.scrapeapplier.items
 
+import com.leagueplans.common.model.AcceptedItems.Retirement as Retired
 import com.leagueplans.common.model.{InfoboxKey, Item, ItemChangeset, ItemData}
 import com.leagueplans.scrapeapplier.items.ReviewDecisions.Removal
 
@@ -81,6 +82,7 @@ object ApplyPreview {
     val before = idMap.mappings
     val after = resolution.idMap.mappings
     val ownerBefore = before.map(_.swap)
+    val liveIDs = after.values.toSet
     val movedFrom = decisions.removals.collect { case (from, Some(Removal.MovedTo(to))) => to -> from }
 
     val renumbered =
@@ -115,14 +117,41 @@ object ApplyPreview {
           s"${name(key)} would hold item $id, at or above the next ID to hand out"
       }
 
+    val liveAndRetired =
+      after.toList.collect {
+        case (key, id) if resolution.retired.contains(id) => s"${name(key)} would hold item $id, which is retired"
+      }
+
+    // Plans show a merged item as its target, which has to be something they can show
+    val brokenMerges =
+      resolution.retired.toList.collect {
+        case (id, Retired.MergedInto(target)) if !liveIDs.contains(target) && !isGone(resolution, target) =>
+          s"Item $id would be merged into item $target, which is neither an accepted item nor one that has gone"
+      }
+
+    val forgotten =
+      before.toList.collect {
+        case (key, id) if !liveIDs.contains(id) && !resolution.retired.contains(id) =>
+          s"Item $id, ${name(key)}, would be dropped with nothing saying what became of it"
+      }
+
     val mismatchedFiles =
       Option.when(resolution.items.size != resolution.baseline.size)(
         s"The app's item file would hold ${resolution.items.size} items but the accepted " +
           s"data ${resolution.baseline.size}"
       ).toList
 
-    (renumbered ++ reassigned ++ duplicated ++ unnumbered ++ aboveHighWaterMark ++ mismatchedFiles).sorted
+    (
+      renumbered ++ reassigned ++ duplicated ++ unnumbered ++ aboveHighWaterMark ++ liveAndRetired ++ brokenMerges ++
+        forgotten ++ mismatchedFiles
+    ).sorted
   }
+
+  private def isGone(resolution: OutputResolver.Resolution, id: Item.ID): Boolean =
+    resolution.retired.get(id).exists {
+      case _: Retired.Gone => true
+      case _: Retired.MergedInto => false
+    }
 }
 
 /** What Apply is about to write, summarised for a person to check before it happens. */
