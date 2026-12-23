@@ -40,6 +40,9 @@ object ItemActions {
     * inventory's full */
   val fillReason: String = "Adding until full only works for items that take an inventory slot each"
 
+  /** Why an item can't be equipped or dragged where none are held */
+  val notHeldReason: String = "None of these are held at this step"
+
   /** A button on a stack's card */
   enum CardButton {
     /** Acts on the whole stack */
@@ -58,6 +61,19 @@ object ItemActions {
       unavailable: ItemQuantity => Option[String],
       act: (ItemQuantity, Player) => Option[Action]
     )
+
+    /** Why the button does nothing for a player, if it does nothing. The card's stack is the one on
+      * show, which the player that actions apply to may no longer hold.
+      *
+      * @param quantity the amount entered on the card, which buttons for the whole stack ignore
+      */
+    def problem(quantity: ItemQuantity, player: Player): Option[String] =
+      this match {
+        case Whole(_, act) =>
+          Option.when(act(player).isEmpty)(notHeldReason)
+        case WithAmount(_, _, _, unavailable, act) =>
+          unavailable(quantity).orElse(Option.when(act(quantity, player).isEmpty)(notHeldReason))
+      }
   }
 
   /** The buttons on a stack's card. Only the inventory's cards add or remove items: on the bank's

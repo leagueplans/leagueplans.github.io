@@ -37,7 +37,7 @@ object ItemTransfer {
     case NotBankable extends Rejection("This item can't be banked")
     case NotEquippable extends Rejection("This item can't be equipped")
     case NotedEquip extends Rejection("Noted items can't be equipped")
-    case NothingToMove extends Rejection("None of these are held at this step")
+    case NothingToMove extends Rejection(ItemActions.notHeldReason)
   }
 
   def plan(
