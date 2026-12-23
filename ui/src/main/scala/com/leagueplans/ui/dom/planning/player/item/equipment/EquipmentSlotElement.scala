@@ -16,9 +16,16 @@ import scala.scalajs.js
 import scala.scalajs.js.annotation.JSImport
 
 object EquipmentSlotElement {
+  /** How many stacks the tooltip lists, for a slot that holds more than one */
+  val listed: Int = 20
+
+  /** @param stacks the slot's stacks, or the first [[listed]] of them
+    * @param count how many stacks the slot holds
+    */
   def apply(
     slot: EquipmentSlot,
     stacks: List[ItemStack],
+    count: Int,
     itemCards: ItemCards,
     itemDrag: ItemDrag,
     tooltip: Tooltip
@@ -35,10 +42,10 @@ object EquipmentSlotElement {
       // A slot holding more than one item, which a plan can lead to, is hatched as the inventory's
       // extras are. It shows its first item, and how many it holds in the corner opposite the
       // item's own count.
-      L.when(stacks.size > 1)(
+      L.when(count > 1)(
         List(
           L.cls(Styles.conflict),
-          L.span(L.cls(Styles.conflictCount), s"×${stacks.size}")
+          L.span(L.cls(Styles.conflictCount), s"×$count")
         )
       ),
       stacks.headOption.map(stack =>
@@ -47,7 +54,7 @@ object EquipmentSlotElement {
           tooltip,
           tooltipConfig = FloatingConfig.basicTooltip(Placement.bottom, offset = 6),
           hideTooltip = itemCards.isOpenOn,
-          customTooltip = Option.when(stacks.size > 1)(conflictTooltip(slot, stacks))
+          customTooltip = Option.when(count > 1)(conflictTooltip(slot, stacks, count))
         ).amend(
           L.cls(Styles.contents),
           itemCards.trigger(Holding(stack.item, stack.noted, slot)),
@@ -83,11 +90,11 @@ object EquipmentSlotElement {
     val weapon: String = js.native
   }
 
-  private def conflictTooltip(slot: EquipmentSlot, stacks: List[ItemStack]): L.Div =
+  private def conflictTooltip(slot: EquipmentSlot, stacks: List[ItemStack], count: Int): L.Div =
     L.div(
       L.cls(Styles.conflictTooltip),
       L.p(slot.name),
-      L.p(L.cls(Styles.conflictNote), s"Holds ${stacks.size} items, but only has room for 1"),
+      L.p(L.cls(Styles.conflictNote), s"Holds ${count.withCommas} items, but only has room for 1"),
       L.ul(
         L.cls(Styles.conflictItems),
         stacks.map(stack =>
@@ -95,7 +102,8 @@ object EquipmentSlotElement {
             StackIcon(stack),
             if (stack.quantity > 1) s"${stack.quantity.withCommas} × ${stack.item.fullName}" else stack.item.fullName
           )
-        )
+        ),
+        Option.when(count > stacks.size)(L.li(s"and ${(count - stacks.size).withCommas} more"))
       )
     )
 

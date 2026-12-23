@@ -2,7 +2,7 @@ package com.leagueplans.ui.model.player
 
 import com.leagueplans.common.model.{GridTile, Item, LeagueTask}
 import com.leagueplans.ui.model.player.diary.DiaryTask
-import com.leagueplans.ui.model.player.item.{Depository, ItemStack}
+import com.leagueplans.ui.model.player.item.{Depository, ItemStack, StackRun}
 import io.circe.Decoder
 import io.circe.scalajs.decodeJs
 import org.scalajs.dom
@@ -112,21 +112,35 @@ final case class Cache(
   leagueTasks: Map[Int, LeagueTask],
   gridTiles: Map[Int, GridTile]
 ) {
-  def itemise(depository: Depository): List[ItemStack] =
-    depository
-      .contents
-      .toList
-      .map { case ((id, noted), count) => (items(id), noted, count) }
-      .sortBy((item, noted, _) => (item.fullName, noted))
-      .flatMap {
-        case (item, noted, quantity) if isStacked(item, noted, depository.kind) =>
-          List(ItemStack(item, noted, quantity))
-        case (item, noted, quantity) =>
-          List.fill(quantity)(ItemStack(item, noted, quantity = 1))
-      }
+  /** The stacks that a place's contents are shown as, in order */
+  def stackRuns(depository: Depository): List[StackRun] = {
+    val stacks =
+      depository
+        .contents
+        .toList
+        .map { case ((id, noted), count) => (items(id), noted, count) }
+        .sortBy((item, noted, _) => (item.fullName, noted))
+        .map { (item, noted, quantity) =>
+          if (isStacked(item, noted, depository.kind)) (ItemStack(item, noted, quantity), 1)
+          else (ItemStack(item, noted, quantity = 1), quantity)
+        }
+        .filter((_, count) => count > 0)
 
-  /** How many slots a place's contents fill, which is how many stacks [[itemise]] gives. Counting
-    * them is much quicker than listing them, as they needn't be sorted. */
+    stacks
+      .zip(stacks.scanLeft(0L) { case (index, (_, count)) => index + count })
+      .map { case ((stack, count), first) => StackRun(stack, first, count) }
+  }
+
+  /** Lists the stacks in [[stackRuns]] one by one.
+    *
+    * @param limit how many to list at most. A plan can hold billions, so set this for anything that
+    *              the user's plan decides.
+    */
+  def itemise(depository: Depository, limit: Int = Int.MaxValue): List[ItemStack] =
+    StackRun.listFrom(stackRuns(depository), index = 0).take(limit).map((stack, _) => stack).toList
+
+  /** How many slots a place's contents fill, which is how many stacks are in [[stackRuns]]. This is
+    * much quicker, as they needn't be sorted. */
   def slotsFilled(depository: Depository): Int =
     depository
       .contents

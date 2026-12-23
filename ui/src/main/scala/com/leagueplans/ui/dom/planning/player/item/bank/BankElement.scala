@@ -6,7 +6,7 @@ import com.leagueplans.ui.dom.planning.player.item.DepositoryStacks.Layout
 import com.leagueplans.ui.dom.planning.player.item.{DepositoryStacks, ItemQuery, StackElement}
 import com.leagueplans.ui.model.player.item.ItemActions.Holding
 import com.leagueplans.ui.model.player.{Cache, Player}
-import com.leagueplans.ui.model.player.item.{Depository, ItemStack, ItemTransfer}
+import com.leagueplans.ui.model.player.item.{Depository, ItemStack, ItemTransfer, StackRun}
 import com.leagueplans.uicommon.dom.Tooltip
 import com.leagueplans.uicommon.facades.floatingui.Placement
 import com.leagueplans.uicommon.wrappers.floatingui.FloatingConfig
@@ -34,13 +34,12 @@ object BankElement {
     footer: (Signal[Int], Signal[Int]) => L.Div
   ): L.Div = {
     val bankSignal = playerSignal.map(_.get(Depository.Kind.Bank))
-    val stacks = bankSignal.map(cache.itemise)
-    // Numbered before they're searched, so the stacks keep their places in the bank
+    val stacks = bankSignal.map(cache.stackRuns)
+    // Those that match keep their places in the bank
     val matchingStacks =
-      Signal.combine(stacks, query.signal).map { (stacks, query) =>
-        val numbered = DepositoryStacks.numbered(stacks)
-        if (ItemQuery.isEmpty(query)) numbered else numbered.filter((stack, _) => ItemQuery.matches(stack.item, query))
-      }
+      Signal.combine(stacks, query.signal).map((stacks, query) =>
+        if (ItemQuery.isEmpty(query)) stacks else stacks.filter(run => ItemQuery.matches(run.stack.item, query))
+      )
     val capacity = playerSignal.map(_.capacity(Depository.Kind.Bank)).distinct
     val toElement = toStackElement(itemCards, itemDrag, tooltip)
 
@@ -70,7 +69,7 @@ object BankElement {
           Option.when(!isEmpty)(AddResults(query.signal, playerAtInsertion, cache, itemCards, tooltip))
         )
       ),
-      footer(stacks.map(_.size), capacity)
+      footer(bankSignal.map(cache.slotsFilled), capacity)
     )
   }
 
@@ -120,7 +119,10 @@ object BankElement {
 
   private def counts(player: Player, query: String, cache: Cache): String = {
     def matching(kind: Depository.Kind): Int =
-      cache.itemise(player.get(kind)).count(stack => ItemQuery.matches(stack.item, query))
+      StackRun.countFrom(
+        cache.stackRuns(player.get(kind)).filter(run => ItemQuery.matches(run.stack.item, query)),
+        index = 0
+      )
 
     val inventory = matching(Depository.Kind.Inventory)
     val bank = s"${matching(Depository.Kind.Bank)} in bank"

@@ -29,8 +29,8 @@ object InventoryPanel {
     tooltip: Tooltip,
     toasts: ToastHub.Publisher
   ): L.Div = {
-    val stacks = playerSignal.map(player => cache.itemise(player.get(Depository.Kind.Inventory)))
-    val numbered = stacks.map(DepositoryStacks.numbered)
+    val inventory = playerSignal.map(_.get(Depository.Kind.Inventory))
+    val stacks = inventory.map(cache.stackRuns)
     val capacity = Signal.fromValue(Depository.Kind.Inventory.capacity)
     val toElement = toStackElement(query, itemCards, itemDrag, tooltip)
 
@@ -42,10 +42,10 @@ object InventoryPanel {
       // stacks that don't fit beneath the rest
       L.div(
         L.cls(Styles.scroller),
-        DepositoryStacks.within(numbered, capacity, Layout.Columns(4, rows = Some(7)), toElement),
-        L.child.maybe <-- DepositoryStacks.beyond(numbered, capacity, renderLimit = 80, layout = Layout.Columns(4), toElement = toElement)
+        DepositoryStacks.within(stacks, capacity, Layout.Columns(4, rows = Some(7)), toElement),
+        L.child.maybe <-- DepositoryStacks.beyond(stacks, capacity, renderLimit = 80, layout = Layout.Columns(4), toElement = toElement)
       ),
-      InventoryFooter(stacks, focusID, toasts, tooltip)
+      InventoryFooter(inventory, cache, focusID, toasts, tooltip)
     )
   }
 
