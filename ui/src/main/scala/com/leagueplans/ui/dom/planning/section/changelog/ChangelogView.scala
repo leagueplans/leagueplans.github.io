@@ -25,7 +25,7 @@ object ChangelogView {
       L.div(
         L.cls(Styles.heading),
         L.h2(L.cls(Styles.title), entry.title),
-        L.child.maybe <-- isNew.map(Option.when(_)(L.span(L.cls(Styles.newTag), "New"))),
+        newTag(isNew),
         L.span(L.cls(Styles.date), entry.date.display)
       ),
       body(entry, openSection)
@@ -42,13 +42,18 @@ object ChangelogView {
     )
 
   /** An entry reduced to a row of its date and title, which opens to reveal the entry's contents */
-  def collapsedEntry(entry: ChangelogEntry, openSection: Observer[SectionKey]): L.HtmlElement =
+  def collapsedEntry(
+    entry: ChangelogEntry,
+    isNew: Signal[Boolean],
+    openSection: Observer[SectionKey]
+  ): L.HtmlElement =
     L.detailsTag(
       L.cls(Styles.collapsed),
       L.summaryTag(
         L.cls(Styles.collapsedSummary),
         L.span(L.cls(Styles.collapsedDate), entry.date.display),
-        L.span(L.cls(Styles.collapsedTitle), entry.title)
+        L.span(L.cls(Styles.collapsedTitle), entry.title),
+        newTag(isNew)
       ),
       body(entry, openSection).amend(L.cls(Styles.collapsedBody))
     )
@@ -89,6 +94,9 @@ object ChangelogView {
   // A property, as the attribute doesn't mute elements created by script, which then can't autoplay
   private val muted = L.htmlProp("muted", BooleanAsIsCodec)
   private val loading = L.htmlAttr("loading", StringAsIsCodec)
+
+  private def newTag(isNew: Signal[Boolean]): L.Modifier[L.HtmlElement] =
+    L.child.maybe <-- isNew.map(Option.when(_)(L.span(L.cls(Styles.newTag), "New")))
 
   private def toBlock(block: Block, openSection: Observer[SectionKey]): L.Node =
     block match {
