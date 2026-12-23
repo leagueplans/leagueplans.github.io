@@ -153,7 +153,7 @@ final class StorageClient(coordinator: MessagePortClient[ToCoordinator, ToClient
   // subscribed to, so plans being asked for are given back.
   private def failWaitingRequests(failure: ParsingFailure | DecodingFailure): Unit = {
     console.error(s"Couldn't decode a message from storage: ${failure.getMessage}")
-    val error = FileSystemError.Unexpected(s"Couldn't read a reply from storage: [${failure.getMessage}]")
+    val error = FileSystemError.Unexpected(s"Couldn't read a reply from storage: ${failure.getMessage}")
 
     // Taken all at once, since failing a request may lead to new ones
     val refreshPlans = takeAll(requests.refreshPlans)
@@ -206,6 +206,7 @@ final class StorageClient(coordinator: MessagePortClient[ToCoordinator, ToClient
       }
 
     case ToClient.ListPlansFailed(requestID, reason) =>
+      reason.log("list plans")
       requests.refreshPlans.remove(requestID).foreach { observer =>
         observer.onNext(Left(reason))
         updateStatus(failureReason = Some(reason.message))
@@ -218,6 +219,7 @@ final class StorageClient(coordinator: MessagePortClient[ToCoordinator, ToClient
       }
 
     case ToClient.CreateFailed(requestID, reason) =>
+      reason.log("save a new plan")
       requests.creates.remove(requestID).foreach { observer =>
         observer.onNext(Left(reason))
         updateStatus(failureReason = Some(reason.message))
@@ -229,7 +231,8 @@ final class StorageClient(coordinator: MessagePortClient[ToCoordinator, ToClient
         updateStatus()
       }
 
-    case ToClient.FetchFailed(requestID, _, reason) =>
+    case ToClient.FetchFailed(requestID, planID, reason) =>
+      reason.log(s"read all of plan [$planID]")
       requests.fetches.remove(requestID).foreach { observer =>
         observer.onNext(Left(reason))
         updateStatus(failureReason = Some(reason.message))
@@ -266,7 +269,8 @@ final class StorageClient(coordinator: MessagePortClient[ToCoordinator, ToClient
     case ToClient.SubscriptionFailed(requestID, _, _) if requests.cancelledSubscriptions.remove(requestID) =>
       ()
 
-    case ToClient.SubscriptionFailed(requestID, _, reason) =>
+    case ToClient.SubscriptionFailed(requestID, planID, reason) =>
+      reason.log(s"open plan [$planID]")
       requests.subscriptions.remove(requestID).foreach { request =>
         request.result.set(Some(Left(reason)))
         updateStatus(failureReason = Some(reason.message))
@@ -293,6 +297,7 @@ final class StorageClient(coordinator: MessagePortClient[ToCoordinator, ToClient
       )
 
     case ToClient.UpdateFailed(planID, lamport, reason) =>
+      reason.log(s"save a change to plan [$planID]")
       subscriptionBus.writer.onNext(
         (planID, PlanSubscription.Message.UpdateFailed(lamport, reason))
       )
@@ -303,7 +308,8 @@ final class StorageClient(coordinator: MessagePortClient[ToCoordinator, ToClient
         updateStatus()
       }
 
-    case ToClient.DeleteFailed(requestID, _, reason) =>
+    case ToClient.DeleteFailed(requestID, planID, reason) =>
+      reason.log(s"delete plan [$planID]")
       requests.deletes.remove(requestID).foreach { observer =>
         observer.onNext(Left(reason))
         updateStatus(failureReason = Some(reason.message))

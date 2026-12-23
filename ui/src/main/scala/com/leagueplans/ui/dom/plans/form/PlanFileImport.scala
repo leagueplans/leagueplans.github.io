@@ -4,6 +4,7 @@ import com.leagueplans.codec.decoding.DecodingFailure
 import com.leagueplans.ui.dom.plans.PlanManager
 import com.leagueplans.ui.storage.ExportedPlanDecoder
 import com.leagueplans.ui.storage.migrations.MigrationError
+import com.leagueplans.ui.storage.model.errors.StoredPlanError
 import com.leagueplans.ui.storage.model.{PlanExport, PlanMetadata}
 import com.raquo.airstream.core.{EventStream, Observer, Signal}
 import com.raquo.airstream.state.{Val, Var}
@@ -172,7 +173,7 @@ object PlanFileImport {
         EventStream.fromValue(Left(s"$notAPlan (${error.getMessage})"))
 
       case Left(error: MigrationError) =>
-        EventStream.fromValue(Left(s"Couldn't bring the plan up to date with the latest save format: ${error.message}"))
+        EventStream.fromValue(Left(StoredPlanError.outdated(error.message).message))
 
       case Right((_, plan)) =>
         // Imported plans count as new, so they're listed first

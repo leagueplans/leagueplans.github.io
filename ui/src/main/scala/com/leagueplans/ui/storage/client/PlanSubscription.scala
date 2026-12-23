@@ -45,8 +45,9 @@ final class PlanSubscription(
   val updates: EventStream[StepUpdates | Plan.Settings | Rename] =
     upstream.collect(Function.unlift {
       case Message.Done =>
+        // Sent to every tab with the plan open when a change made in one of them can't be saved
         upstreamKillSwitch.kill()
-        internalStatus.set(Status.Failed("Subscription closed"))
+        internalStatus.set(Status.Failed("A change made to this plan in another tab couldn't be saved."))
         None
 
       case Message.TakenOver =>
@@ -60,6 +61,7 @@ final class PlanSubscription(
           internalStatus.set(Status.Idle)
           Some(update)
         } else {
+          UpdateError.OutOfSync.log(s"apply a change from another tab ([$lamport] after [$currentLamport]) to plan [$planID]")
           fail(UpdateError.OutOfSync)
           None
         }

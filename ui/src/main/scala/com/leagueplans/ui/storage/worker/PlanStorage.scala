@@ -8,36 +8,32 @@ import com.leagueplans.ui.storage.worker.PlanStorage.convert
 import com.leagueplans.uicommon.wrappers.opfs.{DirectoryHandle, FileSystemError as OPFSError}
 import com.leagueplans.uicommon.wrappers.workers.WorkerScope
 import com.raquo.airstream.core.EventStream
-import org.scalajs.dom.console
+
+import scala.scalajs.js
 
 private object PlanStorage {
-  private def convert(error: OPFSError): UIError =
+  private[worker] def convert(error: OPFSError): UIError =
     error match {
-      case OPFSError.AccessRefused(cause) =>
-        console.error("The browser refused access to its storage", cause)
-        UIError.Refused
-      case OPFSError.DecodingError(name, cause) =>
-        UIError.Decoding(s"Failed to decode a file: [$name] - [${cause.getMessage}]")
-      case OPFSError.FileDoesNotExist(name) =>
-        UIError.Unexpected(s"Tried to open a file that does not exist: [$name]")
-      case OPFSError.InvalidDirectoryName(name) =>
-        UIError.Unexpected(s"Tried to open a directory using an invalid name: [$name]")
-      case OPFSError.InvalidFileName(name) =>
-        UIError.Unexpected(s"Tried to open a file using an invalid name: [$name]")
-      case OPFSError.PartialFileRead(name, _, _) =>
-        UIError.Unexpected(s"Could not complete the read for a file: [$name]")
-      case OPFSError.PartialFileWrite(name, bytesWritten, bytesLost) =>
-        UIError.Unexpected(s"Could not complete the write for a file: [$name]")
-      case OPFSError.ParsingFailure(name, cause) =>
-        UIError.Unexpected(
-          s"Failed to parse a file: [$name] - [${cause.getMessage}]"
-        )
-      case OPFSError.StorageQuotaExceeded =>
-        UIError.OutOfSpace
-      case OPFSError.UnableToAcquireFileLock(name: String) =>
-        UIError.Unexpected(s"Attempted to acquire a file that was already locked: [$name]")
-      case OPFSError.UnexpectedFileSystemError(cause: Throwable) =>
-        UIError.Unexpected(s"Unexpected error: [${cause.getClass.getName}: ${cause.getMessage}]")
+      case OPFSError.AccessRefused(cause) => UIError.Refused(describe(cause))
+      case OPFSError.DecodingError(name, cause) => UIError.Damaged(s"$name: ${cause.getMessage}")
+      case OPFSError.ParsingFailure(name, cause) => UIError.Damaged(s"$name: ${cause.getMessage}")
+      case OPFSError.FileDoesNotExist(name) => UIError.Missing(s"$name doesn't exist")
+      case OPFSError.UnableToAcquireFileLock(name) => UIError.InUse(s"$name is locked")
+      case OPFSError.StorageQuotaExceeded => UIError.OutOfSpace
+      case OPFSError.InvalidDirectoryName(name) => UIError.Unexpected(s"Invalid directory name [$name]")
+      case OPFSError.InvalidFileName(name) => UIError.Unexpected(s"Invalid file name [$name]")
+      case OPFSError.PartialFileRead(name, read, lost) =>
+        UIError.Unexpected(s"$name: read $read bytes, but not the other $lost")
+      case OPFSError.PartialFileWrite(name, written, lost) =>
+        UIError.Unexpected(s"$name: wrote $written bytes, but not the other $lost")
+      case OPFSError.UnexpectedFileSystemError(cause) => UIError.Unexpected(describe(cause))
+    }
+
+  private def describe(cause: Throwable): String =
+    cause match {
+      // The browser's own name for the error and its message, such as "NotReadableError: ..."
+      case js.JavaScriptException(error) => error.toString
+      case other => s"${other.getClass.getName}: ${other.getMessage}"
     }
 }
 
