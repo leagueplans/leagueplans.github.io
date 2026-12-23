@@ -22,12 +22,12 @@ lazy val root =
       codec.jvm, codec.js,
       common.jvm, common.js,
       scrapeapplier.jvm, scrapeapplier.js,
-      wikiScraper,
-      mapRenderer,
+      scraper,
+      maprenderer,
       uicommon,
       ui,
       taskimporter,
-      scrapereview
+      scrapereviewer
     )
 
 lazy val codec =
@@ -66,7 +66,7 @@ val logbackVersion = "1.6.4"
 val zioVersion = "2.1.26"
 val zioLoggingVersion = "2.5.3"
 
-lazy val wikiScraper =
+lazy val scraper =
   project.in(file("scraper"))
     .settings(
       libraryDependencies ++= List(
@@ -85,8 +85,8 @@ lazy val wikiScraper =
   *
   * A JVM tool. Nothing in it reaches the app's bundle.
   */
-lazy val mapRenderer =
-  project.in(file("maprender"))
+lazy val maprenderer =
+  project.in(file("maprenderer"))
     .settings(
       resolvers += "RuneLite" at "https://repo.runelite.net",
       libraryDependencies ++= List(
@@ -155,8 +155,8 @@ lazy val taskimporter =
     .dependsOn(common.js, uicommon)
 
 /** A tool for reviewing what a scrape changed before any of it reaches the app. */
-lazy val scrapereview =
-  project.in(file("scrapereview"))
+lazy val scrapereviewer =
+  project.in(file("scrapereviewer"))
     .enablePlugins(ScalaJSPlugin)
     .settings(scalaJSSettings, viteSettings)
     .dependsOn(codec.js % "test->test", common.js, scrapeapplier.js, uicommon)
