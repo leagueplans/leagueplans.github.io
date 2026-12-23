@@ -12,6 +12,7 @@ import com.leagueplans.ui.projection.client.StepLoops
 import com.leagueplans.ui.projection.model.StepTiming
 import com.leagueplans.uicommon.dom.{Button, Popover, TextDraft, Tooltip}
 import com.leagueplans.uicommon.facades.floatingui.Placement
+import com.leagueplans.uicommon.utils.dom.ElementOps.scrollToNearest
 import com.leagueplans.uicommon.utils.laminar.EventProcessorOps.handledWith
 import com.leagueplans.uicommon.utils.scala.IntOps.withCommas
 import com.leagueplans.uicommon.wrappers.floatingui.FloatingConfig
@@ -132,7 +133,7 @@ object RepeatRow {
         val focused = withProblems.indexWhere(_.contains(org.scalajs.dom.document.activeElement))
         withProblems.lift((focused + 1) % withProblems.size.max(1)).foreach { next =>
           next.focus()
-          next.asInstanceOf[js.Dynamic].scrollIntoView(js.Dynamic.literal(block = "nearest"))
+          next.scrollToNearest()
         }
       }
 

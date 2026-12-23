@@ -5,6 +5,7 @@ import com.leagueplans.uicommon.dom.{ArrowText, Button, DragSortableList, Inline
 import com.leagueplans.uicommon.facades.floatingui.Placement
 import com.leagueplans.uicommon.facades.fontawesome.freesolid.FreeSolid
 import com.leagueplans.uicommon.utils.HasID
+import com.leagueplans.uicommon.utils.dom.ElementOps.scrollToNearest
 import com.leagueplans.uicommon.utils.laminar.EventProcessorOps.handledWith
 import com.leagueplans.uicommon.utils.laminar.FontAwesome
 import com.leagueplans.uicommon.wrappers.floatingui.FloatingConfig
@@ -115,10 +116,7 @@ object RowList {
       L.htmlAttr(RowSelection.rowAttribute, StringAsIsCodec)(""),
       L.cls(Styles.selected) <-- isSelected,
       // Selecting a row from elsewhere, such as from its section's problem count, brings it into view
-      L.inContext(row => isSelected.changes.filter(identity) --> { _ =>
-        row.ref.asInstanceOf[js.Dynamic].scrollIntoView(js.Dynamic.literal(block = "nearest"))
-        ()
-      }),
+      L.inContext(row => isSelected.changes.filter(identity) --> (_ => row.ref.scrollToNearest())),
       L.cls(Styles.hasErrors) <-- rowErrors.map(_.nonEmpty),
       L.onClick.compose(_.withCurrentValueOf(index)) --> ((_, i) => selection.select(Some(RowSelection.Row(kind, i)))),
       dragIcon.amend(L.svg.cls(Styles.grip)),
