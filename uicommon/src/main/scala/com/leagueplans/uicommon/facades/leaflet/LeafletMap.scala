@@ -16,6 +16,7 @@ class LeafletMap(element: HTMLElement, options: MapOptions = js.native) extends 
   def fitBounds(bounds: LatLngBounds, options: FitBoundsOptions = js.native): this.type = js.native
   def getZoom(): Double = js.native
   /** What's in view */
+  def getCenter(): LatLng = js.native
   def getBounds(): LatLngBounds = js.native
   /** The map container's size, in pixels */
   def getSize(): Point = js.native

@@ -1,6 +1,6 @@
 package com.leagueplans.ui.dom.planning.section
 
-import com.leagueplans.ui.dom.planning.map.{Atlas, LocationBar, MapIntro, MapSettings, MapSettingsPanel, MapView, PlaceSearch, PointText}
+import com.leagueplans.ui.dom.planning.map.{Atlas, LocationBar, MapIntro, MapSettings, MapSettingsPanel, MapUnavailable, MapView, PlaceSearch, PointText}
 import com.leagueplans.ui.dom.planning.plan.history.UndoToasts
 import com.leagueplans.ui.model.common.forest.Forest
 import com.leagueplans.ui.model.plan.{Step, WorldPoint}
@@ -15,7 +15,9 @@ import com.raquo.airstream.state.Var
 import com.raquo.laminar.api.{L, enrichSource, eventPropToProcessor, textToTextNode}
 import com.raquo.laminar.codecs.StringAsIsCodec
 import org.scalajs.dom
+import org.scalajs.macrotaskexecutor.MacrotaskExecutor.Implicits.global
 
+import scala.concurrent.Future
 import scala.scalajs.js
 import scala.scalajs.js.annotation.JSImport
 
@@ -34,9 +36,13 @@ object MapSection {
     val placing = Var(false)
     val host = L.div(L.cls(Styles.map))
     var view = Option.empty[MapView]
+    val indexFailed = Var[Signal[Boolean]](Signal.fromValue(false))
+    val unavailable = MapUnavailable.isShown(indexFailed.signal.flattenSwitch)
     val settings = Var(MapSettings.load())
     /** Whether the plan's steps are drawn. Not saved: hiding them is for a quick look underneath. */
     val stepsShown = Var(true)
+    /** Whether the map has been shown without the game's maps, as they couldn't be loaded */
+    var mapsWereMissing = false
     var latest = Option.empty[(Forest[Step.ID, Step], Option[Step.ID], MapSettings)]
 
     val focused = Signal.combine(ctx.forester.signal, ctx.focusID).map((forest, id) => id.flatMap(forest.nodes.get))
@@ -80,15 +86,21 @@ object MapSection {
       L.onMountUnmountCallbackWithState(
         mount = _ => {
           // Leaflet needs its element on the page, so the map is made when it's first shown
-          if (view.isEmpty)
-            view = Some(MapView(
-              host.ref,
-              ctx.focusController.set,
-              place,
-              (atlas, map, plane) => shown.set(Shown(atlas, map, plane)),
-              ctx.stepHover.onMap.set,
-              ctx.tooltip
-            ))
+          view match {
+            case Some(view) => view.retryIndex(): Unit
+            case None =>
+              val made = MapView(
+                host.ref,
+                ctx.focusController.set,
+                place,
+                (atlas, map, plane) => shown.set(Shown(atlas, map, plane)),
+                ctx.stepHover.onMap.set,
+                ctx.tooltip
+              )
+              view = Some(made)
+              indexFailed.set(made.indexFailed)
+          }
+          Atlas.load(): Unit
           val observer = new dom.ResizeObserver((_, _) => view.foreach(_.resized()))
           observer.observe(host.ref)
           observer
@@ -108,6 +120,9 @@ object MapSection {
         latest = Some((forest, focus, settings))
         view.foreach(update)
       },
+      // They can load late, such as when a step's small map asks for them again
+      Atlas.signal --> (maps => view.foreach(_.useMaps(maps, late = mapsWereMissing))),
+      Atlas.failures --> (_ => mapsWereMissing = true),
       settings.signal.changes --> MapSettings.save,
       stepsShown.signal --> (show => view.foreach(_.showSteps(show))),
       ctx.stepHover.inPlan.signal --> (step => view.foreach(_.highlight(step))),
@@ -124,7 +139,10 @@ object MapSection {
         stepsButton(stepsShown, ctx),
         settingsButton(settings, ctx)
       ),
-      MapIntro(planHasLocations, planEmpty),
+      MapIntro(Signal.combine(planHasLocations, unavailable).map(_ || _), planEmpty),
+      L.child.maybe <-- unavailable.map(Option.when(_)(MapUnavailable(retry = () =>
+        Atlas.load().zip(view.fold(Future.unit)(_.retryIndex())).map(_ => ())
+      ))),
       LocationBar(focused)
     )
   }

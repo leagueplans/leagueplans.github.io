@@ -3,7 +3,7 @@ package com.leagueplans.ui.dom.planning.map
 import com.leagueplans.common.model.{GameMap, GameMapLocator, GameMaps}
 import com.leagueplans.ui.dom.planning.map.Camera.Area
 import com.leagueplans.ui.model.plan.WorldPoint
-import com.raquo.airstream.core.Signal
+import com.raquo.airstream.core.{EventStream, Signal}
 import io.circe.Json
 import org.scalajs.macrotaskexecutor.MacrotaskExecutor.Implicits.global
 
@@ -16,22 +16,32 @@ object Atlas {
   /** No game maps: everything is elsewhere, in the world's own layout, as before there were maps */
   val empty: Atlas = Atlas(GameMaps(List.empty, List.empty))
 
-  /** The game's maps, published with the tiles. Loaded on first use. Empty if they can't be
-    * loaded, since the map works without them. */
-  lazy val load: Future[Atlas] =
-    FetchJson(s"${PlaneTiles.root}/${GameMaps.fileName}").map(_.fold(empty)(read))
+  /** The game's maps, published with the tiles. The map works without them. */
+  private[map] val file: MapFile[Atlas] =
+    MapFile.from(s"${PlaneTiles.root}/${GameMaps.fileName}")(read)
 
-  /** The game's maps, or none until they've loaded, for text that follows them. They're loaded once
-    * the signal is first used, rather than when it's made. */
+  /** Asks for the game's maps, again if they couldn't be loaded before. For when a map opens. */
+  def load(): Future[Unit] =
+    file.load().map(_ => ())
+
+  /** The game's maps, or none until they've loaded, for what follows them. They're asked for once the
+    * signal is first used, rather than when it's made. */
   val signal: Signal[Atlas] =
-    Signal.fromValue(()).flatMapSwitch(_ => Signal.fromFuture(load, initial = loaded))
+    Signal.fromValue(()).flatMapSwitch { _ =>
+      file.loadOnce()
+      file.state.map(_.toOption.getOrElse(empty)).distinct
+    }
+
+  /** Each time the game's maps are asked for and can't be loaded */
+  def failures: EventStream[Unit] =
+    file.state.changes.collect { case MapFile.State.Missing(true, false) => () }
 
   /** The game maps if they have loaded, else none, for text that can't wait for them */
   def loaded: Atlas =
-    load.value.flatMap(_.toOption).getOrElse(empty)
+    file.loaded.getOrElse(empty)
 
-  private[map] def read(json: Json): Atlas =
-    json.as[GameMaps].fold(_ => empty, Atlas(_))
+  private[map] def read(json: Json): Option[Atlas] =
+    json.as[GameMaps].toOption.map(Atlas(_))
 }
 
 /** The game's own maps, and where the plan's points are on them. A map is a view: the map's id,

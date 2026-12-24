@@ -8,10 +8,12 @@ import com.leagueplans.ui.model.common.forest.Forest
 import com.leagueplans.ui.model.plan.{Step, WorldPoint}
 import com.leagueplans.uicommon.dom.Tooltip
 import com.leagueplans.uicommon.facades.leaflet.*
+import com.raquo.airstream.core.Signal
 import com.raquo.laminar.api.L
 import org.scalajs.dom
 import org.scalajs.macrotaskexecutor.MacrotaskExecutor.Implicits.global
 
+import scala.concurrent.Future
 import scala.scalajs.js
 import scala.scalajs.js.annotation.JSImport
 
@@ -164,20 +166,42 @@ final class MapView(
   map.setView(centre(start), TileKey.nativeZoom, new ViewOptions { animate = false })
   floors.show(PlaneTiles.base(view, atlas), plane)
 
-  Atlas.load.foreach { loaded =>
-    atlas = loaded
-    val (startView, startPoint) = atlas.project(start)
-    view = startView
-    forest.foreach(forest => plan = PlanOrder(forest, atlas))
-    // Where the focus is, the plan is, or else where the map was
-    if (focus.nonEmpty) follow()
-    else if (!overview()) showOn(startView, startPoint, map.getZoom().toInt)
-    rebuildScene()
-    floors.show(PlaneTiles.base(view, atlas), plane)
-    outline()
-    onShown(atlas, view, plane)
-    render()
-  }
+  /** Moves from the world's own layout to the game's maps, once they've loaded
+    *
+    * @param late whether they couldn't be loaded at first, in which case the map has been used
+    *             without them, and stays where it is
+    */
+  def useMaps(loaded: Atlas, late: Boolean): Unit =
+    if (loaded.hasMaps && !atlas.hasMaps) {
+      val here = map.getCenter()
+      atlas = loaded
+      val (newView, shown) =
+        atlas.project(if (late) WorldPoint(Math.floor(here.lng).toInt, Math.floor(here.lat).toInt, plane) else start)
+      view = newView
+      plane = shown.plane
+      forest.foreach { forest =>
+        plan = PlanOrder(forest, atlas)
+        focus = focusID.flatMap(Focus(forest, plan, _))
+      }
+      // Where the focus is, the plan is, or else where the map was
+      if (late) showOn(newView, shown, map.getZoom().toInt)
+      else if (focus.nonEmpty) follow()
+      else if (!overview()) showOn(newView, shown, map.getZoom().toInt)
+      rebuildScene()
+      floors.show(PlaneTiles.base(view, atlas), plane)
+      outline()
+      onShown(atlas, view, plane)
+      render()
+    }
+
+  /** Whether the tile index of the map on show couldn't be loaded */
+  def indexFailed: Signal[Boolean] =
+    floors.indexFailed
+
+  /** Asks again for the tile index of the map on show, if it couldn't be loaded */
+  def retryIndex(): Future[Unit] =
+    floors.retry()
+
   map.on[LeafletEvent]("zoomend", _ => { rebuildScene(); render() })
   map.on[LeafletEvent]("moveend", _ => render())
   // Markers keep their clicks to themselves, so this is a click on the map itself
@@ -300,7 +324,7 @@ final class MapView(
           }
         case None =>
           val from = view
-          floors.index(PlaneTiles.base(newView, atlas)).foreach { available =>
+          floors.tiles(PlaneTiles.base(newView, atlas)).foreach { available =>
             // Unless the map has been switched meanwhile
             if (view == from) {
               available.flatMap(tiles => TileAreas.largest(TileAreas.groundRegions(tiles))) match {

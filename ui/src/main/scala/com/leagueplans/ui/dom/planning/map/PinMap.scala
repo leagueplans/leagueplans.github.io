@@ -6,7 +6,6 @@ import com.leagueplans.ui.model.plan.WorldPoint
 import com.leagueplans.uicommon.facades.leaflet.{CRS, LeafletMap, LeafletStyles, MapOptions, ViewOptions}
 import com.raquo.laminar.api.L
 import org.scalajs.dom
-import org.scalajs.macrotaskexecutor.MacrotaskExecutor.Implicits.global
 
 import scala.scalajs.js
 import scala.scalajs.js.annotation.JSImport
@@ -43,14 +42,14 @@ object PinMap {
               map.setView(centre(shown), TileKey.nativeZoom.toDouble, new ViewOptions { animate = false })
               floors.show(PlaneTiles.base(view, atlas), shown.plane)
             }
-          show(Atlas.loaded)
+          Atlas.load(): Unit
           // Until the game's maps load, the point is shown in the world's own layout
-          if (!Atlas.load.isCompleted) Atlas.load.foreach(show)
+          val maps = Atlas.signal.foreach(show)(using context.owner)
           // Leaflet measures its element only when asked. Asked again when the details are resized,
           // it keeps the point in the middle, under the pin.
           val observer = new dom.ResizeObserver((_, _) => map.invalidateSize(): Unit)
           observer.observe(context.thisNode.ref)
-          () => { removed = true; observer.disconnect(); map.remove(): Unit }
+          () => { removed = true; maps.kill(); observer.disconnect(); map.remove(): Unit }
         },
         unmount = (_, remove) => remove.foreach(_())
       ),

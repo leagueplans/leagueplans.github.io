@@ -61,7 +61,7 @@ final class AtlasTest extends AnyFreeSpec with Matchers {
     }
 
     "reads no maps from a file it can't read" in {
-      Atlas.read(Json.fromString("nonsense")).views shouldBe List.empty
+      Atlas.read(Json.fromString("nonsense")).map(_.views) shouldBe None
     }
   }
 }
