@@ -224,7 +224,7 @@ lazy val ui =
   project.in(file("ui"))
     .enablePlugins(ScalaJSPlugin)
     .settings(scalaJSSettings, viteSettings, gameDataSettings)
-    .dependsOn(codec.js % "test->test", common.js, planformat, uicommon)
+    .dependsOn(codec.js % "test->test", common.js % "compile->compile;test->test", planformat, uicommon)
 
 /** A tool for reconciling a new league's task list against the one already published. */
 lazy val taskimporter =
