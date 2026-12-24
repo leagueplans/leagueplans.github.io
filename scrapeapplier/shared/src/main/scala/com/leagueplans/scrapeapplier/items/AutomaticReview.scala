@@ -4,7 +4,11 @@ import com.leagueplans.common.model.{InfoboxKey, ItemChangeset, ItemData}
 import com.leagueplans.scrapeapplier.items.ReviewDecisions.Removal
 
 object AutomaticReview {
-  /** An addition that looks like a removal nobody has settled, or an item that was withheld. */
+  /** An addition that could be a removal nobody has settled, or an item that was withheld, or that
+    * may not be wanted at all, as a request failed.
+    *
+    * @param resembles the removals and withheld items that it could be
+    */
   final case class HeldBack(key: InfoboxKey, item: ItemData, resembles: List[InfoboxKey])
 
   def from(changeset: ItemChangeset, baseline: Vector[(InfoboxKey, ItemData)]): AutomaticReview = {
@@ -13,12 +17,15 @@ object AutomaticReview {
     val kept = changeset.removed.filterNot((key, _) => moves.contains(key))
     val candidates = MoveCandidates.from(changeset.copy(removed = kept))
 
+    // The scraper leaves out some of the wiki's pages, such as those for parts of the game's
+    // interface, going by lists that it requests. If one of those requests failed, those pages
+    // are among the additions, and an ID can't be taken back once it's given.
     val heldBack =
       changeset
         .added
         .filterNot((key, _) => claimed.contains(key))
         .map((key, item) => HeldBack(key, item, candidates.forAddition(key, item).map(_.key)))
-        .filter(_.resembles.nonEmpty)
+        .filter(held => held.resembles.nonEmpty || changeset.failedRequests.nonEmpty)
 
     val heldBackKeys = heldBack.map(_.key).toSet
 
@@ -85,8 +92,9 @@ object AutomaticReview {
   *
   * [[heldBack]] are additions that could be one of the kept removals under a new page, or one of
   * the withheld items, whose own pages couldn't be read. They'd otherwise get an ID of their
-  * own, leaving one item with two. They're left out of [[changeset]], which is the one to
-  * apply, so the next scrape reports them again too.
+  * own, leaving one item with two. After a failed request, every addition but a page move is held
+  * back, as it may be a page that the scraper would have left out. They're left out of
+  * [[changeset]], which is the one to apply, so the next scrape reports them again too.
   */
 final case class AutomaticReview(
   changeset: ItemChangeset,
