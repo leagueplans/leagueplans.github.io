@@ -78,6 +78,23 @@ final class ExportedPlanDecoderTest extends AnyFreeSpec with Matchers with Eithe
       }
     }
 
+    "leaves out a root that was lost along with its list of substeps, as opening the plan does" in {
+      val withLostRoot = exportAfter(_ => ()).copy(mappings =
+        Encoder.encode(StepMappings(plan.steps.toChildren, Step.ID.fromString("lost") +: plan.steps.roots))
+      )
+      run(ExportedPlanDecoder.decode(withLostRoot)).value._2 shouldEqual plan
+    }
+
+    "refuses a plan with a root that's saved, but can't be read and has lost its list of substeps" in {
+      val lost = Step.ID.fromString("lost")
+      val exported = exportAfter(_ => ())
+      val withUnreadableRoot = exported.copy(
+        mappings = Encoder.encode(StepMappings(plan.steps.toChildren, lost +: plan.steps.roots)),
+        steps = exported.steps + (lost -> Encoder.encode("Not a step"))
+      )
+      run(ExportedPlanDecoder.decode(withUnreadableRoot)) shouldBe a[Left[?, ?]]
+    }
+
     "refuses a plan with a step missing, which couldn't be opened once it was saved again" in {
       run(ExportedPlanDecoder.decode(withMissingStep)) shouldBe a[Left[?, ?]]
     }
