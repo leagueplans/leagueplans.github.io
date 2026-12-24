@@ -23,5 +23,6 @@
 .description:focus {
   border-color: var(--navy-accent);
   background-color: var(--navy-well);
-  outline: none;
+  outline: var(--focus-ring);
+  outline-offset: -1px;
 }

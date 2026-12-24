@@ -13,3 +13,8 @@
 .unmatched {
   opacity: 0.3;
 }
+
+/* Or its focus ring would fade too */
+.unmatched:focus-visible {
+  opacity: 1;
+}

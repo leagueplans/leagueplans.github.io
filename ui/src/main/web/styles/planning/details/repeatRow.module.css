@@ -249,7 +249,7 @@
 }
 
 .placed:focus-visible {
-  outline: 1px solid var(--navy-accent);
+  outline: var(--focus-ring);
   outline-offset: 1px;
 }
 
