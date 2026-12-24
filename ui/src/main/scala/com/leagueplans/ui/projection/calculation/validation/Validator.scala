@@ -276,7 +276,8 @@ object Validator {
       def apply(player: Player, league: Option[Mode.League], cache: Cache): Either[String, Unit] = {
         val task = cache.leagueTasks(taskID)
         Either.cond(
-          league.exists(_.tierOf(task).nonEmpty),
+          // An unknown task has a problem of its own
+          !cache.leagueTasks.contains(taskID) || league.exists(_.tierOf(task).nonEmpty),
           right = (),
           left = s"The task \"${task.description}\" is not available in your configured game mode"
         )

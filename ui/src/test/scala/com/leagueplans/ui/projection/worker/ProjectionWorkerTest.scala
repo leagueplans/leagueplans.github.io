@@ -44,7 +44,10 @@ final class ProjectionWorkerTest extends AsyncFreeSpec with Matchers {
     (0 until count).foldLeft(Future.unit)((previous, _) => previous.flatMap(_ => Future.unit))
 
   /** What the worker sends in answer to each message, handled once it has finished with the last */
-  private def replies(messages: Inbound*): Future[List[List[Outbound]]] = {
+  private def replies(messages: Inbound*): Future[List[List[Outbound]]] =
+    replies(cache, messages*)
+
+  private def replies(cache: Cache, messages: Inbound*): Future[List[List[Outbound]]] = {
     val port = FakePort()
     val worker = new ProjectionWorker(cache, port)
     messages.foldLeft(Future.successful(List.empty[List[Outbound]]))((previous, message) =>
@@ -142,21 +145,24 @@ final class ProjectionWorkerTest extends AsyncFreeSpec with Matchers {
     }
 
     "says so when it can't" - {
+      // Looking anything up fails, which the real game data never does
+      val broken = cache.copy(quests = Map.empty, leagueTasks = Map.empty)
+
       "work anything out, as it hasn't been given a plan" in {
         replies(Inbound.FocusChanged(id = 1, None)).map(_.head should matchPattern { case List(Outbound.ComputeFailed(1, _)) => })
       }
 
       "work out the player" in {
-        // Points can't be worked out for a task that isn't in the game data
-        replies(initialise(withEffects(Effect.CompleteLeagueTask(task.id + 1)))).map(
+        // Working out the points needs the task
+        replies(broken, initialise(withEffects(Effect.CompleteLeagueTask(task.id)))).map(
           _.head should matchPattern { case List(Outbound.ComputeFailed(0, _), Outbound.ErrorDetectionFailed(0, _)) => }
         )
       }
 
       "look for problems, and tries again after the next message" in {
-        // The second completion is a problem, and naming the quest needs the game data
-        val unknownQuest = withEffects(Effect.CompleteQuest(1), Effect.CompleteQuest(1))
-        replies(initialise(unknownQuest), Inbound.FocusChanged(id = 1, None)).map { replies =>
+        // The second completion is a problem, and its message names the quest
+        val twice = withEffects(Effect.CompleteQuest(1), Effect.CompleteQuest(1))
+        replies(broken, initialise(twice), Inbound.FocusChanged(id = 1, None)).map { replies =>
           replies.head should matchPattern { case List(Outbound.Computed(0, _), Outbound.ErrorDetectionFailed(0, _)) => }
           replies(1) should matchPattern { case List(Outbound.Computed(1, _), Outbound.ErrorDetectionFailed(1, _)) => }
         }

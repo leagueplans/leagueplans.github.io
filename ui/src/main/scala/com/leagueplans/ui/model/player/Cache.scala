@@ -23,10 +23,10 @@ object Cache {
   ): Cache =
     Cache(
       items.map(item => item.id -> item).toMap,
-      quests.map(quest => quest.id -> quest).toMap,
-      diaryTasks.map(task => task.id -> task).toMap,
-      leagueTasks.map(task => task.id -> task).toMap,
-      gridTiles.map(task => task.id -> task).toMap,
+      quests.map(quest => quest.id -> quest).toMap.withDefault(UnknownTask.quest),
+      diaryTasks.map(task => task.id -> task).toMap.withDefault(UnknownTask.diaryTask),
+      leagueTasks.map(task => task.id -> task).toMap.withDefault(UnknownTask.leagueTask),
+      gridTiles.map(task => task.id -> task).toMap.withDefault(UnknownTask.gridTile),
       RetiredItems.none
     )
     
@@ -70,10 +70,10 @@ object Cache {
       gridTiles <- gridTilesJson.flatMap(decode[Set[GridTile]]("grid tiles", _))
     } yield Cache(
       LazyItems(itemsJson.asInstanceOf[js.Array[js.Dynamic]], retiredItems),
-      quests.map(quest => quest.id -> quest).toMap,
-      diaryTasks.map(task => task.id -> task).toMap,
-      leagueTasks.map(task => task.id -> task).toMap,
-      gridTiles.map(tile => tile.id -> tile).toMap,
+      quests.map(quest => quest.id -> quest).toMap.withDefault(UnknownTask.quest),
+      diaryTasks.map(task => task.id -> task).toMap.withDefault(UnknownTask.diaryTask),
+      leagueTasks.map(task => task.id -> task).toMap.withDefault(UnknownTask.leagueTask),
+      gridTiles.map(tile => tile.id -> tile).toMap.withDefault(UnknownTask.gridTile),
       retiredItems
     ))
   }
@@ -121,6 +121,8 @@ object Cache {
   }
 }
 
+/** The game's data. Looking up a quest, task, or tile with `apply` always gives one, which is an
+  * [[UnknownTask]] if it isn't here, as [[LazyItems]] does for items. */
 final case class Cache(
   items: Map[Item.ID, Item],
   quests: Map[Int, Quest],

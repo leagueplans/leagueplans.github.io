@@ -48,7 +48,7 @@ object SubstepSummaryElement {
             case None => List.empty
             case Some((before, after)) =>
               // Miniquests are the quests that give no quest points, as in the quest list
-              SubstepSummary.between(before, after, cache.items(_).fullName, quest => cache.quests(quest).points == 0) match {
+              SubstepSummary.between(before, after, cache.items(_).fullName, cache.quests.get(_).exists(_.points == 0)) match {
                 case Nil => List(L.p(L.cls(Styles.none), "No net change."))
                 case changes => changes.map(toLine(_, cache))
               }

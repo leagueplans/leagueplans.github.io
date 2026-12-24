@@ -5,7 +5,7 @@ import com.leagueplans.ui.dom.planning.player.item.StackIcon
 import com.leagueplans.ui.dom.planning.player.stats.SkillIcon
 import com.leagueplans.ui.model.plan.{Effect, ExpTarget, ItemChange, ItemQuantity, Requirement}
 import com.leagueplans.ui.model.player.skill.{ExpGain, Level}
-import com.leagueplans.ui.model.player.{Cache, Player}
+import com.leagueplans.ui.model.player.{Cache, Player, UnknownTask}
 import com.leagueplans.ui.model.player.item.{BankSpace, Depository, EquipPlan, ItemEffects, ItemRoute, ItemStack}
 import com.leagueplans.uicommon.dom.ContextMenu
 import com.leagueplans.uicommon.utils.scala.IntOps.withCommas
@@ -124,6 +124,9 @@ object RowContent {
       case Effect.UnlockSkill(skill) =>
         RowContent(() => skillIcon(skill), s"Unlock $skill", "Skill unlock")
 
+      case Effect.CompleteQuest(id) if !cache.quests.contains(id) =>
+        RowContent(image(questIcon), UnknownTask.quest(id).name, "Quest")
+
       case Effect.CompleteQuest(id) =>
         val quest = cache.quests(id)
         // Miniquests are the quests that give no quest points, as in the quest list
@@ -133,6 +136,9 @@ object RowContent {
           case points => s"Quest · $points quest points"
         }
         RowContent(image(questIcon), s"Complete ${quest.name}", detail)
+
+      case Effect.CompleteDiaryTask(id) if !cache.diaryTasks.contains(id) =>
+        RowContent(image(diaryIcon), UnknownTask.diaryTask(id).description, "Diary task")
 
       case Effect.CompleteDiaryTask(id) =>
         val task = cache.diaryTasks(id)
@@ -144,6 +150,9 @@ object RowContent {
 
       case Effect.CompleteLeagueTask(id) =>
         RowContent(image(leagueIcon), cache.leagueTasks(id).name, "League task")
+
+      case Effect.CompleteGridTile(id) if !cache.gridTiles.contains(id) =>
+        RowContent(glyph("?"), UnknownTask.gridTile(id).description, "Grid tile")
 
       case Effect.CompleteGridTile(id) =>
         val tile = cache.gridTiles(id)
