@@ -13,7 +13,6 @@ import com.leagueplans.ui.model.player.{Cache, FocusContext, ViewerAccount}
 import com.leagueplans.ui.model.status.StatusTracker
 import com.leagueplans.ui.projection.client.{StepLoops, StepTimings}
 import com.leagueplans.ui.projection.model.StepError
-import com.leagueplans.ui.storage.client.PlanSubscription
 import com.leagueplans.ui.storage.local.PlanLocalStorage
 import com.leagueplans.uicommon.dom.*
 import com.raquo.airstream.core.{Observer, Signal}
@@ -30,6 +29,8 @@ object PlanningPage {
     *                     sections' header.
     * @param locked whether the page is waiting to be replaced by another plan, which is being
     *               opened. Everything but the plan switcher is dimmed and can't be used.
+    * @param siteUpdated whether the site has been updated since this tab was opened, and a file that
+    *                    it needs has gone
     * @param loadingStatus says how the other plan is coming along, while the page is locked
     */
   def apply(
@@ -50,6 +51,7 @@ object PlanningPage {
     stepsWithErrors: Signal[Map[Step.ID, List[StepError]]],
     storageStatus: Signal[StatusTracker.Status],
     projectionStatus: Signal[StatusTracker.Status],
+    siteUpdated: Signal[Boolean],
     cache: Cache,
     tooltip: Tooltip,
     contextMenu: ContextMenu,
@@ -215,9 +217,9 @@ object PlanningPage {
         () => layout.toggleDetails()
       ),
       // The plan's storage is closed once another plan's picked, which isn't a problem to report
-      L.child.maybe <-- Signal.combine(storageStatus, locked).map((status, locked) =>
-        Option.unless(locked)(status).flatMap(toStorageFailureBanner).map(_.amend(L.cls(Styles.banner)))
-      ),
+      L.child.maybe <-- Signal.combine(storageStatus, siteUpdated, locked).map((status, siteUpdated, locked) =>
+        if (locked) None else PageBanner.reasonFor(status, siteUpdated)
+      ).distinct.map(_.map(PageBanner(_).amend(L.cls(Styles.banner)))),
       visualiser.amend(L.cls(Styles.state)),
       planElement.amend(
         L.cls(Styles.plan),
@@ -247,11 +249,4 @@ object PlanningPage {
   }
 
   private val inert = L.htmlAttr("inert", BooleanAsAttrPresenceCodec)
-
-  private def toStorageFailureBanner(status: StatusTracker.Status): Option[L.Div] =
-    status match {
-      case PlanSubscription.TakenOver => Some(StorageFailureBanner.takenOver())
-      case problem: StatusTracker.Status.Problem => Some(StorageFailureBanner.lostConnection(problem.reason))
-      case StatusTracker.Status.Idle | StatusTracker.Status.Busy => None
-    }
 }
