@@ -6,14 +6,15 @@ on:
   pull_request_review:
     types: [submitted]
 
-# Lets the maintainer ask for changes to a pull request that Claude opened, by mentioning @claude in
-# a comment or review. It starts a Claude Code session elsewhere, which makes them.
+# Lets the maintainer ask for changes to a pull request, by mentioning @claude in a comment or review.
+# It starts a Claude Code session elsewhere, which makes them.
 #
 # Anyone can comment on a public repository's pull requests, so:
 # - The job runs only for the maintainer's account. It's matched by ID, as a username can change
 #   hands.
-# - It covers only pull requests from this repository's own claude-idle/ branches. A fork can give
-#   its branches the same names.
+# - It covers only pull requests that the maintainer, Claude, Dependabot, or Scala Steward opened,
+#   from this repository's own branches. The session runs the pull request's code, and only people
+#   with write access can push to those.
 # - The session is told which pull request to look at, and nothing that anyone wrote.
 #
 # Nothing here checks out or runs the pull request's code. The token can only start that one kind of
@@ -47,10 +48,12 @@ jobs:
         SESSION_URL: ${{ secrets.PR_FEEDBACK_URL }}
         SESSION_TOKEN: ${{ secrets.PR_FEEDBACK_TOKEN }}
       run: |
+        # The accounts are DanielMoss, DanielMoss-claude, dependabot[bot], and
+        # leagueplans-scala-steward[bot]
         ours="$(gh api "repos/$REPO/pulls/$PR" --jq \
-          ".state == \"open\" and .head.repo.full_name == \"$REPO\" and (.head.ref | startswith(\"claude-idle/\"))")"
+          ".state == \"open\" and .head.repo.full_name == \"$REPO\" and (.user.id | IN(25806275, 372104014, 49699333, 371654725))")"
         if [ "$ours" != true ]; then
-          echo "Not an open pull request from a claude-idle/ branch, so there's nothing to start."
+          echo "Not an open pull request of ours, from a branch in this repository, so there's nothing to start."
           exit 0
         fi
 
