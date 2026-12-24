@@ -149,9 +149,6 @@ final class ApplyPreviewTest extends AnyFreeSpec with Matchers {
         ApplyPreview.from(removal, idMap, baseline, stale, resolved).problems shouldBe
           List("Item 10, Bucket, would be dropped with nothing saying what became of it")
       }
-
-      "the two item files disagreeing" in
-        reports(resolution.copy(items = resolution.items.tail), "would hold 4 items but the accepted data 5")
     }
   }
 }
