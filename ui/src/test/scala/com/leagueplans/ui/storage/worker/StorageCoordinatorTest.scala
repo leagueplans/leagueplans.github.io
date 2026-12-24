@@ -37,6 +37,8 @@ final class StorageCoordinatorTest extends AsyncFreeSpec with Matchers with Insp
       js.Promise.resolve[Locks.Held](held)
     def ifAvailable(name: String): js.Promise[Option[Locks.Held]] =
       js.Promise.resolve[Option[Locks.Held]](Some(held))
+    def whenReleased(name: String): js.Promise[Unit] =
+      js.Promise.resolve[Unit](())
   }
 
   /** Counts the locks that are held, and can lose them to another version of the app */
@@ -58,6 +60,8 @@ final class StorageCoordinatorTest extends AsyncFreeSpec with Matchers with Insp
     }
     def ifAvailable(name: String): js.Promise[Option[Locks.Held]] =
       FreeLocks.ifAvailable(name)
+    def whenReleased(name: String): js.Promise[Unit] =
+      FreeLocks.whenReleased(name)
   }
 
   private final class Tab extends MessagePortClient[ToClient, ToCoordinator] {
@@ -252,6 +256,52 @@ final class StorageCoordinatorTest extends AsyncFreeSpec with Matchers with Insp
         "as a file is in use" -> Outcome.Fail("NoModificationAllowedError")
       ).foreach { (reason, outcome) =>
         reason in attemptAll(adding, outcome).flatMap(_ => attemptAll(removing, outcome))
+      }
+    }
+
+    "when a tab closes" - {
+      import com.leagueplans.ui.storage.model.errors.DeletionError
+
+      "saves what it had sent, and stops counting its plan as open" in {
+        val files = FakeFileSystem()
+        val locks = TrackedLocks()
+        val browser = Browser(files.open(), locks)
+        val (closed, open) = (Tab(), Tab())
+        val lamport = LamportTimestamp.initial.increment
+        for {
+          planID <- create(files)
+          _ <- browser.ask(closed, ToCoordinator.Subscribe(1, planID))
+          _ = browser.post(closed, ToCoordinator.Update(planID, lamport, Rename("Last change")))
+          _ <- browser.ask(closed, ToCoordinator.Disconnect)
+          saved <- read(files, planID)
+          deleted <- browser.ask(open, ToCoordinator.Delete(2, planID))
+        } yield {
+          saved.name shouldEqual "Last change"
+          locks.held shouldBe 0
+          deleted shouldEqual List(ToClient.DeleteSucceeded(2, planID))
+        }
+      }
+
+      "leaves its plan open in the other tabs that have it" in {
+        val files = FakeFileSystem()
+        val locks = TrackedLocks()
+        val browser = Browser(files.open(), locks)
+        val (closed, open) = (Tab(), Tab())
+        for {
+          planID <- create(files)
+          _ <- browser.ask(closed, ToCoordinator.Subscribe(1, planID))
+          _ <- browser.ask(open, ToCoordinator.Subscribe(1, planID))
+          _ <- browser.ask(closed, ToCoordinator.Disconnect)
+          _ = locks.held shouldBe 1
+          _ = closed.received.clear()
+          lamport = LamportTimestamp.initial.increment
+          saved <- browser.ask(open, ToCoordinator.Update(planID, lamport, Rename("Changed")))
+          deleted <- browser.ask(Tab(), ToCoordinator.Delete(2, planID))
+        } yield {
+          saved shouldEqual List(ToClient.UpdateSucceeded(planID, lamport))
+          closed.received shouldBe empty
+          deleted shouldEqual List(ToClient.DeleteFailed(2, planID, DeletionError.PlanOpenInAnotherWindow))
+        }
       }
     }
 

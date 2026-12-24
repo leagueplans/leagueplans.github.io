@@ -76,6 +76,38 @@ final class LocksTest extends AsyncFreeSpec with Matchers {
       }
     }
 
+    "whenReleased" - {
+      "waits for the holder to release the lock, and doesn't keep it" in {
+        var grant: () => Unit = () => ()
+        var kept = true
+        val held = manager((_, _, callback) =>
+          new js.Promise[Unit]((resolve, _) =>
+            grant = () => callback(aLock).`then`[Unit] { _ => kept = false; resolve(()): Unit }: Unit
+          )
+        )
+        var released = false
+        Locks(held).whenReleased("lock").`then`[Unit](_ => released = true)
+
+        for {
+          _ <- Future.unit
+          _ = released shouldBe false
+          _ = grant()
+          _ <- Future.unit
+        } yield {
+          released shouldBe true
+          kept shouldBe false
+        }
+      }
+
+      "fails if the request fails" in {
+        val refusing = manager((_, _, _) => js.Promise.reject(js.Error("Refused")))
+        Locks(refusing).whenReleased("lock").toFuture.transform {
+          case Failure(_) => scala.util.Success(succeed)
+          case other => scala.util.Success(fail(s"Expected a failure, got $other"))
+        }
+      }
+    }
+
     "ifAvailable" - {
       "returns nothing if another holder has the lock" in {
         val unavailable = manager { (_, _, callback) => callback(null); js.Promise.resolve[Unit](()) }

@@ -8,21 +8,31 @@ import com.leagueplans.ui.storage.model.errors.{DeletionError, FileSystemError, 
 import com.leagueplans.ui.storage.model.{LoadProgress, PlanExport, PlanID, PlanMetadata}
 import com.leagueplans.ui.storage.worker.StorageProtocol.{ToClient, ToCoordinator}
 import com.leagueplans.ui.wrappers.workers.WorkerFactory
+import com.leagueplans.uicommon.wrappers.locks.Locks
 import com.leagueplans.uicommon.wrappers.workers.MessagePortClient
 import com.raquo.airstream.core.{Observer, Signal}
 import com.raquo.airstream.eventbus.EventBus
 import com.raquo.airstream.state.{StrictSignal, Var}
 import org.scalajs.dom.console
 
+import java.util.UUID
 import scala.collection.mutable
 
 object StorageClient {
   val statusKey = "storage-client"
 
-  def apply(): StorageClient =
-    new StorageClient(
-      MessagePortClient[ToCoordinator, ToClient](WorkerFactory.storageCoordinator())
-    )
+  def apply(): StorageClient = {
+    val coordinator = MessagePortClient[ToCoordinator, ToClient](WorkerFactory.storageCoordinator())
+    holdTabLock(coordinator)
+    new StorageClient(coordinator)
+  }
+
+  /** Takes a lock that's never released, so that the browser releases it when the tab closes. The
+    * coordinator is only told of it once it's held, or it would take the tab to be closed already. */
+  private def holdTabLock(coordinator: MessagePortClient[ToCoordinator, ToClient]): Unit = {
+    val name = s"leagueplans-tab-${UUID.randomUUID()}"
+    Locks.web.ifAvailable(name).`then`[Unit](_.foreach(_ => coordinator.send(ToCoordinator.Connect(name)))): Unit
+  }
 }
 
 final class StorageClient(coordinator: MessagePortClient[ToCoordinator, ToClient]) {

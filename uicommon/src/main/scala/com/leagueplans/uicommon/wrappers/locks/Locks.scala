@@ -15,6 +15,11 @@ trait Locks {
   /** Takes the lock only if nobody else holds it. The promise rejects if the lock can't be
     * requested. */
   def ifAvailable(name: String): js.Promise[Option[Locks.Held]]
+
+  /** Resolves once nobody holds the lock. The browser releases a page's locks when the page closes,
+    * even if it crashes, so waiting for a lock that a page holds for as long as it's open tells when
+    * it's gone. The promise rejects if the lock can't be requested. */
+  def whenReleased(name: String): js.Promise[Unit]
 }
 
 object Locks {
@@ -37,6 +42,9 @@ object Locks {
 
     def ifAvailable(name: String): js.Promise[Option[Held]] =
       hold(name, new LockOptions { this.ifAvailable = true }, onLost = () => ())
+
+    def whenReleased(name: String): js.Promise[Unit] =
+      hold(name, new LockOptions {}, onLost = () => ()).`then`[Unit](_.foreach(_.release()))
 
     // The lock is held until the promise returned to the lock manager settles. The promise
     // returned by `request` rejects either if the request fails, in which case the lock was
