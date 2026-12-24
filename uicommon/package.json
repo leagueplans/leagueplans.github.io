@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
-  "comment": "Declares the npm packages the shared façades bind to, so that both projects building on uicommon inherit them rather than each listing them again.",
+  "comment": "Declares the npm packages the shared façades bind to, so that the projects building on uicommon inherit them rather than each listing them again.",
   "dependencies": {
     "@floating-ui/dom": "1.8.0",
     "@fortawesome/fontawesome-svg-core": "7.3.1",
