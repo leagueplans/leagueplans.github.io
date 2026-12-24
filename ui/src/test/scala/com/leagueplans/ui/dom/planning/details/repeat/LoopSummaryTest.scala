@@ -7,8 +7,8 @@ import com.leagueplans.ui.model.plan.StopCondition.{Comparison, ItemForms, ItemL
 import com.leagueplans.ui.model.plan.{ExpTarget, Repetitions, StopCondition}
 import com.leagueplans.ui.model.player.Cache
 import com.leagueplans.ui.model.player.skill.Level
-import com.leagueplans.ui.projection.calculation.loops.LoopMessages
-import com.leagueplans.ui.projection.model.{LoopRun, StepLoop}
+import com.leagueplans.ui.projection.calculation.loops.{LoopMessages, LoopTally}
+import com.leagueplans.ui.projection.model.{LoopPasses, LoopProblem, LoopRun, StepLoop}
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -36,37 +36,42 @@ final class LoopSummaryTest extends AnyFreeSpec with Matchers {
     def run(reps: Int, outcome: LoopRun.Outcome): LoopRun =
       LoopRun(reps, outcome, List.empty)
 
+    def summarise(condition: StopCondition, passes: List[LoopRun]): LoopPasses =
+      LoopMessages.summarise(
+        passes.foldLeft(LoopTally.empty[Unit])(_.add(_, path = List.empty)), condition, "Catch red salamanders", _ => None, cache
+      )
+
     def result(condition: StopCondition, passes: LoopRun*): Result =
-      LoopSummary.result(StepLoop(Repetitions.Until(condition, None), passes.toList), "Catch red salamanders", cache)
+      LoopSummary.result(StepLoop(Repetitions.Until(condition, None), summarise(condition, passes.toList)), items)
 
     "count" - {
       "is how many times a step ran" in {
-        LoopSummary.count(List(run(1412, LoopRun.Outcome.Met(List(hunter60))))) shouldBe "1,412"
+        LoopSummary.count(summarise(hunter60, List(run(1412, LoopRun.Outcome.Met(List(hunter60)))))) shouldBe "1,412"
       }
 
       "is a range when the times the plan reaches the step differ" in {
-        LoopSummary.count(List(27, 24, 21).map(run(_, LoopRun.Outcome.Met(List.empty)))) shouldBe "21–27"
+        LoopSummary.count(summarise(hunter60, List(27, 24, 21).map(run(_, LoopRun.Outcome.Met(List.empty))))) shouldBe "21–27"
       }
     }
 
     "tooltip" - {
       "names the times and the condition" in {
-        LoopSummary.tooltip(hunter60, Some(List(run(412, LoopRun.Outcome.Met(List(hunter60))))), items) shouldBe
+        LoopSummary.tooltip(hunter60, Some(summarise(hunter60, List(run(412, LoopRun.Outcome.Met(List(hunter60)))))), items) shouldBe
           "Runs 412 times, until Hunter reaches level 60"
       }
 
       "says once for a single time" in {
-        LoopSummary.tooltip(hunter60, Some(List(run(1, LoopRun.Outcome.Met(List(hunter60))))), items) shouldBe
+        LoopSummary.tooltip(hunter60, Some(summarise(hunter60, List(run(1, LoopRun.Outcome.Met(List(hunter60)))))), items) shouldBe
           "Runs once, until Hunter reaches level 60"
       }
 
       "gives the range when the plan reaches the step more than once" in {
-        LoopSummary.tooltip(hunter60, Some(List(27, 21).map(run(_, LoopRun.Outcome.Met(List(hunter60))))), items) shouldBe
+        LoopSummary.tooltip(hunter60, Some(summarise(hunter60, List(27, 21).map(run(_, LoopRun.Outcome.Met(List(hunter60)))))), items) shouldBe
           "Runs 21–27 times each time the plan reaches it, until Hunter reaches level 60"
       }
 
       "says once when it runs once each time the plan reaches the step" in {
-        LoopSummary.tooltip(hunter60, Some(List(1, 1).map(run(_, LoopRun.Outcome.Met(List(hunter60))))), items) shouldBe
+        LoopSummary.tooltip(hunter60, Some(summarise(hunter60, List(1, 1).map(run(_, LoopRun.Outcome.Met(List(hunter60)))))), items) shouldBe
           "Runs once each time the plan reaches it, until Hunter reaches level 60"
       }
 
@@ -121,7 +126,10 @@ final class LoopSummaryTest extends AnyFreeSpec with Matchers {
 
       "gives a loop's problems" in {
         result(hunter60, run(0, LoopRun.Outcome.AlreadyMet(List(hunter60)))) shouldBe
-          Result.Problems(List(LoopMessages.Problem("Hunter is already level 60, so this step doesn't run", List.empty, List(hunter60))))
+          Result.Problems(
+            List(LoopProblem("Hunter is already level 60, so this step doesn't run", List.empty, places = 0, List(hunter60))),
+            hasMore = false
+          )
       }
     }
   }
