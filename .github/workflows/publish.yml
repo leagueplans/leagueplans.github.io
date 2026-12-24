@@ -97,7 +97,7 @@ jobs:
         distribution: temurin
         java-version-file: .java-version
 
-    - uses: sbt/setup-sbt@95665340d6dfc3a033181b5434050fc8f64a0fa3 # v1.6.0
+    - uses: sbt/setup-sbt@9491e4c02f17d1c7117b88ca1d882a6eb61c1895 # v1.6.1
       if: steps.decide.outputs.build == 'true'
       with:
         sbt-runner-version: 1.13.0
@@ -126,7 +126,7 @@ jobs:
 
     - name: Upload the bundle
       if: (github.ref == 'refs/heads/main') && (steps.bundle-js.outcome == 'success')
-      uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+      uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
       with:
         path: ui/target/vite
         include-hidden-files: true
