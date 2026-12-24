@@ -33,14 +33,41 @@ jobs:
     # https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2604-Readme.md
     runs-on: ubuntu-26.04
     timeout-minutes: 60
-    # Nothing uses the workflow's own token
-    permissions: {}
+    permissions:
+      actions: read # To download an earlier run's artifact
     steps:
     # As in .java-version, which there's no checkout here to read
     - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
       with:
         distribution: temurin
         java-version: 25
+
+    # Scala Steward holds back each version until 30 days after it first saw it. Its action keeps that
+    # record in the Actions cache, but GitHub deletes whatever has gone unused longest once the cache is
+    # over 10 GB, which can be within two days here. Without the record, every version looks new and
+    # nothing is ever proposed, so each run also keeps it as an artifact.
+    #
+    # A fork's pull request can add artifacts to this repository, from a branch of any name, so only
+    # those from the repository's own branches count.
+    - name: Restore the record of when each version was first seen
+      env:
+        GH_TOKEN: ${{ github.token }}
+        REPO: ${{ github.repository }}
+        BRANCH: ${{ github.ref_name }}
+      run: |
+        run="$(gh api "repos/$REPO/actions/artifacts?name=steward-versions&per_page=100" --jq '
+          [.artifacts[]
+            | select(.expired | not)
+            | select(.workflow_run.head_branch == env.BRANCH)
+            | select(.workflow_run.head_repository_id == .workflow_run.repository_id)
+          ] | max_by(.created_at) | .workflow_run.id // empty')"
+        if [ -z "$run" ]; then
+          echo "There's no record yet."
+          exit 0
+        fi
+        gh run download "$run" --repo "$REPO" --name steward-versions \
+          --dir ~/scala-steward/workspace/store/versions
+        echo "Restored the record from run $run."
 
     - name: Create a token
       id: token
@@ -57,5 +84,13 @@ jobs:
       with:
         github-token: ${{ steps.token.outputs.token }}
         scala-steward-version: 0.40.0
+        other-args: --enable-vulnerability-check
         author-name: leagueplans-scala-steward[bot]
         author-email: 371654725+leagueplans-scala-steward[bot]@users.noreply.github.com
+
+    - name: Keep the record of when each version was first seen
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: steward-versions
+        path: ~/scala-steward/workspace/store/versions
+        retention-days: 90
