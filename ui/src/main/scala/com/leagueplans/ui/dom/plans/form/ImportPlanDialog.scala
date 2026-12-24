@@ -66,6 +66,8 @@ object ImportPlanDialog {
       ),
       // A file dropped anywhere in the dialog counts
       PlanFileImport.dropTarget(file, isDragging, failure),
+      // A new choice replaces the last one's problem
+      file.signal.changes --> Observer[Option[File]](_ => failure.set(None)),
       L.onSubmit.preventDefault.compose(_.sample(importable).collectSome) --> Observer[PlanExport] { plan =>
         if (!isImporting.now()) {
           isImporting.set(true)
