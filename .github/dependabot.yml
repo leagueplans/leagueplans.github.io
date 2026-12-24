@@ -1,7 +1,7 @@
 # The workflows' actions are pinned to commits, since a tag can be moved to point at anything,
-# and npm packages are pinned by the lockfile. Dependabot moves the pins, and waits a week after
-# each release first, so that a compromised release is likely to have been caught and pulled
-# before it's proposed. It doesn't cover sbt: its sbt support can't yet read %%% dependencies.
+# and npm packages are pinned by the lockfile. Dependabot moves the pins, and waits 30 days
+# after each release first, so that a compromised release is likely to have been caught and pulled
+# before it's proposed. Fixes for known vulnerabilities don't wait. It doesn't cover sbt: its sbt support can't yet read %%% dependencies.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -9,7 +9,7 @@ updates:
     schedule:
       interval: weekly
     cooldown:
-      default-days: 7
+      default-days: 30
     groups:
       actions:
         patterns:
@@ -19,7 +19,7 @@ updates:
     schedule:
       interval: weekly
     cooldown:
-      default-days: 7
+      default-days: 30
     groups:
       npm:
         patterns:
