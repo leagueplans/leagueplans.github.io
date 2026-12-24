@@ -16,9 +16,19 @@ jobs:
     # https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2604-Readme.md
     runs-on: ubuntu-26.04
     timeout-minutes: 30
+    env:
+      GAME_DATA_DIR: game-data
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
+        persist-credentials: false
+
+    # The items are in a repository of their own, always taken at its latest
+    - name: Check out the game data
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        repository: leagueplans/game-data
+        path: game-data
         persist-credentials: false
 
     # The Scala.js tests import npm packages (scrapereviewer's use fuse.js), which have to be

@@ -72,6 +72,10 @@ lazy val common =
 lazy val scrapeapplier =
   crossProject(JVMPlatform, JSPlatform).in(file("scrapeapplier"))
     .dependsOn(common % "compile->compile;test->test")
+    .jvmSettings(
+      // What `run` starts. The app's build runs AppDataBuilder, in the same place, for `gameData`.
+      Compile / mainClass := Some("com.leagueplans.scrapeapplier.items.Main")
+    )
 
 val logbackVersion = "1.6.4"
 val zioVersion = "2.1.26"
@@ -152,10 +156,51 @@ lazy val uicommon =
     )
     .dependsOn(codec.js % "compile->compile;test->test")
 
+val gameData = taskKey[File]("Works out the item data that the app loads, and returns the directory it's in")
+
+lazy val gameDataSettings = List(
+  gameData := {
+    val log = streams.value.log
+    val checkout = GameData.find((LocalRootProject / baseDirectory).value)
+    val output = target.value / "game-data"
+    val classpath = (scrapeapplier.jvm / Runtime / fullClasspath).value.files
+    val runner = (scrapeapplier.jvm / Compile / run / Keys.runner).value
+
+    val build =
+      FileFunction.cached(streams.value.cacheDirectory, FilesInfo.hash) { _ =>
+        runner
+          .run(
+            "com.leagueplans.scrapeapplier.items.AppDataBuilder",
+            classpath,
+            List(checkout.directory.getPath, output.getPath),
+            log
+          )
+          .get
+        Set(output / "items.json", output / "retiredItems.json")
+      }
+
+    // Built again if the data changes, or the code that reads it
+    build(classpath.filter(_.isDirectory).flatMap(_.allPaths.get()).filter(_.isFile).toSet + checkout.items)
+
+    val (commit, date) = checkout.version.getOrElse(("unknown", "unknown"))
+    log.info(s"The game data is from $date (commit $commit), in ${checkout.directory}")
+    // For vite.config.js
+    IO.write(
+      output / "source.json",
+      s"""{"directory":"${checkout.directory.getPath.replace('\\', '/')}","commit":"$commit","date":"$date"}"""
+    )
+    output
+  },
+  // The app can't be run, tested, or built without the data
+  Compile / fastLinkJS := (Compile / fastLinkJS).dependsOn(gameData).value,
+  Compile / fullLinkJS := (Compile / fullLinkJS).dependsOn(gameData).value,
+  Test / fastLinkJS := (Test / fastLinkJS).dependsOn(gameData).value
+)
+
 lazy val ui =
   project.in(file("ui"))
     .enablePlugins(ScalaJSPlugin)
-    .settings(scalaJSSettings, viteSettings)
+    .settings(scalaJSSettings, viteSettings, gameDataSettings)
     .dependsOn(codec.js % "test->test", common.js, uicommon)
 
 /** A tool for reconciling a new league's task list against the one already published. */

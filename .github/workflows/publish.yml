@@ -28,6 +28,8 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
+    env:
+      GAME_DATA_DIR: game-data
     outputs:
       built: ${{ steps.bundle-js.outcome == 'success' }}
     steps:
@@ -47,6 +49,8 @@ jobs:
           - 'codec/shared/src/main/**'
           - 'common/js/src/main/**'
           - 'common/shared/src/main/**'
+          - 'scrapeapplier/jvm/src/main/**'
+          - 'scrapeapplier/shared/src/main/**'
           - 'uicommon/src/main/**'
           - 'uicommon/package.json'
           - 'ui/src/main/**'
@@ -69,6 +73,15 @@ jobs:
         if [ "$EVENT" = workflow_dispatch ] || [ "$SOURCES" = true ]; then
           echo "build=true" >> "$GITHUB_OUTPUT"
         fi
+
+    # The items are in a repository of their own, always taken at its latest
+    - name: Check out the game data
+      if: steps.decide.outputs.build == 'true'
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        repository: leagueplans/game-data
+        path: game-data
+        persist-credentials: false
 
     - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       if: steps.decide.outputs.build == 'true'
@@ -99,11 +112,12 @@ jobs:
     # rather than depending on the Test workflow keeps that guarantee in one workflow: if this
     # step fails, the bundle is never built and nothing is deployed.
     #
-    # Only the modules that reach the bundle. The scraper and the dev tools are covered by
-    # the Test workflow, and a regression in one of those should not hold up a release.
+    # Only the modules that reach the bundle, or work out what goes in it, as scrapeapplier does
+    # with the items. The scraper and the dev tools are covered by the Test workflow, and a
+    # regression in one of those should not hold up a release.
     - name: Test deployed modules
       if: steps.decide.outputs.build == 'true'
-      run: sbt codecJS/test commonJS/test uicommon/test ui/test
+      run: sbt codecJS/test commonJS/test scrapeapplierJVM/test uicommon/test ui/test
 
     - name: Bundle javascript
       id: bundle-js

@@ -1,32 +1,18 @@
 package com.leagueplans.ui.dom.plans.howitworks
 
-import com.leagueplans.common.model.{GridTile, Item, LeagueTask, Skill}
+import com.leagueplans.common.model.{Item, Skill}
 import com.leagueplans.ui.dom.plans.howitworks.HowItWorksStory.*
-import com.leagueplans.ui.model.player.diary.DiaryTask
 import com.leagueplans.ui.model.player.item.Depository
 import com.leagueplans.ui.model.player.skill.Level
-import com.leagueplans.ui.model.player.{Cache, Player, Quest}
-import com.leagueplans.ui.testutils.readFile
-import io.circe.Decoder
-import io.circe.parser.decode
-import org.scalatest.TryValues
+import com.leagueplans.ui.model.player.{Cache, Player}
+import com.leagueplans.ui.testutils.readGameData
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should.Matchers
 
 /** Plays the welcome screen's story against the real game data, so that a change to the data or to
   * how the planner works shows up here, rather than as a story that no longer adds up */
-final class HowItWorksStoryTest extends AnyFreeSpec with Matchers with TryValues {
-  private lazy val cache: Cache =
-    Cache(
-      readData[Set[Item]]("items"),
-      readData[Set[Quest]]("quests"),
-      readData[Set[DiaryTask]]("diaryTasks"),
-      readData[Set[LeagueTask]]("leagueTasks"),
-      readData[Set[GridTile]]("gridMaster")
-    )
-
-  private def readData[T : Decoder](fileName: String): T =
-    readFile(s"ui/src/main/web/data/$fileName.json").flatMap(bytes => decode[T](String(bytes)).toTry).success.value
+final class HowItWorksStoryTest extends AnyFreeSpec with Matchers {
+  private lazy val cache: Cache = readGameData()
 
   private lazy val scenes = HowItWorksStory.scenes(cache)
 

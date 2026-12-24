@@ -1,42 +1,18 @@
 package com.leagueplans.ui.integration
 
-import com.leagueplans.common.model.{GridTile, Item, LeagueTask}
-import com.leagueplans.ui.model.player.diary.DiaryTask
 import com.leagueplans.ui.model.player.mode.Mode
-import com.leagueplans.ui.model.player.{Cache, Quest}
-import com.leagueplans.ui.testutils.readFile
-import io.circe.Decoder
-import io.circe.parser.decode
-import org.scalatest.{OptionValues, TryValues}
+import com.leagueplans.ui.model.player.Cache
+import com.leagueplans.ui.testutils.readGameData
+import org.scalatest.OptionValues
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should.Matchers
 
 final class CacheIntegrationTest
   extends AnyFreeSpec
     with Matchers
-    with OptionValues
-    with TryValues {
+    with OptionValues {
 
-  private lazy val cache: Cache =
-    Cache(
-      readData[Set[Item]]("items"),
-      readData[Set[Quest]]("quests"),
-      readData[Set[DiaryTask]]("diaryTasks"),
-      readData[Set[LeagueTask]]("leagueTasks"),
-      readData[Set[GridTile]]("gridMaster")
-    )
-
-  private def readData[T : Decoder](fileName: String): T = {
-    val filePath = toDataPath(fileName)
-    withClue(s"Failed to read $filePath:")(
-      readFile(filePath).flatMap(bytes =>
-        decode[T](String(bytes)).toTry
-      ).success.value
-    )
-  }
-
-  private def toDataPath(fileName: String): String =
-    s"ui/src/main/web/data/$fileName.json"
+  private lazy val cache: Cache = readGameData()
 
   "CacheIntegrationTest" - {
     "All IDs referenced in mode settings should be indexed in the cache" - Mode.all.foreach { mode =>

@@ -88,7 +88,7 @@ object Cache {
   )
 
   private object DataUrls {
-    @js.native @JSImport("/data/items.json?url", JSImport.Default)
+    @js.native @JSImport("@gameData/items.json?url", JSImport.Default)
     def items: String = js.native
 
     @js.native @JSImport("/data/quests.json?url", JSImport.Default)

@@ -11,6 +11,12 @@ This project uses
 ### Setup
 - Install npm & sbt. You may need to take additional steps (like adding the location of their scripts to your `PATH`) in order to run these commands from the local directory.
 - Run `npm install` from this directory. This will download the Javascript dependencies defined in [`package.json`](package.json).
+- Clone [game-data](https://github.com/leagueplans/game-data) beside this repository. The items come from there. If you keep it elsewhere, set the `GAME_DATA_DIR` environment variable to its path.
+
+### Item data
+Linking the app, for the dev server, the tests, or a production build, first runs `sbt ui/gameData`. That reads the items from the `game-data` checkout, refuses any that would break the app or saved plans, and writes what the app loads to [`target/game-data`](target/game-data). The icons are served from the checkout, and copied into a production build.
+
+The checkout is used as it is, so pull it from time to time. The build says which commit it's on.
 
 ### Building
 #### For local development 
