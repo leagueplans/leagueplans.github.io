@@ -60,11 +60,13 @@ object PlanElement {
     val stepClipboard = StepClipboard(planID, forester, retiredItems, toastPublisher)
     val stepMover = StepMover(forester)
     val undoController = UndoController(history, focusController, toastPublisher)
+    // Another tab can delete the focused step, which leaves its ID as the focus
+    val focus = focusContext.focus.map(_.map(_.id)).distinct
 
     L.div(
       L.cls(Styles.plan),
       undoController.modifier,
-      PlanHeader(focusContext.focusID, tooltip, modal, newStepDraft, stepDeleter, undoController).amend(
+      PlanHeader(focus, tooltip, modal, newStepDraft, stepDeleter, undoController).amend(
         L.cls(Styles.header)
       ),
       InteractiveForest(
@@ -91,7 +93,7 @@ object PlanElement {
         forester.signal,
         planHasEffects,
         newStepDraft.position.map(_.nonEmpty),
-        focusContext.focusID.map(_.nonEmpty).distinct,
+        focus.map(_.nonEmpty).distinct,
         detailsCollapsed,
         tips
       ),
@@ -99,7 +101,7 @@ object PlanElement {
       HotkeyModifiers(
         hotkeysEnabled,
         undoEnabled,
-        focusContext.focusID,
+        focus,
         focusController,
         stepMover,
         stepClipboard,
