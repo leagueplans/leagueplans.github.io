@@ -134,7 +134,7 @@ final class ItemIDPropertyTest extends AnyFreeSpec with Matchers with ScalaCheck
   "Applying reviews of random scrapes" - {
     "keeps every ID ever given out either live or retired, and never both" in
       forEveryReview { applied =>
-        val live = applied.resolution.items.map(_.id: Int).toList
+        val live = applied.after.items.map((_, id, _) => id: Int).toList
         val retired = applied.after.retired.keys.map(id => id: Int).toList
         (live ++ retired).sorted shouldBe (0 until applied.after.nextID).toList
       }

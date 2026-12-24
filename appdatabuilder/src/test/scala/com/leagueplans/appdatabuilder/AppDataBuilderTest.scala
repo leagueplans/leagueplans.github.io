@@ -1,4 +1,4 @@
-package com.leagueplans.scrapeapplier.items
+package com.leagueplans.appdatabuilder
 
 import cats.data.NonEmptyList
 import com.leagueplans.common.model.AcceptedItems.Retirement
@@ -98,7 +98,7 @@ final class AppDataBuilderTest extends AnyFreeSpec with Matchers with EitherValu
       "data that would break saved plans" in
         testProblems(accepted.copy(nextID = 11))("Coins would hold item 11, at or above the next ID to hand out")
 
-      "two items from one infobox, as one would be left out" in
+      "two items from one infobox, as applying a scrape would drop one" in
         testProblems(
           accepted.copy(items = accepted.items :+ (key(1), Item.ID(9), data("Coins", 1))),
           icons + "9/1.png"

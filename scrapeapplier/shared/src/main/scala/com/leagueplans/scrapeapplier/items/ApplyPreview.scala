@@ -58,7 +58,7 @@ object ApplyPreview {
       iconFoldersWritten = resolution.imagesToCopy.size,
       iconFoldersDeleted = resolution.imagesToDelete.size,
       itemsBefore = baseline.size,
-      itemsAfter = resolution.items.size,
+      itemsAfter = resolution.baseline.size,
       nextIDBefore = idMap.nextID,
       nextIDAfter = resolution.idMap.nextID,
       problems = problems(idMap, decisions, resolution, name)
@@ -86,7 +86,7 @@ object ApplyPreview {
     // item. Say an item is answered as moved to a new page, but that's never applied, and the next
     // scrape doesn't have the page. If the old answer is kept, applying it removes the item and
     // maps its ID to the missing page, so the map alone would suggest that the ID is still in use.
-    val liveIDs = resolution.items.map(_.id).toSet
+    val liveIDs = resolution.baseline.flatMap((key, _) => after.get(key)).toSet
     val movedFrom = decisions.removals.collect { case (from, Some(Removal.MovedTo(to))) => to -> from }
 
     val renumbered =
@@ -139,15 +139,9 @@ object ApplyPreview {
           s"Item $id, ${name(key)}, would be dropped with nothing saying what became of it"
       }
 
-    val mismatchedFiles =
-      Option.when(resolution.items.size != resolution.baseline.size)(
-        s"The app's item file would hold ${resolution.items.size} items but the accepted " +
-          s"data ${resolution.baseline.size}"
-      ).toList
-
     (
       renumbered ++ reassigned ++ duplicated ++ unnumbered ++ aboveHighWaterMark ++ liveAndRetired ++ brokenMerges ++
-        forgotten ++ mismatchedFiles
+        forgotten
     ).sorted
   }
 
