@@ -11,13 +11,13 @@ import scala.scalajs.js.annotation.JSImport
   * to give a step a location.
   */
 object MapIntro {
-  /** @param anyPlaced whether any of the plan's steps has a location
+  /** @param hidden whether any of the plan's steps has a location, or there's no map to put them on
     * @param planEmpty whether the plan has no steps at all
     */
-  def apply(anyPlaced: Signal[Boolean], planEmpty: Signal[Boolean]): L.Div =
+  def apply(hidden: Signal[Boolean], planEmpty: Signal[Boolean]): L.Div =
     L.div(
       L.cls(Styles.intro),
-      L.cls(Styles.hidden) <-- anyPlaced,
+      L.cls(Styles.hidden) <-- hidden,
       L.div(L.cls(Styles.title), "Put your plan on the map"),
       L.p(L.cls(Styles.text), s"Focus a step, then ${CommandKey.name}+click where it happens."),
       L.child.maybe <-- planEmpty.map(empty =>

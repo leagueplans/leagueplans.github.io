@@ -6,7 +6,6 @@ import com.raquo.airstream.core.Signal
 import com.raquo.airstream.state.Var
 import com.raquo.laminar.api.{L, enrichSource, eventPropToProcessor, seqToModifier, textToTextNode}
 import org.scalajs.dom.KeyValue
-import org.scalajs.macrotaskexecutor.MacrotaskExecutor.Implicits.global
 
 import scala.scalajs.js
 import scala.scalajs.js.annotation.JSImport
@@ -33,22 +32,22 @@ object PlaceSearch {
 
   def apply(onPick: Place => Unit): L.Div = {
     val query = Var("")
-    val matcher = Var(Option.empty[PlaceMatcher])
-    val atlas = Var(Atlas.empty)
+    val places = Signal.combine(GamePlaces.file.state, WikiPlaces.file.state)
+    val matcher = places.map(toMatcher).distinct
+    val nothingFound = places.map(whyNothing).distinct
     val highlighted = Var(0)
     val focused = Var(false)
-    val results = Signal.combine(query.signal, matcher.signal).map((query, matcher) =>
+    val results = Signal.combine(query.signal, matcher).map((query, matcher) =>
       matcher.fold(Vector.empty)(_(query, limit))
     )
     val isOpen = Signal.combine(results, focused.signal).map((results, focused) => focused && results.nonEmpty)
     val input = L.input(L.cls(Styles.input))
 
-    def load(): Unit =
-      if (matcher.now().isEmpty)
-        GamePlaces.all.zip(WikiPlaces.all).zip(Atlas.load).foreach { case ((game, wiki), maps) =>
-          atlas.set(maps)
-          matcher.set(Some(PlaceMatcher(WikiPlaces.merge(game, wiki))))
-        }
+    /** Any that couldn't be loaded before are asked for again */
+    def load(): Unit = {
+      GamePlaces.file.load(): Unit
+      WikiPlaces.file.load(): Unit
+    }
 
     def pick(place: Place): Unit = {
       onPick(place)
@@ -88,22 +87,38 @@ object PlaceSearch {
           }
         }
       ),
-      L.child.maybe <-- Signal.combine(results, matcher.signal, query.signal, focused.signal).map {
-        case (results, _, _, true) if results.nonEmpty =>
+      L.child.maybe <-- Signal.combine(results, nothingFound, query.signal, focused.signal, Atlas.signal).map {
+        case (results, _, _, true, atlas) if results.nonEmpty =>
           Some(L.ul(
             L.cls(Styles.results),
             L.idAttr(listID),
             L.role("listbox"),
             L.aria.label("Places"),
-            results.zipWithIndex.map((place, index) => result(place, index, highlighted, atlas.now(), pick))
+            results.zipWithIndex.map((place, index) => result(place, index, highlighted, atlas, pick))
           ))
-        case (_, Some(_), query, true) if query.trim.nonEmpty =>
-          Some(L.div(L.cls(Styles.nothing), "No place by that name"))
-        case (_, None, query, true) if query.trim.nonEmpty =>
-          Some(L.div(L.cls(Styles.nothing), "Loading the places…"))
+        case (_, why, query, true, _) if query.trim.nonEmpty =>
+          Some(L.div(L.cls(Styles.nothing), why))
         case _ => None
       }
     )
+  }
+
+  /** Finds places in what has loaded, or nothing until each file has either loaded or failed to */
+  private[map] def toMatcher(
+    game: MapFile.State[Vector[Place]],
+    wiki: MapFile.State[Vector[Place]]
+  ): Option[PlaceMatcher] =
+    Option.when(List(game, wiki).forall(file => file.toOption.nonEmpty || file.hasFailed))(
+      PlaceMatcher(WikiPlaces.merge(game.toOption.getOrElse(Vector.empty), wiki.toOption.getOrElse(Vector.empty)))
+    )
+
+  /** What to say when no place matches */
+  private[map] def whyNothing(game: MapFile.State[Vector[Place]], wiki: MapFile.State[Vector[Place]]): String = {
+    val missing = List(game, wiki).filter(_.toOption.isEmpty)
+    if (missing.isEmpty) "No place by that name"
+    else if (missing.exists(file => file.isLoading || !file.hasFailed)) "Loading the places…"
+    else if (missing.size == 1) "Some places couldn't be loaded"
+    else "The places couldn't be loaded"
   }
 
   private def result(place: Place, index: Int, highlighted: Var[Int], atlas: Atlas, pick: Place => Unit): L.LI =
