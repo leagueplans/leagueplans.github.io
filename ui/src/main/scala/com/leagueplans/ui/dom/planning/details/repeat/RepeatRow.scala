@@ -6,10 +6,10 @@ import com.leagueplans.ui.dom.planning.plan.history.UndoToasts
 import com.leagueplans.ui.model.plan.{Repetitions, Step, StopCondition}
 import com.leagueplans.ui.model.player.item.ItemMatcher
 import com.leagueplans.ui.model.player.{Cache, Player}
-import com.leagueplans.ui.projection.calculation.loops.{LoopMessages, StopConditions}
+import com.leagueplans.ui.projection.calculation.loops.StopConditions
 import com.leagueplans.ui.projection.calculation.loops.StopConditions.Leaf
 import com.leagueplans.ui.projection.client.StepLoops
-import com.leagueplans.ui.projection.model.StepTiming
+import com.leagueplans.ui.projection.model.{LoopProblem, StepTiming}
 import com.leagueplans.uicommon.dom.{Button, Popover, TextDraft, Tooltip}
 import com.leagueplans.uicommon.facades.floatingui.Placement
 import com.leagueplans.uicommon.utils.laminar.EventProcessorOps.handledWith
@@ -107,12 +107,12 @@ object RepeatRow {
       Signal.combine(stepSignal, loops.get(stepSignal)).map {
         case (step, _) if !step.repetitions.isInstanceOf[Repetitions.Until] => None
         case (_, None) => Some(None)
-        case (step, Some(known)) => Some(Some((LoopSummary.result(known.loop, step.description, cache), known.current)))
+        case (_, Some(known)) => Some(Some((LoopSummary.result(known.loop, cache.items), known.current)))
       }.distinct
     // The loop's problems as last worked out, and whether they're current
     val problems =
       result.map {
-        case Some(Some((LoopSummary.Result.Problems(problems), current))) => (problems, current)
+        case Some(Some((LoopSummary.Result.Problems(problems, _), current))) => (problems, current)
         case _ => (List.empty, true)
       }.distinct
     var editor = Option.empty[org.scalajs.dom.HTMLElement]
@@ -488,8 +488,6 @@ object RepeatRow {
       "are true"
     )
 
-  private val maxPlacesShown = 5
-
   /** How the loop ended, or how many problems it has, styled as the effects' count of them. The
     * problems of the loop as a whole, rather than of a condition, follow, such as reaching the limit.
     *
@@ -507,8 +505,8 @@ object RepeatRow {
         L.div(L.cls(Styles.pending), "Working out how many times that takes…")
       case Some((LoopSummary.Result.Stops(text), current)) =>
         L.div(L.cls(Styles.met), L.when(!current)(L.cls(Styles.stale)), s"✓ $text")
-      case Some((LoopSummary.Result.Problems(problems), current)) =>
-        val count = if (problems.size == 1) "1 problem" else s"${problems.size} problems"
+      case Some((LoopSummary.Result.Problems(problems, hasMore), current)) =>
+        val count = if (hasMore) s"${problems.size}+ problems" else if (problems.size == 1) "1 problem" else s"${problems.size} problems"
         val own = problems.filterNot(_.conditions.exists(leaves.contains))
         L.div(
           L.cls(Styles.result),
@@ -525,18 +523,17 @@ object RepeatRow {
         )
     }
 
-  private def toProblems(problems: List[LoopMessages.Problem], current: Boolean, tooltip: Tooltip): Option[L.Div] =
+  private def toProblems(problems: List[LoopProblem], current: Boolean, tooltip: Tooltip): Option[L.Div] =
     Option.when(problems.nonEmpty)(
       L.div(L.cls(Styles.problems), L.when(!current)(L.cls(Styles.stale)), problems.map(toProblem(_, tooltip)))
     )
 
   /** A problem with a step inside others that repeat says where it happened in its tooltip */
-  private def toProblem(problem: LoopMessages.Problem, tooltip: Tooltip): L.HtmlElement =
+  private def toProblem(problem: LoopProblem, tooltip: Tooltip): L.HtmlElement =
     if (problem.where.isEmpty)
       L.p(problem.message)
     else {
-      val shown = problem.where.take(maxPlacesShown)
-      val more = problem.where.size - shown.size
+      val more = problem.places - problem.where.size
       L.p(
         L.cls(Styles.placed),
         L.tabIndex(0),
@@ -546,7 +543,7 @@ object RepeatRow {
           L.span(
             L.cls(Styles.tooltip),
             L.strong("Where this happens"),
-            shown.map(L.span(_)),
+            problem.where.map(L.span(_)),
             Option.when(more > 0)(L.span(s"and ${more.withCommas} more"))
           ),
           FloatingConfig.basicTooltip(Placement.left)

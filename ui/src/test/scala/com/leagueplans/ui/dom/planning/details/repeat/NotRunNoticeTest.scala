@@ -3,7 +3,7 @@ package com.leagueplans.ui.dom.planning.details.repeat
 import com.leagueplans.common.model.Skill
 import com.leagueplans.ui.model.plan.{ExpTarget, Repetitions, Step, StepDetails, StopCondition}
 import com.leagueplans.ui.model.player.skill.Level
-import com.leagueplans.ui.projection.model.{LoopRun, StepLoop}
+import com.leagueplans.ui.projection.model.{LoopPasses, StepLoop}
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -15,7 +15,7 @@ final class NotRunNoticeTest extends AnyFreeSpec with Matchers {
       Step(Step.ID.fromString(id), StepDetails(id).copy(repetitions = repetitions))
 
     def loop(reps: Int*): StepLoop =
-      StepLoop(until, reps.toList.map(n => LoopRun(n, LoopRun.Outcome.AlreadyMet(List.empty), List.empty)))
+      StepLoop(until, LoopPasses(reps.size, reps.min, reps.max, first = List.empty, problems = List.empty, hasMoreProblems = false))
 
     val inner = step("inner", until)
     val outer = step("outer", until)

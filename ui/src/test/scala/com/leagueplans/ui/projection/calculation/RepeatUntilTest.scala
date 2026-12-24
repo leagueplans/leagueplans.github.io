@@ -10,8 +10,7 @@ import com.leagueplans.ui.model.player.league.LeagueStatus
 import com.leagueplans.ui.model.player.mode.MainGame
 import com.leagueplans.ui.model.player.skill.{Exp, Level, Stats}
 import com.leagueplans.ui.model.player.{Cache, GridStatus, Player}
-import com.leagueplans.ui.projection.calculation.loops.LoopMessages
-import com.leagueplans.ui.projection.model.{LoopRun, Projection, StepError}
+import com.leagueplans.ui.projection.model.{LoopPasses, LoopProblem, LoopRun, Projection, StepError}
 import org.scalajs.dom.AbortController
 import org.scalajs.macrotaskexecutor.MacrotaskExecutor
 import org.scalatest.LoneElement
@@ -89,7 +88,7 @@ final class RepeatUntilTest extends AsyncFreeSpec with Matchers with LoneElement
         findings <- find(f)
         projection <- project(f, after)
       } yield {
-        findings.loops shouldBe Map(loop.id -> List(LoopRun(2, LoopRun.Outcome.Met(List(fishingLevel(2))), List.empty)))
+        findings.loops.view.mapValues(_.first).toMap shouldBe Map(loop.id -> List(LoopRun(2, LoopRun.Outcome.Met(List(fishingLevel(2))), List.empty)))
         findings.errors shouldBe Map.empty
         fishingXp(projection.playerBeforeStep) shouldBe 100
       }
@@ -104,7 +103,7 @@ final class RepeatUntilTest extends AsyncFreeSpec with Matchers with LoneElement
         findings <- find(f)
         projection <- project(f, after)
       } yield {
-        findings.loops(loop.id) shouldBe List(LoopRun(0, LoopRun.Outcome.AlreadyMet(List(fishingLevel(2))), List.empty))
+        findings.loops(loop.id).first shouldBe List(LoopRun(0, LoopRun.Outcome.AlreadyMet(List(fishingLevel(2))), List.empty))
         findings.errors(loop.id).map(_.message) shouldBe
           List("Fishing is already level 2, so this step doesn't run")
         fishingXp(projection.playerBeforeStep) shouldBe 100
@@ -114,7 +113,7 @@ final class RepeatUntilTest extends AsyncFreeSpec with Matchers with LoneElement
     "plays a step that brings its condition no closer once" in {
       val loop = step("loop", until(fishingLevel(2)), Effect.GainExp(Skill.Cooking, 1, Exp(50)))
       find(forest(loop -> None)).map { findings =>
-        findings.loops(loop.id) shouldBe List(LoopRun(1, LoopRun.Outcome.NoProgress, List.empty))
+        findings.loops(loop.id).first shouldBe List(LoopRun(1, LoopRun.Outcome.NoProgress, List.empty))
         findings.errors(loop.id).map(_.message).loneElement shouldBe "Running this step again doesn't bring Fishing closer to level 2"
       }
     }
@@ -122,8 +121,8 @@ final class RepeatUntilTest extends AsyncFreeSpec with Matchers with LoneElement
     "plays a step once when its condition would take more repetitions than any step can play" in {
       val loop = step("loop", until(fishingLevel(99)), fishing(1))
       find(forest(loop -> None)).map { findings =>
-        findings.loops(loop.id).loneElement should matchPattern {
-          case LoopRun(1, LoopRun.Outcome.TooSlow(_), Nil, Nil) =>
+        findings.loops(loop.id).first.loneElement should matchPattern {
+          case LoopRun(1, LoopRun.Outcome.TooSlow(_), Nil) =>
         }
       }
     }
@@ -131,7 +130,7 @@ final class RepeatUntilTest extends AsyncFreeSpec with Matchers with LoneElement
     "plays a slow step up to its own limit" in {
       val loop = step("loop", until(fishingLevel(99), max = Some(5)), fishing(1))
       find(forest(loop -> None)).map { findings =>
-        findings.loops(loop.id) shouldBe List(LoopRun(5, LoopRun.Outcome.ReachedMax(5), List.empty))
+        findings.loops(loop.id).first shouldBe List(LoopRun(5, LoopRun.Outcome.ReachedMax(5), List.empty))
         findings.errors shouldBe Map.empty
       }
     }
@@ -141,7 +140,7 @@ final class RepeatUntilTest extends AsyncFreeSpec with Matchers with LoneElement
       val stock = step("stock", Repetitions.once, addFeathers(10))
       val loop = step("loop", until(feathersAtMost(0, stopBefore = false)), addFeathers(-3))
       find(forest(stock -> None, loop -> None)).map(
-        _.loops(loop.id) shouldBe List(LoopRun(4, LoopRun.Outcome.Met(List(feathersAtMost(0, stopBefore = false))), List.empty))
+        _.loops(loop.id).first shouldBe List(LoopRun(4, LoopRun.Outcome.Met(List(feathersAtMost(0, stopBefore = false))), List.empty))
       )
     }
 
@@ -152,7 +151,7 @@ final class RepeatUntilTest extends AsyncFreeSpec with Matchers with LoneElement
       // The first rep wants 6 of the 5 feathers
       def staysUnplayed(steps: (Step, Option[Step])*)(loop: Step) =
         find(forest(((stock -> None) +: steps)*)).map(
-          _.loops(loop.id) shouldBe List(LoopRun(0, LoopRun.Outcome.StoppedBefore(List(condition)), List.empty))
+          _.loops(loop.id).first shouldBe List(LoopRun(0, LoopRun.Outcome.StoppedBefore(List(condition)), List.empty))
         )
 
       "such as several effects" in {
@@ -177,7 +176,7 @@ final class RepeatUntilTest extends AsyncFreeSpec with Matchers with LoneElement
         findings <- find(f)
         projection <- project(f, after)
       } yield {
-        findings.loops(loop.id) shouldBe
+        findings.loops(loop.id).first shouldBe
           List(LoopRun(3, LoopRun.Outcome.StoppedBefore(List(feathersAtMost(0, stopBefore = true))), List.empty))
         // The fourth rep, and the problem it would have had, are thrown away
         findings.errors shouldBe Map.empty
@@ -193,7 +192,7 @@ final class RepeatUntilTest extends AsyncFreeSpec with Matchers with LoneElement
       val condition = StopCondition.And(feathersAtMost(0, stopBefore = true), fishingLevel(3))
       val loop = step("loop", until(condition), addFeathers(-3), fishing(50))
       find(forest(stock -> None, loop -> None)).map { findings =>
-        findings.loops(loop.id) shouldBe
+        findings.loops(loop.id).first shouldBe
           List(LoopRun(4, LoopRun.Outcome.Met(List(feathersAtMost(0, stopBefore = true), fishingLevel(3))), List(LoopRun.Passed(2, List(feathersAtMost(0, stopBefore = true))))))
         findings.errors(loop.id).map(_.message) should contain(
           "Feather runs out the 2nd time this step runs"
@@ -211,7 +210,7 @@ final class RepeatUntilTest extends AsyncFreeSpec with Matchers with LoneElement
         projection <- project(f, after)
       } yield {
         // 40 xp a rep
-        findings.loops(loop.id) shouldBe List(LoopRun(3, LoopRun.Outcome.Met(List(fishingLevel(2))), List.empty))
+        findings.loops(loop.id).first shouldBe List(LoopRun(3, LoopRun.Outcome.Met(List(fishingLevel(2))), List.empty))
         fishingXp(projection.playerBeforeStep) shouldBe 120
       }
     }
@@ -221,10 +220,10 @@ final class RepeatUntilTest extends AsyncFreeSpec with Matchers with LoneElement
       val loop = step("loop", until(fishingLevel(2)), fishing(50))
       val f = forest(trip -> None, loop -> Some(trip))
       find(f).map { findings =>
-        findings.loops(loop.id) shouldBe List(
-          LoopRun(2, LoopRun.Outcome.Met(List(fishingLevel(2))), List.empty, List(LoopRun.Place("trip", 1))),
-          LoopRun(0, LoopRun.Outcome.AlreadyMet(List(fishingLevel(2))), List.empty, List(LoopRun.Place("trip", 2))),
-          LoopRun(0, LoopRun.Outcome.AlreadyMet(List(fishingLevel(2))), List.empty, List(LoopRun.Place("trip", 3)))
+        findings.loops(loop.id).first shouldBe List(
+          LoopRun(2, LoopRun.Outcome.Met(List(fishingLevel(2))), List.empty),
+          LoopRun(0, LoopRun.Outcome.AlreadyMet(List(fishingLevel(2))), List.empty),
+          LoopRun(0, LoopRun.Outcome.AlreadyMet(List(fishingLevel(2))), List.empty)
         )
         // Not naming a pass, as it can happen on any
         findings.errors(loop.id).map(_.message).loneElement shouldBe "Fishing is already level 2, so this step doesn't run"
@@ -239,15 +238,17 @@ final class RepeatUntilTest extends AsyncFreeSpec with Matchers with LoneElement
       val condition = StopCondition.And(feathersAtMost(0, stopBefore = true), fishingLevel(3))
       val loop = step("loop", until(condition), addFeathers(-3), fishing(50))
       find(forest(stock -> None, trip -> None, loop -> Some(trip))).map { findings =>
-        LoopMessages.forPasses(findings.loops(loop.id), condition, "loop", cache) shouldBe List(
-          LoopMessages.Problem(
+        findings.loops(loop.id).problems shouldBe List(
+          LoopProblem(
             "Feather runs out before this step stops",
             List("trip (1st time) › loop (2nd time)"),
+            places = 1,
             List(feathersAtMost(0, stopBefore = true))
           ),
-          LoopMessages.Problem(
+          LoopProblem(
             "Feather has already run out and Fishing is already level 3, so this step doesn't run",
             List("trip (2nd time)"),
+            places = 1,
             List(feathersAtMost(0, stopBefore = true), fishingLevel(3))
           )
         )
@@ -258,9 +259,33 @@ final class RepeatUntilTest extends AsyncFreeSpec with Matchers with LoneElement
       val trip = step("trip", Repetitions.Fixed(3))
       val loop = step("loop", until(fishingLevel(2)), fishing(50))
       find(forest(trip -> None, loop -> Some(trip))).map(findings =>
-        LoopMessages.forPasses(findings.loops(loop.id), fishingLevel(2), "loop", cache).loneElement.where shouldBe
+        findings.loops(loop.id).problems.loneElement.where shouldBe
           List("trip (2nd time)", "trip (3rd time)")
       )
+    }
+
+    "keeps only the first few passes and places when there are many" in {
+      val trip = step("trip", Repetitions.Fixed(5000))
+      val loop = step("loop", until(fishingLevel(2)), Effect.GainExp(Skill.Cooking, 1, Exp(50)))
+      find(forest(trip -> None, loop -> Some(trip))).map { findings =>
+        val stuck = LoopRun(1, LoopRun.Outcome.NoProgress, List.empty)
+        findings.loops(loop.id) shouldBe LoopPasses(
+          count = 5000,
+          fewest = 1,
+          most = 1,
+          first = List.fill(4)(stuck),
+          problems = List(
+            LoopProblem(
+              "Running this step again doesn't bring Fishing closer to level 2",
+              List("trip (1st time)", "trip (2nd time)", "trip (3rd time)", "trip (4th time)", "trip (5th time)"),
+              places = 5000,
+              List(fishingLevel(2))
+            )
+          ),
+          hasMoreProblems = false
+        )
+        findings.timings(loop.id).totalReps shouldBe 5000
+      }
     }
 
     "ties a problem to the conditions at fault, or to none for the loop as a whole" in {
@@ -268,9 +293,9 @@ final class RepeatUntilTest extends AsyncFreeSpec with Matchers with LoneElement
       val stuck = step("stuck", until(fishingLevel(2)), Effect.GainExp(Skill.Cooking, 1, Exp(50)))
       val slow = step("slow", until(fishingLevel(99)), fishing(1))
       find(forest(stuck -> None, slow -> None)).map { findings =>
-        LoopMessages.forPasses(findings.loops(stuck.id), fishingLevel(2), "stuck", cache).map(_.conditions) shouldBe
+        findings.loops(stuck.id).problems.map(_.conditions) shouldBe
           List(List(fishingLevel(2)))
-        LoopMessages.forPasses(findings.loops(slow.id), fishingLevel(99), "slow", cache).map(_.conditions) shouldBe
+        findings.loops(slow.id).problems.map(_.conditions) shouldBe
           List(List.empty)
       }
     }
@@ -278,7 +303,7 @@ final class RepeatUntilTest extends AsyncFreeSpec with Matchers with LoneElement
     "doesn't say where a problem with a step that isn't inside another repeated step happened" in {
       val loop = step("loop", until(fishingLevel(2)), Effect.GainExp(Skill.Cooking, 1, Exp(50)))
       find(forest(loop -> None)).map(findings =>
-        LoopMessages.forPasses(findings.loops(loop.id), fishingLevel(2), "loop", cache).map(_.where) shouldBe List(List.empty)
+        findings.loops(loop.id).problems.map(_.where) shouldBe List(List.empty)
       )
     }
 
@@ -387,7 +412,7 @@ final class RepeatUntilTest extends AsyncFreeSpec with Matchers with LoneElement
       val inStep = StopCondition.TimeElapsed(StopCondition.TimeOrigin.StepStart, Duration.seconds(300), stopBefore = false)
       val loop = step("loop", until(inStep)).deepCopy(duration = Duration.seconds(60))
       find(forest(first -> None, loop -> None)).map(
-        _.loops(loop.id) shouldBe List(LoopRun(5, LoopRun.Outcome.Met(List(inStep)), List.empty))
+        _.loops(loop.id).first shouldBe List(LoopRun(5, LoopRun.Outcome.Met(List(inStep)), List.empty))
       )
     }
 
@@ -398,7 +423,7 @@ final class RepeatUntilTest extends AsyncFreeSpec with Matchers with LoneElement
       val loop = step("loop", until(inPlan)).deepCopy(duration = Duration.seconds(120))
       val after = step("after", Repetitions.once)
       find(forest(first -> None, loop -> None, after -> None)).map { findings =>
-        findings.loops(loop.id) shouldBe List(LoopRun(1, LoopRun.Outcome.StoppedBefore(List(inPlan)), List.empty))
+        findings.loops(loop.id).first shouldBe List(LoopRun(1, LoopRun.Outcome.StoppedBefore(List(inPlan)), List.empty))
         findings.timings(after.id).start shouldBe Some(12.minutes)
       }
     }
@@ -409,7 +434,7 @@ final class RepeatUntilTest extends AsyncFreeSpec with Matchers with LoneElement
       val child = step("child", Repetitions.once).deepCopy(duration = Duration.seconds(120))
       find(forest(loop -> None, child -> Some(loop))).map(
         // 2, 4, then 6 minutes
-        _.loops(loop.id) shouldBe List(LoopRun(3, LoopRun.Outcome.Met(List(inStep)), List.empty))
+        _.loops(loop.id).first shouldBe List(LoopRun(3, LoopRun.Outcome.Met(List(inStep)), List.empty))
       )
     }
 
@@ -417,7 +442,7 @@ final class RepeatUntilTest extends AsyncFreeSpec with Matchers with LoneElement
       val inStep = StopCondition.TimeElapsed(StopCondition.TimeOrigin.StepStart, Duration.seconds(300), stopBefore = false)
       val loop = step("loop", until(inStep))
       find(forest(loop -> None)).map(
-        _.loops(loop.id) shouldBe List(LoopRun(1, LoopRun.Outcome.NoProgress, List.empty))
+        _.loops(loop.id).first shouldBe List(LoopRun(1, LoopRun.Outcome.NoProgress, List.empty))
       )
     }
 
