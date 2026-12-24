@@ -1,7 +1,7 @@
 package com.leagueplans.ui.model.player
 
 import com.leagueplans.ui.model.common.forest.Forest
-import com.leagueplans.ui.model.plan.Step
+import com.leagueplans.ui.model.plan.{Repetitions, Step}
 import com.leagueplans.ui.model.plan.Step.ID
 import com.leagueplans.ui.model.player.Player
 import com.leagueplans.ui.projection.model.Projection
@@ -25,11 +25,21 @@ final class FocusContext(
   val playerBeforeCurrentFocus: Signal[Player] =
     projection.map(_.playerBeforeStep)
 
+  /** Whether the focused step is played more than once, by repeating or by being part of a step
+    * that does */
+  private val focusRepeats: Signal[Boolean] =
+    Signal.combine(focusID, forest).map((maybeID, forest) =>
+      maybeID.exists(id => (id +: forest.ancestors(id)).flatMap(forest.get).exists(_.repetitions != Repetitions.once))
+    ).distinct
+
   /** The player before the focused step, once the worker has worked it out for that step. Edits to
-    * the step itself don't change it, so it holds while they're recalculated. */
+    * the step itself don't change it, so it holds while they're recalculated.
+    *
+    * There's none if the step is played more than once, as each time could start with a different
+    * player. */
   val playerBeforeFocusIfCurrent: Signal[Option[Player]] =
-    Signal.combine(focusID, projection).map((focus, projection) =>
-      Option.when(focus.nonEmpty && projection.focusID == focus)(projection.playerBeforeStep)
+    Signal.combine(focusID, projection, focusRepeats).map((focus, projection, repeats) =>
+      Option.when(focus.nonEmpty && projection.focusID == focus && !repeats)(projection.playerBeforeStep)
     )
 
   val playerAfterEffectsOfCurrentFocus: Signal[Player] =
