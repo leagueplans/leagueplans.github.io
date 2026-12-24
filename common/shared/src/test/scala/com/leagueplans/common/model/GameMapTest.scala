@@ -59,14 +59,13 @@ final class GameMapTest extends JsonSpec {
     }
 
     "Link" - {
-      "encoding values to and decoding values from an expected encoding" in
+      "encoding values to and decoding values from an expected encoding" in {
+        val (from, to) = (GameMap.Point(0, 3244, 3383, 0), GameMap.Point(12, 3244, 9783, 0))
         testRoundTripSerialisation(
-          GameMap.Link(GameMap.Point(0, 3244, 3383, 0), GameMap.Point(12, 3244, 9783, 0)),
-          Json.obj(
-            "from" -> Json.obj("map" -> Json.fromInt(0), "x" -> Json.fromInt(3244), "y" -> Json.fromInt(3383), "plane" -> Json.fromInt(0)),
-            "to" -> Json.obj("map" -> Json.fromInt(12), "x" -> Json.fromInt(3244), "y" -> Json.fromInt(9783), "plane" -> Json.fromInt(0))
-          )
+          GameMap.Link(from, to),
+          Json.obj("from" -> from.asJson, "to" -> to.asJson)
         )
+      }
     }
   }
 }
