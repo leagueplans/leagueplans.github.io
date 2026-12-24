@@ -82,7 +82,11 @@ object ApplyPreview {
     val before = idMap.mappings
     val after = resolution.idMap.mappings
     val ownerBefore = before.map(_.swap)
-    val liveIDs = after.values.toSet
+    // Taken from the items rather than the ID map, as an ID can be mapped to a page that has no
+    // item. Say an item is answered as moved to a new page, but that's never applied, and the next
+    // scrape doesn't have the page. If the old answer is kept, applying it removes the item and
+    // maps its ID to the missing page, so the map alone would suggest that the ID is still in use.
+    val liveIDs = resolution.items.map(_.id).toSet
     val movedFrom = decisions.removals.collect { case (from, Some(Removal.MovedTo(to))) => to -> from }
 
     val renumbered =

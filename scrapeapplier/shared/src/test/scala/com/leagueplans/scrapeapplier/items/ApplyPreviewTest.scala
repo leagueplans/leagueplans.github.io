@@ -141,6 +141,15 @@ final class ApplyPreviewTest extends AnyFreeSpec with Matchers {
       "an ID dropped without a word" in
         reports(withRetired(_ - Item.ID(12)), "Item 12, Shears, would be dropped")
 
+      "an item moved to a page that the scrape didn't add" in {
+        val stale = ReviewDecisions(Map(key(1) -> Some(Removal.MovedTo(key(99)))), Set.empty)
+        val removal = ItemChangeset.empty.copy(removed = List(key(1) -> item("Bucket")))
+        val resolved = OutputResolver.resolve(removal, idMap, baseline, Map.empty, stale)
+
+        ApplyPreview.from(removal, idMap, baseline, stale, resolved).problems shouldBe
+          List("Item 10, Bucket, would be dropped with nothing saying what became of it")
+      }
+
       "the two item files disagreeing" in
         reports(resolution.copy(items = resolution.items.tail), "would hold 4 items but the accepted data 5")
     }
