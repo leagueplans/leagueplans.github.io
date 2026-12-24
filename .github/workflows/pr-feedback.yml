@@ -7,80 +7,16 @@ on:
     types: [submitted]
 
 # Lets the maintainer ask for changes to a pull request, by mentioning @claude in a comment or review.
-# It starts a Claude Code session elsewhere, which makes them.
-#
-# Anyone can comment on a public repository's pull requests, so:
-# - The job runs only for the maintainer's account. It's matched by ID, as a username can change
-#   hands.
-# - It covers only pull requests that the maintainer, Claude, Dependabot, or Scala Steward opened,
-#   from this repository's own branches. The session runs the pull request's code, and only people
-#   with write access can push to those.
-# - The session is told which pull request to look at, and nothing that anyone wrote.
-#
-# Nothing here checks out or runs the pull request's code. The token can only start that one kind of
-# session, and GitHub doesn't give it to a review of a fork's pull request.
+# The work happens in the organisation's shared workflow; see its comments for whose comments and
+# pull requests count.
 permissions: {}
 
 jobs:
   start-session:
-    # A review's inline comments aren't part of the event, so whether it mentions @claude is checked
-    # in the script below
-    if: >-
-      (github.event_name == 'issue_comment'
-        && github.event.issue.pull_request
-        && github.event.comment.user.id == 25806275
-        && contains(github.event.comment.body, '@claude'))
-      || (github.event_name == 'pull_request_review'
-        && github.event.review.user.id == 25806275)
-    # https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2604-Readme.md
-    runs-on: ubuntu-26.04
-    timeout-minutes: 5
+    # The ceiling for the shared workflow's job
     permissions:
       pull-requests: read
-    steps:
-    - name: Start a session
-      env:
-        GH_TOKEN: ${{ github.token }}
-        REPO: ${{ github.repository }}
-        PR: ${{ github.event.issue.number || github.event.pull_request.number }}
-        # Empty for a comment, whose mention has been checked above
-        REVIEW: ${{ github.event.review.id }}
-        SESSION_URL: ${{ secrets.PR_FEEDBACK_URL }}
-        SESSION_TOKEN: ${{ secrets.PR_FEEDBACK_TOKEN }}
-      run: |
-        # The accounts are DanielMoss, DanielMoss-claude, dependabot[bot], and
-        # leagueplans-scala-steward[bot]
-        ours="$(gh api "repos/$REPO/pulls/$PR" --jq \
-          ".state == \"open\" and .head.repo.full_name == \"$REPO\" and (.user.id | IN(25806275, 372104014, 49699333, 371654725))")"
-        if [ "$ours" != true ]; then
-          echo "Not an open pull request of ours, from a branch in this repository, so there's nothing to start."
-          exit 0
-        fi
-
-        if [ -n "$REVIEW" ]; then
-          mention='ascii_downcase | contains("@claude")'
-          body="$(gh api "repos/$REPO/pulls/$PR/reviews/$REVIEW" --jq ".body // \"\" | $mention")"
-          inline="$(gh api --paginate "repos/$REPO/pulls/$PR/reviews/$REVIEW/comments" --jq ".[].body | $mention")"
-          if [[ "$body$inline" != *true* ]]; then
-            echo "The review doesn't mention @claude, so there's nothing to start."
-            exit 0
-          fi
-        fi
-
-        if [ -z "$SESSION_URL" ] || [ -z "$SESSION_TOKEN" ]; then
-          echo "::error::The PR_FEEDBACK_URL and PR_FEEDBACK_TOKEN secrets aren't both set."
-          exit 1
-        fi
-
-        # The response links to the session, so only its status is logged. It isn't retried, as each
-        # request that gets through starts another session.
-        status="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 60 -X POST "$SESSION_URL" \
-          -H "Authorization: Bearer $SESSION_TOKEN" \
-          -H 'anthropic-version: 2026-10-21' \
-          -H 'Content-Type: application/json' \
-          -d "{\"text\": \"$REPO pull request $PR\"}")"
-        if [ "$status" != 200 ]; then
-          echo "::error::Couldn't start a session: the request returned $status."
-          exit 1
-        fi
-        echo "Started a session for pull request $PR."
+    uses: leagueplans/.github/.github/workflows/pr-feedback.yml@main
+    secrets:
+      PR_FEEDBACK_URL: ${{ secrets.PR_FEEDBACK_URL }}
+      PR_FEEDBACK_TOKEN: ${{ secrets.PR_FEEDBACK_TOKEN }}
