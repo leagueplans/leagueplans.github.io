@@ -47,6 +47,12 @@ object Bootstrap {
       L.styleProp[String]("--footer-height") <-- footer.trackHeight().map(height => s"${height}px"),
       L.child.maybe <-- modalController.isOpen.invert.map(Option.when(_)(popovers)),
       modalElement.amend(L.cls(Styles.modal)),
+      // Cards and menus move into an open dialog, so one left open from the page would cover it. Only
+      // the keyboard can open a dialog without closing them, as a click does.
+      modalController.isOpen.changes.filter(identity) --> { _ =>
+        popoverController.close()
+        contextMenuController.close()
+      },
       manager.status --> Observer(statusTracker.set(StorageClient.statusKey, _)),
       manager.hasUnsavedChanges --> Observer(warnBeforeClosing),
       pageOverride.binder,
