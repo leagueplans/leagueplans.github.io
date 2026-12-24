@@ -11,10 +11,14 @@ import com.leagueplans.ui.model.player.skill.{Exp, ExpGain, Level, LevelProgress
 import com.leagueplans.uicommon.dom.form.SelectOnClick
 import com.leagueplans.uicommon.dom.{ArrowText, Button, Tooltip}
 import com.leagueplans.uicommon.utils.laminar.EventProcessorOps.{handled, handledAs}
+import com.leagueplans.uicommon.utils.laminar.LaminarOps.onKey
 import com.leagueplans.uicommon.utils.scala.IntOps.withCommas
 import com.raquo.airstream.core.{Observer, Signal}
 import com.raquo.airstream.state.Var
 import com.raquo.laminar.api.{L, StringSeqValueMapper, eventPropToProcessor, seqToModifier, textToTextNode}
+import com.raquo.laminar.keys.EventProcessor
+import com.raquo.laminar.modifiers.Binder
+import org.scalajs.dom.{Event, KeyValue}
 
 import scala.scalajs.js
 import scala.scalajs.js.annotation.JSImport
@@ -22,7 +26,8 @@ import scala.scalajs.js.annotation.JSImport
 /** The card that opens on a skill. Gaining exp takes a number of actions and the exp each gives,
   * starting at one action, so typing the exp each is enough. A target, a level or an amount of
   * exp, works out the actions that reach it, or with no exp each, the exp that reaches it. The
-  * card stays open after a gain, so the next can follow.
+  * card stays open after a gain, so the next can follow. Enter in a box does what the button of its
+  * form does.
   *
   * The header follows the state on show. Gains and previews use the state that new effects are
   * applied to, since that's where the multiplier and the starting exp come from. Requirements use
@@ -131,6 +136,23 @@ object SkillCard {
       target.set("")
     }
 
+    // Nothing happens while the button is disabled, which is when either of these is missing
+    def gainOn[E <: Event](event: EventProcessor[E, E]): Binder.Base =
+      event.handled.compose(_.sample(gain, effectObserver).collect {
+        case (Right(gain), Some(observer)) => (gain, observer)
+      }) --> { (gain, observer) =>
+        // A target's actions are worked out where the effect applies, so they follow earlier changes
+        gain.target match {
+          case Some(target) =>
+            observer.onNext(Effect.GainExpToTarget(skill, target, gain.expEach))
+            undoToasts.report(s"Gaining $skill xp until ${describe(target)}", duration = UndoToasts.brief)
+          case None =>
+            observer.onNext(Effect.GainExp(skill, gain.actions, gain.expEach.getOrElse(gain.base)))
+            undoToasts.report(s"Gained ${plain(gain.base)} base $skill xp", duration = UndoToasts.brief)
+        }
+        clear()
+      }
+
     L.div(
       L.cls(Card.Styles.well, Card.Styles.form),
       L.label(L.cls(Card.Styles.label), L.forId(actionsID), "Actions"),
@@ -150,7 +172,10 @@ object SkillCard {
               actions.set(text)
               target.set("")
             }
-          )
+          ),
+          gainOn(L.onKey(KeyValue.Enter)),
+          // This box goes back to 1 after a gain, and typing should replace that rather than follow it
+          L.inContext(node => L.onKey(KeyValue.Enter) --> (_ => node.ref.select()))
         ),
         L.span(L.cls(Card.Styles.label), "×"),
         L.input(
@@ -159,7 +184,8 @@ object SkillCard {
           L.tpe("text"),
           L.inputMode("decimal"),
           L.aria.label("Xp each action gives"),
-          L.controlled(L.value <-- each.signal, L.onInput.mapToValue --> each.writer)
+          L.controlled(L.value <-- each.signal, L.onInput.mapToValue --> each.writer),
+          gainOn(L.onKey(KeyValue.Enter))
         ),
         L.span(L.cls(Card.Styles.label), "xp each"),
         L.child.maybe <-- fromTarget.map(_.map(_ => L.span(L.cls(Styles.tag), "from target")))
@@ -174,7 +200,8 @@ object SkillCard {
           L.tpe("text"),
           L.inputMode("decimal"),
           L.placeholder("optional"),
-          L.controlled(L.value <-- target.signal, L.onInput.mapToValue --> target.writer)
+          L.controlled(L.value <-- target.signal, L.onInput.mapToValue --> target.writer),
+          gainOn(L.onKey(KeyValue.Enter))
         ),
         L.span(
           L.cls(Card.Styles.segments),
@@ -201,22 +228,7 @@ object SkillCard {
       L.span(
         L.cls(Card.Styles.controls, Card.Styles.wide),
         Card.withTooltip(
-          Button(
-            _.handled.compose(_.sample(gain, effectObserver).collect {
-              case (Right(gain), Some(observer)) => (gain, observer)
-            }) --> { (gain, observer) =>
-              // A target's actions are worked out where the effect applies, so they follow earlier changes
-              gain.target match {
-                case Some(target) =>
-                  observer.onNext(Effect.GainExpToTarget(skill, target, gain.expEach))
-                  undoToasts.report(s"Gaining $skill xp until ${describe(target)}", duration = UndoToasts.brief)
-                case None =>
-                  observer.onNext(Effect.GainExp(skill, gain.actions, gain.expEach.getOrElse(gain.base)))
-                  undoToasts.report(s"Gained ${plain(gain.base)} base $skill xp", duration = UndoToasts.brief)
-              }
-              clear()
-            }
-          ).amend(
+          Button(gainOn(_)).amend(
             L.cls(Card.Styles.button),
             L.text <-- gain.map {
               case Right(gain) =>
@@ -276,6 +288,17 @@ object SkillCard {
           case typed => typed.toIntOption.filter(n => n >= 1 && n <= 99).map(Level(_)).toRight("Type a level from 1 to 99.")
         }
       )
+
+    // Nothing happens while the button is disabled, which is when either of these is missing
+    def requireOn[E <: Event](event: EventProcessor[E, E]): Binder.Base =
+      event.handled.compose(_.sample(level, requirementObserver).collect {
+        case (Right(level), Some(observer)) => (level, observer)
+      }) --> { (level, observer) =>
+        observer.onNext(Requirement.SkillLevel(skill, level))
+        close()
+        undoToasts.report(s"Required $skill level $level", Some("A requirement of the focused step"), duration = UndoToasts.brief)
+      }
+
     L.div(
       L.cls(Card.Styles.well),
       L.span(
@@ -288,17 +311,11 @@ object SkillCard {
           L.tpe("text"),
           L.inputMode("numeric"),
           L.placeholder <-- before.map(Level.of(_).toString),
-          L.controlled(L.value <-- text.signal, L.onInput.mapToValue --> text.writer)
+          L.controlled(L.value <-- text.signal, L.onInput.mapToValue --> text.writer),
+          requireOn(L.onKey(KeyValue.Enter))
         ),
         Card.withTooltip(
-          Button(
-            _.handled.compose(_.sample(level, requirementObserver).collect { case (Right(level), Some(observer)) => (level, observer) }) -->
-              { (level, observer) =>
-                observer.onNext(Requirement.SkillLevel(skill, level))
-                close()
-                undoToasts.report(s"Required $skill level $level", Some("A requirement of the focused step"), duration = UndoToasts.brief)
-              }
-          ).amend(
+          Button(requireOn(_)).amend(
             L.cls(Card.Styles.ghost),
             "Make required",
             L.disabled <-- Signal.combine(level, requirementObserver).map((level, observer) => level.isLeft || observer.isEmpty)
