@@ -126,7 +126,7 @@ private final class ProjectionWorker(
   /** The viewer's account applies to the plan's starting player */
   private def calculators(settings: Plan.Settings, account: ViewerAccount): (Projector, StepErrorFinder) = {
     val resolver = EffectResolver(settings, cache)
-    val initialPlayer = account.applyTo(settings.initialPlayer)
+    val initialPlayer = account.applyTo(cache.retiredItems.replaceMerged(settings.initialPlayer))
     (new Projector(initialPlayer, resolver, cache), new StepErrorFinder(settings, initialPlayer, resolver, cache))
   }
 

@@ -107,7 +107,7 @@ object RepeatRow {
       Signal.combine(stepSignal, loops.get(stepSignal)).map {
         case (step, _) if !step.repetitions.isInstanceOf[Repetitions.Until] => None
         case (_, None) => Some(None)
-        case (step, Some(known)) => Some(Some((LoopSummary.result(known.loop, step.description, cache.items), known.current)))
+        case (step, Some(known)) => Some(Some((LoopSummary.result(known.loop, step.description, cache), known.current)))
       }.distinct
     // The loop's problems as last worked out, and whether they're current
     val problems =

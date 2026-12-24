@@ -1,6 +1,6 @@
 package com.leagueplans.ui.testutils
 
-import com.leagueplans.common.model.{GridTile, Item, LeagueTask}
+import com.leagueplans.common.model.{GridTile, Item, LeagueTask, RetiredItem}
 import com.leagueplans.ui.model.player.diary.DiaryTask
 import com.leagueplans.ui.model.player.{Cache, Quest}
 import io.circe.Decoder
@@ -16,6 +16,10 @@ def readGameData(): Cache =
     read[Set[LeagueTask]]("ui/src/main/web/data/leagueTasks.json"),
     read[Set[GridTile]]("ui/src/main/web/data/gridMaster.json")
   )
+
+/** Reads the real table of retired items, which is put in place with the items */
+def readRetiredItems(): List[RetiredItem] =
+  read[List[RetiredItem]]("ui/target/game-data/retiredItems.json")
 
 private def read[T : Decoder](path: String): T =
   readFile(path)

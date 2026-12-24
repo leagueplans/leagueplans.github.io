@@ -35,11 +35,13 @@ object PlanningPageBootstrap {
     onImport: () => Unit
   ): L.Div = {
     val account = Var(ViewerAccountStorage.load())
-    val projectionClient = ProjectionClient(initialPlan.steps, initialPlan.settings, account.now())
+    // Nothing is saved for this, as it's done each time a plan is opened
+    val initialSteps = cache.retiredItems.replaceMerged(initialPlan.steps)
+    val projectionClient = ProjectionClient(initialSteps, initialPlan.settings, account.now(), cache.retiredItems)
     val timings = projectionClient.timings
 
 
-    val forester = Forester(initialPlan.steps, Observer(updates => subscription.save(StepUpdates(updates))))
+    val forester = Forester(initialSteps, Observer(updates => subscription.save(StepUpdates(updates))))
     val (focusedStep, focusController) = FocusController(forester)
     val settings = Var(initialPlan.settings)
     val name = Var(initialPlan.name)
@@ -91,7 +93,7 @@ object PlanningPageBootstrap {
       timings,
       projectionClient.loops,
       focusController,
-      CollapsedSteps(planStorage, initialPlan.steps.nodes.keySet),
+      CollapsedSteps(planStorage, initialSteps.nodes.keySet),
       projectionClient.stepsWithErrors,
       subscription.status,
       projectionClient.projectionsStatus,
@@ -103,7 +105,7 @@ object PlanningPageBootstrap {
       toastPublisher
     ).amend(
       // Subscription events
-      subscription.updates.collect { case StepUpdates(updates) => updates } --> Observer(forester.inject),
+      subscription.updates.collect { case StepUpdates(updates) => updates.map(cache.retiredItems.replaceMerged) } --> Observer(forester.inject),
       subscription.updates.collect { case s: Plan.Settings => s } --> settings,
       subscription.updates.collect { case Rename(newName) => newName } --> name,
       // Projection notifications

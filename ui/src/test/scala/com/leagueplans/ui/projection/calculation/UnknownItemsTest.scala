@@ -10,7 +10,7 @@ import com.leagueplans.ui.model.plan.StopCondition.{Comparison, ItemCount, ItemF
 import com.leagueplans.ui.model.plan.merge.StepEffects
 import com.leagueplans.ui.model.player.item.Depository.Kind
 import com.leagueplans.ui.model.player.item.Depository.Kind.EquipmentSlot
-import com.leagueplans.ui.model.player.item.ItemRoute
+import com.leagueplans.ui.model.player.item.{ItemRoute, RetiredItems}
 import com.leagueplans.ui.model.player.league.LeagueStatus
 import com.leagueplans.ui.model.player.mode.MainGame
 import com.leagueplans.ui.model.player.skill.{Level, Stats}
@@ -50,7 +50,7 @@ final class UnknownItemsTest extends AsyncFreeSpec with Matchers {
   private val unknown = Item.ID(900)
 
   private val cache = Cache(
-    LazyItems(js.Array(List(sword, shield).map(item => convertJsonToJs(item.asJson).asInstanceOf[js.Dynamic])*)),
+    LazyItems(js.Array(List(sword, shield).map(item => convertJsonToJs(item.asJson).asInstanceOf[js.Dynamic])*), RetiredItems.none),
     Map.empty, Map.empty, Map.empty, Map.empty
   )
   private val resolver = EffectResolver(List.empty, _ => 0, cache)
@@ -142,7 +142,7 @@ final class UnknownItemsTest extends AsyncFreeSpec with Matchers {
 
     "in a repeat condition are named by the row that shows it, even if the step stops as it should" in {
       val count = ItemCount(unknown, ItemLocation.Inventory, ItemForms.Unnoted, Comparison.AtLeast, 3, stopBefore = false)
-      LoopMessages.forPasses(List(LoopRun(3, LoopRun.Outcome.Met(List(count)), List.empty)), count, "step", cache.items) shouldBe
+      LoopMessages.forPasses(List(LoopRun(3, LoopRun.Outcome.Met(List(count)), List.empty)), count, "step", cache) shouldBe
         List(LoopMessages.Problem(problem, List.empty, List(count)))
     }
 

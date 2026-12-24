@@ -1,7 +1,7 @@
 package com.leagueplans.ui.model.player
 
 import com.leagueplans.common.model.Item
-import com.leagueplans.ui.model.player.item.UnknownItem
+import com.leagueplans.ui.model.player.item.{RetiredItems, UnknownItem}
 import io.circe.scalajs.decodeJs
 
 import scala.collection.immutable.AbstractMap
@@ -10,8 +10,8 @@ import scala.scalajs.js
 
 object LazyItems {
   /** @param json the items as parsed from items.json, each with an `id` */
-  def apply(json: js.Array[js.Dynamic]): LazyItems =
-    new LazyItems(json.iterator.map(item => Item.ID(item.id.asInstanceOf[Int]) -> item).toMap)
+  def apply(json: js.Array[js.Dynamic], retired: RetiredItems): LazyItems =
+    new LazyItems(json.iterator.map(item => Item.ID(item.id.asInstanceOf[Int]) -> item).toMap, retired)
 }
 
 /** The game's items, decoded as they're first looked up.
@@ -24,10 +24,11 @@ object LazyItems {
   * Items are checked when the data is scraped, so one failing to decode is a bug. It's thrown
   * from wherever the item was looked up.
   *
-  * Looking up an item that isn't here with `apply` gives an [[UnknownItem]]. Everything else, such as
-  * `get` and `contains`, only knows the game's own items.
+  * Looking up an item with `apply` always gives one: the item that a merged one became, a gone one as
+  * it was when it was last seen, or an [[UnknownItem]]. Everything else, such as `get` and `contains`,
+  * only knows the items that are in the game now.
   */
-final class LazyItems private (json: Map[Item.ID, js.Dynamic]) extends AbstractMap[Item.ID, Item] {
+final class LazyItems private (json: Map[Item.ID, js.Dynamic], retired: RetiredItems) extends AbstractMap[Item.ID, Item] {
   private val decoded = mutable.Map.empty[Item.ID, Item]
 
   def get(id: Item.ID): Option[Item] =
@@ -37,7 +38,8 @@ final class LazyItems private (json: Map[Item.ID, js.Dynamic]) extends AbstractM
       item
     })
 
-  override def default(id: Item.ID): Item = UnknownItem(id)
+  override def default(id: Item.ID): Item =
+    get(retired.current(id)).orElse(retired.whenLastSeen(id)).getOrElse(UnknownItem(id))
 
   def iterator: Iterator[(Item.ID, Item)] =
     json.keysIterator.map(id => id -> get(id).get)

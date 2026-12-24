@@ -6,7 +6,6 @@ import com.leagueplans.ui.model.plan.Effect
 import com.leagueplans.ui.model.plan.Effect.{CompleteDiaryTask, CompleteGridTile, CompleteLeagueTask, CompleteQuest}
 import com.leagueplans.ui.model.plan.{ExpTarget, ItemsUsed, Plan, Repetitions, Step, StopCondition}
 import com.leagueplans.ui.model.player.{Cache, Player}
-import com.leagueplans.ui.model.player.item.UnknownItem
 import com.leagueplans.ui.projection.calculation.StepErrorFinder.Findings
 import com.leagueplans.ui.projection.calculation.loops.{LoopMessages, StopConditions}
 import com.leagueplans.ui.projection.calculation.validation.{EffectValidator, RequirementValidator}
@@ -91,7 +90,7 @@ final class StepErrorFinder(settings: Plan.Settings, initialPlayer: Player, reso
     .map(_.map { case ForestFolder.Result((errors, _, _, _), unplaced, places, timings, elapsed) =>
       val loops = unplaced.map((id, runs) => id -> placed(forest, unplaced, runs, places.getOrElse(id, Vector.empty)))
       val loopErrors = loops.flatMap((id, runs) => forest.get(id).map(step => id -> loopProblems(step, runs)))
-      val conflicts = forest.nodes.map((id, step) => id -> (unknownItems(step) ++ targetConflicts(step))).filter(_._2.nonEmpty)
+      val conflicts = forest.nodes.map((id, step) => id -> (missingItems(step) ++ targetConflicts(step))).filter(_._2.nonEmpty)
       Findings(
         errors = (errors.keySet ++ loopErrors.keySet ++ conflicts.keySet).iterator.flatMap(id =>
           Option(loopErrors.getOrElse(id, List.empty) ++ conflicts.getOrElse(id, List.empty) ++ errors.getOrElse(id, List.empty))
@@ -123,21 +122,21 @@ final class StepErrorFinder(settings: Plan.Settings, initialPlayer: Player, reso
       case Repetitions.Fixed(_) =>
         List.empty
       case until @ Repetitions.Until(condition, _) =>
-        LoopMessages.forPasses(runs.toList, condition, step.description, cache.items)
+        LoopMessages.forPasses(runs.toList, condition, step.description, cache)
           .map(problem => StepError(StepError.Source.Repetitions(until), problem.message))
     }
 
-  /** The effects and requirements that use an item there's no data for. [[LoopMessages]] covers the
+  /** The effects and requirements that use an item that isn't in the game. [[LoopMessages]] covers the
     * conditions that a step repeats until. */
-  private def unknownItems(step: Step): List[StepError] = {
-    def problem(source: StepError.Source, items: Set[Item.ID]): Option[StepError] =
-      Option.when(items.exists(!cache.items.contains(_)))(StepError(source, UnknownItem.problem))
+  private def missingItems(step: Step): List[StepError] = {
+    def problems(source: StepError.Source, items: Set[Item.ID]): List[StepError] =
+      items.toList.flatMap(cache.problemWith).distinct.map(StepError(source, _))
 
     step.requirements.zipWithIndex.flatMap((requirement, index) =>
-      problem(StepError.Source.Requirement(index, requirement), ItemsUsed.by(requirement))
+      problems(StepError.Source.Requirement(index, requirement), ItemsUsed.by(requirement))
     ) ++
       step.directEffects.underlying.zipWithIndex.flatMap((effect, index) =>
-        problem(StepError.Source.Effect(index, effect), ItemsUsed.by(effect))
+        problems(StepError.Source.Effect(index, effect), ItemsUsed.by(effect))
       )
   }
 

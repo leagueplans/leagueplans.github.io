@@ -98,6 +98,7 @@ object PlanningPage {
         timings,
         loops,
         cache.items,
+        cache.retiredItems,
         tooltip,
         contextMenu,
         modal,

@@ -239,7 +239,7 @@ final class RepeatUntilTest extends AsyncFreeSpec with Matchers with LoneElement
       val condition = StopCondition.And(feathersAtMost(0, stopBefore = true), fishingLevel(3))
       val loop = step("loop", until(condition), addFeathers(-3), fishing(50))
       find(forest(stock -> None, trip -> None, loop -> Some(trip))).map { findings =>
-        LoopMessages.forPasses(findings.loops(loop.id), condition, "loop", cache.items) shouldBe List(
+        LoopMessages.forPasses(findings.loops(loop.id), condition, "loop", cache) shouldBe List(
           LoopMessages.Problem(
             "Feather runs out before this step stops",
             List("trip (1st time) › loop (2nd time)"),
@@ -258,7 +258,7 @@ final class RepeatUntilTest extends AsyncFreeSpec with Matchers with LoneElement
       val trip = step("trip", Repetitions.Fixed(3))
       val loop = step("loop", until(fishingLevel(2)), fishing(50))
       find(forest(trip -> None, loop -> Some(trip))).map(findings =>
-        LoopMessages.forPasses(findings.loops(loop.id), fishingLevel(2), "loop", cache.items).loneElement.where shouldBe
+        LoopMessages.forPasses(findings.loops(loop.id), fishingLevel(2), "loop", cache).loneElement.where shouldBe
           List("trip (2nd time)", "trip (3rd time)")
       )
     }
@@ -268,9 +268,9 @@ final class RepeatUntilTest extends AsyncFreeSpec with Matchers with LoneElement
       val stuck = step("stuck", until(fishingLevel(2)), Effect.GainExp(Skill.Cooking, 1, Exp(50)))
       val slow = step("slow", until(fishingLevel(99)), fishing(1))
       find(forest(stuck -> None, slow -> None)).map { findings =>
-        LoopMessages.forPasses(findings.loops(stuck.id), fishingLevel(2), "stuck", cache.items).map(_.conditions) shouldBe
+        LoopMessages.forPasses(findings.loops(stuck.id), fishingLevel(2), "stuck", cache).map(_.conditions) shouldBe
           List(List(fishingLevel(2)))
-        LoopMessages.forPasses(findings.loops(slow.id), fishingLevel(99), "slow", cache.items).map(_.conditions) shouldBe
+        LoopMessages.forPasses(findings.loops(slow.id), fishingLevel(99), "slow", cache).map(_.conditions) shouldBe
           List(List.empty)
       }
     }
@@ -278,7 +278,7 @@ final class RepeatUntilTest extends AsyncFreeSpec with Matchers with LoneElement
     "doesn't say where a problem with a step that isn't inside another repeated step happened" in {
       val loop = step("loop", until(fishingLevel(2)), Effect.GainExp(Skill.Cooking, 1, Exp(50)))
       find(forest(loop -> None)).map(findings =>
-        LoopMessages.forPasses(findings.loops(loop.id), fishingLevel(2), "loop", cache.items).map(_.where) shouldBe List(List.empty)
+        LoopMessages.forPasses(findings.loops(loop.id), fishingLevel(2), "loop", cache).map(_.where) shouldBe List(List.empty)
       )
     }
 

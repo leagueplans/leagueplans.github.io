@@ -2,7 +2,7 @@ package com.leagueplans.ui.projection.calculation.loops
 
 import com.leagueplans.common.model.Item
 import com.leagueplans.ui.model.plan.StopCondition
-import com.leagueplans.ui.model.player.item.UnknownItem
+import com.leagueplans.ui.model.player.Cache
 import com.leagueplans.ui.projection.model.LoopRun
 import com.leagueplans.uicommon.utils.scala.IntOps.{ordinal, withCommas}
 
@@ -23,26 +23,29 @@ object LoopMessages {
     *
     * @param step the step's description
     */
-  def forPasses(runs: List[LoopRun], condition: StopCondition, step: String, items: Item.ID => Item): List[Problem] = {
+  def forPasses(runs: List[LoopRun], condition: StopCondition, step: String, cache: Cache): List[Problem] = {
     val nested = runs.exists(_.where.nonEmpty)
     val found =
       runs.flatMap(run =>
-        problems(run, condition, items, nested).map((message, ownRep, conditions) =>
+        problems(run, condition, cache.items, nested).map((message, ownRep, conditions) =>
           (message, (run.where.map(place => s"${place.step} (${place.rep.ordinal} time)") ++
             ownRep.map(rep => s"$step (${rep.ordinal} time)")).mkString(" › "), conditions)
         )
       )
-    unknownItems(condition, items).toList ++ found.map(_._1).distinct.map { message =>
+    missingItems(condition, cache) ++ found.map(_._1).distinct.map { message =>
       val same = found.filter(_._1 == message)
       Problem(message, if (nested) same.map(_._2).distinct else List.empty, same.flatMap(_._3).distinct)
     }
   }
 
-  private def unknownItems(condition: StopCondition, items: Item.ID => Item): Option[Problem] = {
-    val unknown = StopConditions.leaves(condition).collect {
-      case count: StopCondition.ItemCount if UnknownItem.is(items(count.item)) => count
-    }
-    Option.when(unknown.nonEmpty)(Problem(UnknownItem.problem, List.empty, unknown.distinct))
+  /** One problem for each different thing that's wrong with the items the conditions count */
+  private def missingItems(condition: StopCondition, cache: Cache): List[Problem] = {
+    val missing = StopConditions.leaves(condition).collect { case count: StopCondition.ItemCount => count }.flatMap(count =>
+      cache.problemWith(count.item).map((_, count))
+    )
+    missing.map(_._1).distinct.map(message =>
+      Problem(message, List.empty, missing.collect { case (`message`, count) => count }.distinct)
+    )
   }
 
   /** The problems with a pass, each with the step's own repetition it happened on, if it happened

@@ -5,6 +5,7 @@ import com.leagueplans.common.model.{InfoboxKey, Item, Skill}
 import com.leagueplans.ui.dom.planning.details.repeat.LoopSummary.Result
 import com.leagueplans.ui.model.plan.StopCondition.{Comparison, ItemForms, ItemLocation}
 import com.leagueplans.ui.model.plan.{ExpTarget, Repetitions, StopCondition}
+import com.leagueplans.ui.model.player.Cache
 import com.leagueplans.ui.model.player.skill.Level
 import com.leagueplans.ui.projection.calculation.loops.LoopMessages
 import com.leagueplans.ui.projection.model.{LoopRun, StepLoop}
@@ -25,7 +26,8 @@ final class LoopSummaryTest extends AnyFreeSpec with Matchers {
       equipmentType = None,
       infobox = InfoboxKey(314, List.empty)
     )
-    val items: Item.ID => Item = Map(feathers.id -> feathers)
+    val cache = Cache(Set(feathers), Set.empty, Set.empty, Set.empty, Set.empty)
+    val items: Item.ID => Item = cache.items
 
     val hunter60 = StopCondition.SkillReaches(Skill.Hunter, ExpTarget.AtLevel(Level.L60), stopBefore = false)
     val noFeathers =
@@ -35,7 +37,7 @@ final class LoopSummaryTest extends AnyFreeSpec with Matchers {
       LoopRun(reps, outcome, List.empty)
 
     def result(condition: StopCondition, passes: LoopRun*): Result =
-      LoopSummary.result(StepLoop(Repetitions.Until(condition, None), passes.toList), "Catch red salamanders", items)
+      LoopSummary.result(StepLoop(Repetitions.Until(condition, None), passes.toList), "Catch red salamanders", cache)
 
     "count" - {
       "is how many times a step ran" in {
