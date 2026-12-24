@@ -2,7 +2,7 @@ package com.leagueplans.scraper.wiki.decoder.items
 
 import com.leagueplans.scraper.telemetry.WithAnnotation
 import com.leagueplans.scraper.wiki.decoder.TermOps.*
-import com.leagueplans.scraper.wiki.decoder.{DecoderResult, SimpleInfoboxObjectExtractor}
+import com.leagueplans.scraper.wiki.decoder.{DecoderException, DecoderResult, SimpleInfoboxObjectExtractor}
 import com.leagueplans.scraper.wiki.model.InfoboxVersion
 import com.leagueplans.scraper.wiki.parser.Term
 import com.leagueplans.scraper.wiki.parser.Term.Template
@@ -18,7 +18,7 @@ object ItemPageObjectExtractor {
   private val bonusesExtractor = SimpleInfoboxObjectExtractor("bonuses")
 
   def extract(terms: List[Term])(using Trace): UIO[List[DecoderResult[VersionedObjects]]] = {
-    val itemExtractions = ItemInfoboxObjectExtractor.extract(terms)
+    val itemExtractions = refuseSharedVersions(ItemInfoboxObjectExtractor.extract(terms))
     bonusesExtractor.extractIfExists(terms) match {
       case None =>
         ZIO.succeed(
@@ -32,6 +32,19 @@ object ItemPageObjectExtractor {
           itemExtractionErrors.map(Left(_)) ++ versionedObjects.map(Right(_))
         )
     }
+  }
+
+  /** An item is told apart from the others on its page by its infobox's version. If several share one,
+    * nothing says which of them is the accepted item, so none are read. */
+  private def refuseSharedVersions(
+    items: List[DecoderResult[(InfoboxVersion, Template.Object)]]
+  ): List[DecoderResult[(InfoboxVersion, Template.Object)]] = {
+    val versions = items.collect { case Right((version, _)) => version }
+    val shared = versions.diff(versions.distinct).distinct
+
+    shared.map(version =>
+      Left(DecoderException(s"Several item infoboxes have the same version: [${version.raw.mkString(", ")}]"))
+    ) ++ items.filter(_.forall((version, _) => !shared.contains(version)))
   }
 
   private def link(
