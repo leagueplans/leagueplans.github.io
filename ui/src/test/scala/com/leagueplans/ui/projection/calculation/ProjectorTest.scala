@@ -84,6 +84,49 @@ final class ProjectorTest extends AsyncFreeSpec with Matchers {
         )
     }
 
+    "for a step inside one that repeats until a condition is met" - {
+      def untilAttack(times: Int): Repetitions =
+        Repetitions.Until(StopCondition.SkillReaches(Attack, ExpTarget.AtExp(Exp(times)), stopBefore = false), max = None)
+
+      "stops where the repeated step would have started, if it doesn't run the last time" in {
+        // Trip ×3 of (Prepare, Repeated until 2 of (Focus, Rest), Tidy)
+        val (trip, prepare, repeated, tidy) = (step(Strength, 3), step(Defence, 1), step(Ranged, untilAttack(2)), step(Mining, 1))
+        val (focus, rest) = (step(Attack, 1), step(Magic, 1))
+        val plan = forest(List(trip), trip -> List(prepare, repeated, tidy), repeated -> List(focus, rest))
+        project(plan, Some(focus)).map(projection =>
+          played(projection.playerAfterAllReps) shouldBe
+            Map(Strength -> 3, Defence -> 3, Ranged -> 2, Attack -> 2, Magic -> 2, Mining -> 2)
+        )
+      }
+
+      "stops there for a step further in too" in {
+        // Trip ×3 of (Repeated until 4 of (Inner ×2 of (Focus)))
+        val (trip, repeated, inner, focus) = (step(Strength, 3), step(Ranged, untilAttack(4)), step(Magic, 2), step(Attack, 1))
+        val plan = forest(List(trip), trip -> List(repeated), repeated -> List(inner), inner -> List(focus))
+        project(plan, Some(focus)).map(projection =>
+          played(projection.playerAfterAllReps) shouldBe Map(Strength -> 3, Ranged -> 2, Magic -> 4, Attack -> 4)
+        )
+      }
+
+      "plays its last repetition if it does run the last time" in {
+        // Trip ×3 of (Repeated until 5, at most 2 times, of (Focus, Rest))
+        val limited = Repetitions.Until(StopCondition.SkillReaches(Attack, ExpTarget.AtExp(Exp(5)), stopBefore = false), max = Some(2))
+        val (trip, repeated, focus, rest) = (step(Strength, 3), step(Ranged, limited), step(Attack, 1), step(Magic, 1))
+        val plan = forest(List(trip), trip -> List(repeated), repeated -> List(focus, rest))
+        project(plan, Some(focus)).map(projection =>
+          played(projection.playerAfterAllReps) shouldBe Map(Strength -> 3, Ranged -> 5, Attack -> 5, Magic -> 4)
+        )
+      }
+
+      "plays it once if it never runs, so that the view still shows where it would be" in {
+        val (before, trip, repeated, focus) = (step(Attack, 2), step(Strength, 3), step(Ranged, untilAttack(2)), step(Magic, 1))
+        val plan = forest(List(before, trip), trip -> List(repeated), repeated -> List(focus))
+        project(plan, Some(focus)).map(projection =>
+          played(projection.playerAfterAllReps) shouldBe Map(Attack -> 2, Strength -> 3, Ranged -> 1, Magic -> 1)
+        )
+      }
+    }
+
     "shows the end of the plan when nothing's focused" in {
       val (first, second) = (step(Attack, 2), step(Strength, 3))
       project(forest(List(first, second)), focus = None).map { projection =>
