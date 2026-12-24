@@ -13,15 +13,15 @@ import scala.scalajs.js
 
 /** Icons read out of the picked checkout rather than served over HTTP.
   *
-  * Neither the images the app has already accepted nor those in a scrape's dump sit
+  * Neither the images that have already been accepted nor those in a scrape's dump sit
   * anywhere this project's dev server can reach. Both are simply files in the directory
   * the reviewer granted access to, so both are read the same way and handed to the page as
   * object URLs.
   */
 private[dom] object ProjectImage {
-  /** An icon as the app currently holds it. */
+  /** An item's icon as it's currently accepted. */
   def accepted(root: PickedDirectory, id: Item.ID, image: ItemData.Image): L.Image =
-    render(root, ItemFiles.appImages ++ List(id.toString, image.fileName), "accepted icon")
+    render(root, ItemFiles.icons ++ List(id.toString, image.fileName), "accepted icon")
 
   /** An icon as the scrape produced it. */
   def scraped(root: PickedDirectory, key: InfoboxKey, image: ItemData.Image): L.Image =

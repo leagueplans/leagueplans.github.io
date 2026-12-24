@@ -7,7 +7,7 @@ import com.leagueplans.scrapeapplier.items.ReviewDecisions.Removal
 
 object OutputResolver {
 
-  /** An item's images to be promoted from the scrape's dump into the app's assets. */
+  /** An item's images to be promoted from the scrape's dump into the accepted icons. */
   final case class ImageCopy(from: InfoboxKey, to: Item.ID, images: NonEmptyList[ItemData.Image])
 
   final case class Resolution(

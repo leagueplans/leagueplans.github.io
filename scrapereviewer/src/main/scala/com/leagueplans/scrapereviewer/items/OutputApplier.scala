@@ -40,11 +40,9 @@ object OutputApplier {
       }
       _ <- sequentially(deletions.zipWithIndex) { (id, index) =>
         report(f"Deleting merged items' icons: ${index + 1}%,d of ${deletions.size}%,d")
-        root.delete(ItemFiles.appImages :+ id.toString*)
+        root.delete(ItemFiles.icons :+ id.toString*)
       }
-      _ = report("Writing data files…")
-      _ <- root.writeText(LinePerEntryPrinter.print(resolution.items), ItemFiles.appItems*)
-      _ <- root.writeText(LinePerEntryPrinter.print(resolution.retiredItems), ItemFiles.appRetiredItems*)
+      _ = report("Writing the data…")
       _ <- root.writeText(LinePerEntryPrinter.print(resolution.accepted), ItemFiles.accepted*)
       _ <- ReviewInputs.markApplied(root)
     } yield ()
@@ -56,7 +54,7 @@ object OutputApplier {
     */
   private def copyImages(root: PickedDirectory, copy: OutputResolver.ImageCopy): Future[Unit] = {
     val source = ItemFiles.dumpImages ++ ItemChangeset.imageDirectory(copy.from).split('/')
-    val destination = ItemFiles.appImages :+ copy.to.toString
+    val destination = ItemFiles.icons :+ copy.to.toString
     val wanted = copy.images.toList.map(_.fileName).toSet
 
     for {

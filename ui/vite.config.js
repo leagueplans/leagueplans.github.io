@@ -80,10 +80,6 @@ export default defineConfig(({ command }) => ({
   server: {
     port: 5173,
     strictPort: true,
-    // Watching the ~17k item images costs about 30 seconds of blocked startup on Windows,
-    // as chokidar opens a watcher per file. Images added while the server is running,
-    // such as by scrapereviewer, are not served until it restarts.
-    watch: { ignored: ["**/dynamic/assets/images/items/**"] },
     proxy: mapTilesDir ? {} : {
       "/map-tiles": { target: "https://www.leagueplans.com", changeOrigin: true }
     }

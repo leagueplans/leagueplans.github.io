@@ -3,14 +3,18 @@ package com.leagueplans.scrapeapplier.items
 import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path}
 
-/** Applies the item changeset in `tmp/dump` as far as it can be without a person, and describes
-  * what it did in `tmp/item-changes.md`.
+/** Applies the item changeset in a game-data checkout's `tmp/dump` as far as it can be without a person, and
+  * describes what it did in the checkout's `tmp/item-changes.md`.
   *
-  * Takes the project's root, which is the working directory if it's left out.
+  * Takes the path to the checkout.
   */
 object Main {
   def main(args: Array[String]): Unit = {
-    val root = Path.of(args.headOption.getOrElse("."))
+    val root =
+      args match {
+        case Array(checkout) => Path.of(checkout)
+        case _ => throw IllegalArgumentException("Give the path to a checkout of the game-data repository, and nothing else")
+      }
     val outcome = AutomaticApplier(root)
     val report = root.resolve("tmp").resolve("item-changes.md")
 

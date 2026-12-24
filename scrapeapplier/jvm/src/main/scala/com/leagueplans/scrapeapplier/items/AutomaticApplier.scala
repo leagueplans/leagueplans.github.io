@@ -19,7 +19,7 @@ import scala.util.Using
 object AutomaticApplier {
   final case class Outcome(report: String, problems: List[String])
 
-  /** Writes nothing if there are problems. */
+  /** Takes a checkout of the game-data repository. Writes nothing if there are problems. */
   def apply(root: Path): Outcome = {
     val changeset = read[ItemChangeset](resolve(root, ItemFiles.changeset)).sorted
     val accepted = read[AcceptedItems](resolve(root, ItemFiles.accepted))
@@ -39,7 +39,7 @@ object AutomaticApplier {
     Outcome(AutomaticReviewReport.format(review, checked), checked.problems)
   }
 
-  /** Icons that are in neither the dump nor the app, which the app would show as broken. */
+  /** Icons that are in neither the dump nor the checkout, which the app would show as broken. */
   private def missingImages(root: Path, resolution: OutputResolver.Resolution): List[String] =
     resolution.imagesToCopy.flatMap { copy =>
       val available = listFiles(source(root, copy)) ++ listFiles(destination(root, copy))
@@ -63,8 +63,6 @@ object AutomaticApplier {
     * written, a run that failed partway can be repeated. */
   private def write(root: Path, review: AutomaticReview, resolution: OutputResolver.Resolution): Unit = {
     resolution.imagesToCopy.foreach(copyImages(root, _))
-    writeText(resolve(root, ItemFiles.appItems), LinePerEntryPrinter.print(resolution.items))
-    writeText(resolve(root, ItemFiles.appRetiredItems), LinePerEntryPrinter.print(resolution.retiredItems))
     writeText(resolve(root, ItemFiles.accepted), LinePerEntryPrinter.print(resolution.accepted))
 
     val changeset = resolve(root, ItemFiles.changeset)
@@ -90,7 +88,7 @@ object AutomaticApplier {
     resolve(root, ItemFiles.dumpImages ++ ItemChangeset.imageDirectory(copy.from).split('/'))
 
   private def destination(root: Path, copy: OutputResolver.ImageCopy): Path =
-    resolve(root, ItemFiles.appImages :+ copy.to.toString)
+    resolve(root, ItemFiles.icons :+ copy.to.toString)
 
   private def listFiles(directory: Path): Set[String] =
     if (Files.isDirectory(directory))

@@ -27,7 +27,7 @@ object PickedDirectory {
     DirectoryPicker
       .showDirectoryPicker(new DirectoryPickerOptions {
         mode = "readwrite"
-        id = "scraper-review-project-root"
+        id = "scraper-review-game-data"
       })
       .toFuture
       .map(new PickedDirectory(_))
