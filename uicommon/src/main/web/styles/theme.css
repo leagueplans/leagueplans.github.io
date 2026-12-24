@@ -28,6 +28,12 @@
   --text-muted:      #b8ad9b;
   --text-dim:        #a39a8d;
 
+  /* Around the control that has the keyboard focus. A ring needs a contrast of at least 3:1 with
+   * what's behind it: the first has that on everything navy, and the second on the sections' brown
+   * panels. */
+  --focus-ring:       2px solid var(--navy-accent);
+  --focus-ring-brown: 2px solid #ff981f;
+
   /* Gains, losses and problems on the planning page */
   --green:           #6cc478;
   --red:             #ec6a62;

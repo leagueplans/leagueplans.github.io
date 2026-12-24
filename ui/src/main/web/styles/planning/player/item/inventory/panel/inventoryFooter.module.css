@@ -48,7 +48,11 @@
 .tags:enabled:hover, .tags:enabled:focus-visible {
   background-color: #4a3f33;
   color: var(--text-bright);
-  outline: none;
+}
+
+.tags:enabled:focus-visible {
+  outline: var(--focus-ring-brown);
+  outline-offset: -1px;
 }
 
 .tags:disabled {

@@ -107,7 +107,6 @@
 .close:hover, .close:focus-visible {
   background-color: var(--navy-line);
   color: var(--text-bright);
-  outline: none;
 }
 
 .facts {
@@ -224,7 +223,6 @@
 /* Quick values for an input, such as 1 / 5 / 10 / All */
 .segments {
   display: inline-flex;
-  overflow: hidden;
 
   border: 1px solid var(--navy-border);
   border-radius: 5px;
@@ -241,6 +239,15 @@
   cursor: pointer;
 }
 
+/* Rounded here, rather than clipped by the group, which would cut off the focus ring */
+.segment:first-child {
+  border-radius: 4px 0 0 4px;
+}
+
+.segment:last-child {
+  border-radius: 0 4px 4px 0;
+}
+
 .segment + .segment {
   border-left: 1px solid var(--navy-border);
 }
@@ -248,7 +255,6 @@
 .segment:hover, .segment:focus-visible {
   background-color: var(--navy-bar-hover);
   color: var(--text-bright);
-  outline: none;
 }
 
 /* The chosen option of a toggle, such as the add card's Inventory / Bank */
@@ -276,7 +282,6 @@
 
 .button:enabled:hover, .button:enabled:focus-visible {
   background-color: var(--navy-accent);
-  outline: none;
 }
 
 .button:disabled {
@@ -332,7 +337,6 @@
 
 .link:enabled:hover, .link:enabled:focus-visible {
   color: var(--text-bright);
-  outline: none;
 }
 
 .link:disabled {
@@ -379,7 +383,20 @@
 .wikiLink:hover, .wikiLink:focus-visible {
   background-color: var(--navy-line);
   color: var(--text-bright);
-  outline: none;
+}
+
+.close:focus-visible,
+.segment:focus-visible,
+.button:enabled:focus-visible,
+.link:enabled:focus-visible,
+.wikiLink:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.segment:focus-visible {
+  /* Over the options beside it */
+  z-index: 1;
 }
 
 .warning {
