@@ -39,7 +39,7 @@
 }
 
 .radio:focus-visible + .segment {
-  outline: 2px solid rgba(192, 240, 197, 0.8);
+  outline: var(--focus-ring);
   outline-offset: -2px;
 }
 

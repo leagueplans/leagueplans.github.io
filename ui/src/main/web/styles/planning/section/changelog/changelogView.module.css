@@ -160,6 +160,11 @@
   color: var(--text-bright);
 }
 
+/* As wide as the section, which would cut the ring off */
+.collapsedSummary:focus-visible {
+  outline-offset: -2px;
+}
+
 .collapsedDate {
   flex: none;
   width: 96px;
