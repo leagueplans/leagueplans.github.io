@@ -13,6 +13,15 @@ object StepMappings {
 }
 
 final case class StepMappings(toChildren: Map[Step.ID, List[Step.ID]], roots: List[Step.ID]) {
+  /** Until December 2026, updating or copying a plan could lose a root whose file couldn't be read,
+    * along with its list of substeps, but keep its place in the list of roots. Those plans open
+    * without the root, rather than being refused for a missing step.
+    *
+    * @param saved the steps that are saved, including any that can't be read
+    */
+  def withoutLostRoots(saved: Set[Step.ID]): StepMappings =
+    copy(roots = roots.filter(id => toChildren.contains(id) || saved.contains(id)))
+
   /** The same structure without any faults, so that every step is in exactly one place, can be
     * reached from the roots, and has a list of substeps. Changes nothing if there are no faults.
     *

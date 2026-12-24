@@ -40,15 +40,13 @@ final class PlanDirectory[T : DirectoryHandleLike](underlying: T) {
       .andThen(withoutLostRoots)
       .map(_.map(_.reconciled))
 
-  /** Until December 2026, updating or copying a plan could lose a root whose file couldn't be read,
-    * along with its list of substeps, but keep its place in the list of roots. Those plans open
-    * without the root, rather than being refused for a missing step. */
+  /** Finds which steps are saved only if there may be a lost root, as few plans have one */
   private def withoutLostRoots(mappings: StepMappings): EventStream[Either[FileSystemError, StepMappings]] =
     if (mappings.roots.forall(mappings.toChildren.contains))
       EventStream.fromValue(Right(mappings), emitOnce = true)
     else
       acquireStepsDirectory().andThen(_.list()).map(_.map(saved =>
-        mappings.copy(roots = mappings.roots.filter(id => mappings.toChildren.contains(id) || saved.contains(id)))
+        mappings.withoutLostRoots(saved)
       ))
 
   private def writeMappings(mappings: StepMappings): EventStream[Either[FileSystemError, ?]] =
