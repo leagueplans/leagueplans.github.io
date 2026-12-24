@@ -142,6 +142,7 @@ private[dom] object ReviewScreen {
     // Worked out once per change rather than in each place below that asks.
     val broken = decisions.signal.map(_.invalidMerges(inputs.idMap)).distinct
     val previewed = Var(Option.empty[Previewed])
+    val checking = Var(false)
     val applied = Var(false)
 
     L.div(
@@ -158,10 +159,12 @@ private[dom] object ReviewScreen {
           // Every removal must be answered first. Guessing on the reviewer's behalf is what
           // silently repoints plans at the wrong item.
           L.disabled <-- decisions.signal
-            .combineWith(applying.signal, broken, applied.signal)
-            .map((made, busy, invalid, done) => busy || done || !made.isComplete || invalid.nonEmpty),
+            .combineWith(applying.signal, checking.signal, broken, applied.signal)
+            .map((made, busy, looking, invalid, done) =>
+              busy || looking || done || !made.isComplete || invalid.nonEmpty
+            ),
           "Preview changes",
-          L.onClick --> (_ => previewed.set(Some(preview(inputs, decisions.now()))))
+          L.onClick --> (_ => preview(root, inputs, decisions, status, checking, previewed))
         ),
         L.child.maybe <-- decisions.signal.map(made =>
           Option.when(!made.isComplete)(
@@ -208,13 +211,36 @@ private[dom] object ReviewScreen {
     )
   }
 
-  private def preview(inputs: ReviewInputs, decisions: ReviewDecisions): Previewed = {
+  private def preview(
+    root: PickedDirectory,
+    inputs: ReviewInputs,
+    decisions: Var[ReviewDecisions],
+    status: Var[Option[String]],
+    checking: Var[Boolean],
+    previewed: Var[Option[Previewed]]
+  ): Unit = {
+    val made = decisions.now()
     val resolution =
-      OutputResolver.resolve(inputs.changeset, inputs.idMap, inputs.baseline, inputs.retired, decisions)
-    Previewed(
-      resolution,
-      ApplyPreview.from(inputs.changeset, inputs.idMap, inputs.baseline, decisions, resolution)
-    )
+      OutputResolver.resolve(inputs.changeset, inputs.idMap, inputs.baseline, inputs.retired, made)
+    val summary = ApplyPreview.from(inputs.changeset, inputs.idMap, inputs.baseline, made, resolution)
+
+    checking.set(true)
+    previewed.set(None)
+    status.set(None)
+
+    OutputApplier.missingIcons(root, resolution, progress => status.set(Some(progress))).onComplete { result =>
+      checking.set(false)
+      result match {
+        case Success(missing) =>
+          status.set(None)
+          // An answer changed while the icons were being looked for makes this out of date
+          if (decisions.now() == made)
+            previewed.set(Some(Previewed(resolution, summary.copy(problems = summary.problems ++ missing))))
+
+        case Failure(error) =>
+          status.set(Some(s"The icons couldn't be checked: ${error.getMessage}"))
+      }
+    }
   }
 
   private def apply(

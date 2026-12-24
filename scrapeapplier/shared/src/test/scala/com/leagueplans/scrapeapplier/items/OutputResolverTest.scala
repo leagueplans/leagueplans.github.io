@@ -41,6 +41,21 @@ final class OutputResolverTest extends AnyFreeSpec with Matchers {
     OutputResolver.resolve(changeset, idMap, baseline, retired, decisions)
 
   "OutputResolver" - {
+    "looking for missing images" - {
+      val copy =
+        OutputResolver.ImageCopy(key(3), Item.ID(12), NonEmptyList.of(image(1, "aaa"), image(5, "bbb")))
+
+      "finds none when every image is there" in {
+        copy.missing(Set("1.png", "5.png", "25.png")) shouldBe empty
+      }
+
+      "names each one that isn't" in {
+        copy.missing(Set.empty) shouldBe
+          List("Item 12 would have no icon 1.png", "Item 12 would have no icon 5.png")
+        copy.missing(Set("1.png")) shouldBe List("Item 12 would have no icon 5.png")
+      }
+    }
+
     "when nothing changed" - {
       "leaves the accepted data alone" in {
         val resolution = resolve(ItemChangeset.empty)

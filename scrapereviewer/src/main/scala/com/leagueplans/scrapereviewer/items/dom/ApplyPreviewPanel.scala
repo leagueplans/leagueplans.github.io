@@ -55,12 +55,13 @@ private[dom] object ApplyPreviewPanel {
       L.span(
         L.cls(Styles.decision),
         "Checked: no existing item changes its ID, no ID passes to another item except by a " +
-          "page move, every item has exactly one, and every retired item says what became of it."
+          "page move, every item has exactly one, every retired item says what became of it, and " +
+          "no icon is missing."
       )
     else
       L.div(
         L.cls(Styles.error),
-        L.p("Apply is blocked. These would change what IDs in existing plans point at:"),
+        L.p("Apply is blocked. These would show plans the wrong item, or one with no icon:"),
         L.ul(preview.problems.map(problem => L.li(problem)))
       )
 

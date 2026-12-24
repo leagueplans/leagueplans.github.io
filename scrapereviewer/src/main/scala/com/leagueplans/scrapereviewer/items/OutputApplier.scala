@@ -1,8 +1,8 @@
 package com.leagueplans.scrapereviewer.items
 
-import com.leagueplans.common.model.ItemChangeset
 import com.leagueplans.scrapeapplier.items.{ItemFiles, LinePerEntryPrinter, OutputResolver}
 import com.leagueplans.scrapereviewer.filesystem.PickedDirectory
+import com.leagueplans.uicommon.utils.dom.DOMException
 import org.scalajs.macrotaskexecutor.MacrotaskExecutor.Implicits.global
 
 import scala.concurrent.Future
@@ -48,18 +48,41 @@ object OutputApplier {
     } yield ()
   }
 
+  /** Icons that are in neither the dump nor the checkout, which the app would show as broken. Looked for
+    * before anything is written, as the copying takes whatever is there.
+    */
+  def missingIcons(
+    root: PickedDirectory,
+    resolution: OutputResolver.Resolution,
+    report: String => Unit
+  ): Future[List[String]] = {
+    val copies = resolution.imagesToCopy
+
+    copies.zipWithIndex.foldLeft(Future.successful(List.empty[String])) { case (previous, (copy, index)) =>
+      for {
+        missing <- previous
+        _ = report(f"Checking icons: ${index + 1}%,d of ${copies.size}%,d")
+        dumped <- listFiles(root, copy.source)
+        // Most are all in the dump, which saves looking in the checkout
+        existing <-
+          if (copy.missing(dumped.toSet).isEmpty) Future.successful(List.empty)
+          else listFiles(root, copy.destination)
+      } yield missing ++ copy.missing((dumped ++ existing).toSet)
+    }
+  }
+
   /** Copies an item's images across, then removes any left behind by a bin it no longer
     * has. The dump only carries images that changed, so a file already in place and still
     * wanted is simply left as it is.
     */
   private def copyImages(root: PickedDirectory, copy: OutputResolver.ImageCopy): Future[Unit] = {
-    val source = ItemFiles.dumpImages ++ ItemChangeset.imageDirectory(copy.from).split('/')
-    val destination = ItemFiles.icons :+ copy.to.toString
-    val wanted = copy.images.toList.map(_.fileName).toSet
+    val source = copy.source
+    val destination = copy.destination
+    val wanted = copy.fileNames
 
     for {
       _ <- root.createDirectory(destination*)
-      available <- root.listFiles(source*).recover { case _ => List.empty }
+      available <- listFiles(root, source)
       _ <- sequentially(available.filter(wanted.contains))(name =>
         root.readBytes(source :+ name*).flatMap(root.writeBytes(_, destination :+ name*))
       )
@@ -69,6 +92,10 @@ object OutputApplier {
       )
     } yield ()
   }
+
+  /** Nothing, if the folder is missing */
+  private def listFiles(root: PickedDirectory, path: List[String]): Future[List[String]] =
+    root.listFiles(path*).recover { case DOMException.NotFound(_) => List.empty }
 
   /** Runs one after another rather than all at once. Each write is a round trip through
     * the browser's file system API, and thousands in flight together is a reliable way to
