@@ -53,8 +53,9 @@ jobs:
     # The items scraper deliberately changes nothing in the repository. Its output is a
     # changeset to be reviewed locally, so it is published as an artefact and the report
     # goes to the run summary rather than a pull request body.
+    # The report says what went wrong when a scrape fails, so it's shown then too
     - name: Publish report
-      if: github.event.inputs.resource == 'items'
+      if: ${{ !cancelled() && github.event.inputs.resource == 'items' }}
       run: cat tmp/scrape-report.md >> "$GITHUB_STEP_SUMMARY"
 
     - name: Archive changeset
