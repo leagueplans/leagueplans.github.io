@@ -2,7 +2,7 @@ package com.leagueplans.scrapeapplier.items
 
 import cats.data.NonEmptyList
 import com.leagueplans.common.model.AcceptedItems.Retirement
-import com.leagueplans.common.model.{AcceptedItems, InfoboxKey, Item, ItemChangeset, ItemData, RetiredItem}
+import com.leagueplans.common.model.{AcceptedItems, InfoboxKey, Item, ItemChangeset, ItemData}
 import io.circe.parser.decode
 import io.circe.syntax.EncoderOps
 import org.scalatest.Assertion
@@ -53,7 +53,7 @@ final class AutomaticApplierTest extends AnyFreeSpec with Matchers {
 
   private def read(root: Path, names: List[String]): String = Files.readString(path(root, names))
 
-  private def appIcon(id: Int, name: String): List[String] = ItemFiles.appImages ++ List(id.toString, name)
+  private def acceptedIcon(id: Int, name: String): List[String] = ItemFiles.icons ++ List(id.toString, name)
   private def dumpIcon(pageID: Int, name: String): List[String] = ItemFiles.dumpImages ++ List(pageID.toString, name)
 
   /** Every file under the root, with what it holds */
@@ -66,10 +66,9 @@ final class AutomaticApplierTest extends AnyFreeSpec with Matchers {
     val root = Files.createTempDirectory("automatic-applier")
     try {
       write(root, ItemFiles.accepted, accepted.asJson.noSpaces)
-      write(root, ItemFiles.appItems, "[]")
       write(root, ItemFiles.changeset, changeset.asJson.noSpaces)
       List(10 -> "1.png", 11 -> "1.png", 12 -> "1.png", 12 -> "5.png").foreach((id, name) =>
-        write(root, appIcon(id, name), "old")
+        write(root, acceptedIcon(id, name), "old")
       )
       dumped.foreach((pageID, name) => write(root, dumpIcon(pageID, name), "new"))
       check(root)
@@ -95,20 +94,15 @@ final class AutomaticApplierTest extends AnyFreeSpec with Matchers {
         val result = decode[AcceptedItems](read(root, ItemFiles.accepted)).toTry.get
         result.nextID shouldBe 14
         result.retired shouldBe accepted.retired
-        decode[Vector[RetiredItem]](read(root, ItemFiles.appRetiredItems)) shouldBe
-          Right(Vector(RetiredItem.MergedInto(Item.ID(9), into = Item.ID(10))))
         result.ids shouldBe
           Map(key(20) -> Item.ID(10), key(2) -> Item.ID(11), key(3) -> Item.ID(12), key(21) -> Item.ID(13))
         result.data.toMap.apply(key(3)).examine shouldBe "Lovely money!"
 
-        decode[Vector[Item]](read(root, ItemFiles.appItems)).toTry.get.map(item => (item.id: Int, item.name)) shouldBe
-          Vector(13 -> "Chisel", 12 -> "Coins", 11 -> "Spade", 10 -> "Wooden pail")
-
-        read(root, appIcon(10, "1.png")) shouldBe "new"
-        read(root, appIcon(13, "1.png")) shouldBe "new"
+        read(root, acceptedIcon(10, "1.png")) shouldBe "new"
+        read(root, acceptedIcon(13, "1.png")) shouldBe "new"
         // Only changed icons are dumped, so the one it still uses stays
-        read(root, appIcon(12, "1.png")) shouldBe "old"
-        Files.exists(path(root, appIcon(12, "5.png"))) shouldBe false
+        read(root, acceptedIcon(12, "1.png")) shouldBe "old"
+        Files.exists(path(root, acceptedIcon(12, "5.png"))) shouldBe false
       }
     }
 
@@ -117,10 +111,7 @@ final class AutomaticApplierTest extends AnyFreeSpec with Matchers {
 
       test(changeset, 20 -> "1.png") { root =>
         AutomaticApplier(root)
-        List(ItemFiles.accepted, ItemFiles.appItems).foreach(file =>
-          read(root, file).linesIterator.count(_.contains("\"name\"")) shouldBe 4
-        )
-        succeed
+        read(root, ItemFiles.accepted).linesIterator.count(_.contains("\"name\"")) shouldBe 4
       }
     }
 
@@ -145,7 +136,7 @@ final class AutomaticApplierTest extends AnyFreeSpec with Matchers {
         AutomaticApplier(root)
         decode[ItemChangeset](read(root, ItemFiles.changeset)) shouldBe
           Right(ItemChangeset.empty.copy(removed = List(key(1) -> bucket)))
-        read(root, appIcon(10, "1.png")) shouldBe "old"
+        read(root, acceptedIcon(10, "1.png")) shouldBe "old"
 
         val before = snapshot(root).removed(path(root, ItemFiles.appliedChangeset).toString)
         AutomaticApplier(root)

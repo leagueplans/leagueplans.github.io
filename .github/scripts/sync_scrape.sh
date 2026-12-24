@@ -4,8 +4,7 @@ set -o nounset
 set -o pipefail
 # Takes a name for a scraper and copies what it wrote to tmp/dump into the UI, after checking
 # that it wrote only the files it should have. The scrape runs third-party code on pages from the
-# wiki, so this runs apart from it, where it can't be tampered with. Item data isn't synced: it's
-# reviewed first, and the review tool promotes whatever is accepted.
+# wiki, so this runs apart from it, where it can't be tampered with.
 
 readonly SCRAPER=$1
 readonly DUMP='tmp/dump'

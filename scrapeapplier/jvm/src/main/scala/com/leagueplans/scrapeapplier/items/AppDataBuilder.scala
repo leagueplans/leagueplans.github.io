@@ -31,14 +31,12 @@ object AppDataBuilder {
 
   /** @return what's wrong with the accepted data, if it would give the app something broken */
   def build(checkout: Path): Either[List[String], AppData] = {
-    val items = checkout.resolve("items")
-
-    decode[AcceptedItems](Files.readString(items.resolve("items.json")))
+    decode[AcceptedItems](Files.readString(resolve(checkout, ItemFiles.accepted)))
       .left
       .map(error => List(s"items.json could not be understood: ${error.getMessage}"))
       .flatMap { accepted =>
         val resolution = unchanged(accepted)
-        val problems = sharedInfoboxes(accepted) ++ check(accepted, resolution) ++ missingIcons(accepted, items.resolve("icons"))
+        val problems = sharedInfoboxes(accepted) ++ check(accepted, resolution) ++ missingIcons(accepted, resolve(checkout, ItemFiles.icons))
 
         Either.cond(
           problems.isEmpty,
@@ -83,6 +81,9 @@ object AppDataBuilder {
       if !present.contains(s"$id/${image.fileName}")
     } yield s"Item $id has no icon ${image.fileName}"
   }
+
+  private def resolve(checkout: Path, path: List[String]): Path =
+    path.foldLeft(checkout)(_.resolve(_))
 
   /** The files in each directory inside this one, as `directory/file` */
   private def listFiles(root: Path): Set[String] =

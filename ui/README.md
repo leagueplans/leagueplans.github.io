@@ -18,6 +18,15 @@ Linking the app, for the dev server, the tests, or a production build, first run
 
 The checkout is used as it is, so pull it from time to time. The build says which commit it's on.
 
+To update the items from the wiki, run these from the project root, giving the path to the checkout:
+
+```bash
+sbt "scraper/run scraper=items target-directory=../game-data/tmp original-items=../game-data/items/items.json"
+sbt "scrapeapplierJVM/run ../game-data"
+```
+
+The first writes what changed to the checkout's `tmp`, which has to be deleted before the next scrape. The second applies what it can be sure of, and describes it in `tmp/item-changes.md`. If it leaves anything for a person to decide, run `npm run scrapereviewer`, with `sbt ~scrapereviewer/fastLinkJS` alongside it, and pick the checkout there.
+
 ### Building
 #### For local development 
 Run `npm run dev` from this directory.

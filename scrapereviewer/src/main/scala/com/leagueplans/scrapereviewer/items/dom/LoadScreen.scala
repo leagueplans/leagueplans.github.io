@@ -21,20 +21,19 @@ private[dom] object LoadScreen {
       L.h1(L.cls(Styles.heading), "Scraper review"),
       L.p(
         L.cls(Styles.subheading),
-        "Reviews the item changeset from a scrape and applies what you accept. Pick the " +
-          "root of your checkout — the directory holding data/, scraper/ and ui/."
+        "Reviews the item changeset from a scrape and applies what you accept. Pick " +
+          "your checkout of the game-data repository."
       ),
       L.p(
         L.cls(Styles.subheading),
-        "Expects the scrape's output unpacked at tmp/dump. Download the items-changeset " +
-          "artifact from the Scrape workflow run and unzip it there, or run the scraper " +
-          "locally, which writes to the same place."
+        "Expects the scrape's output in the checkout, at tmp/dump. The scraper writes it " +
+          "there when its target-directory is the checkout's tmp."
       ),
       L.button(
         L.cls(Styles.primaryButton),
         L.tpe("button"),
         L.disabled <-- busy,
-        L.text <-- busy.signal.map(if (_) "Loading…" else "Pick project root"),
+        L.text <-- busy.signal.map(if (_) "Loading…" else "Pick game-data checkout"),
         L.onClick --> (_ => pick(loaded, error, busy))
       ),
       L.child.maybe <-- error.signal.map(_.map(L.p(L.cls(Styles.error), _)))
