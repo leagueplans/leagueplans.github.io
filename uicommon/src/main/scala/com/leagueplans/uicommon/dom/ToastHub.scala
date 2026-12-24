@@ -36,8 +36,12 @@ object ToastHub {
     key: Option[String] = None
   )
 
-  final class Publisher(underlying: WriteBus[Toast]) extends Sink[Toast] {
+  final class Publisher(underlying: WriteBus[Toast], dismissals: Observer[String] = Observer.empty) extends Sink[Toast] {
     export underlying.toObserver
+
+    /** Removes any toast on screen with the key, such as when its action no longer applies */
+    def dismiss(key: String): Unit =
+      dismissals.onNext(key)
 
     def publish(
       `type`: Type,
@@ -57,6 +61,7 @@ object ToastHub {
     val bus = EventBus[Toast]()
     val activeToastVar = Var(List.empty[Entry])
     val filterer = activeToastVar.updater[Entry]((acc, entry) => acc.filterNot(_ == entry))
+    val dismissals = activeToastVar.updater[String]((acc, key) => acc.filterNot(_.toast.key.contains(key)))
 
     val node = L.div(
       L.cls(Styles.toastHub),
@@ -66,7 +71,7 @@ object ToastHub {
       bus.events.withCurrentValueOf(activeToastVar).map(add) --> activeToastVar
     )
 
-    (node, Publisher(bus.writer))
+    (node, Publisher(bus.writer, dismissals))
   }
 
   private def add(toast: Toast, entries: List[Entry]): List[Entry] = {
