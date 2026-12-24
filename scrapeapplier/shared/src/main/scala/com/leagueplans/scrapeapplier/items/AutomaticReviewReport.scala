@@ -31,8 +31,8 @@ object AutomaticReviewReport {
       ),
       section(
         "Held back",
-        "These are new, but may be one of the kept items under a new page, so they weren't added.",
-        review.heldBack.map(held => s"${link(held.key, held.item)}, which may be ${named(held.resembles, review.kept)}")
+        "These are new, but may be an item that was kept, or that couldn't be read, under a new page. They weren't added.",
+        heldBack(review)
       ),
       section(
         "Couldn't be read",
@@ -63,6 +63,13 @@ object AutomaticReviewReport {
         (listed ++ unlisted).mkString("\n") ::
         Nil).mkString("\n\n")
     }
+
+  private def heldBack(review: AutomaticReview): List[String] = {
+    val missing = (review.kept ++ review.changeset.withheld).toMap
+    review.heldBack.map(held =>
+      s"${link(held.key, held.item)}, which may be ${named(held.resembles, missing)}"
+    )
+  }
 
   private def moves(review: AutomaticReview, preview: ApplyPreview): List[String] = {
     val added = review.changeset.added.toMap
@@ -112,10 +119,8 @@ object AutomaticReviewReport {
   private def yesOrNo(value: Boolean): String =
     if (value) "yes" else "no"
 
-  private def named(keys: List[InfoboxKey], kept: List[(InfoboxKey, ItemData)]): String = {
-    val items = kept.toMap
-    keys.flatMap(key => items.get(key).map(link(key, _))).mkString(" or ")
-  }
+  private def named(keys: List[InfoboxKey], missing: Map[InfoboxKey, ItemData]): String =
+    keys.flatMap(key => missing.get(key).map(link(key, _))).mkString(" or ")
 
   private def link(key: InfoboxKey, item: ItemData): String = {
     // Where a page has several versions of an infobox, the wiki shows the one that's named here

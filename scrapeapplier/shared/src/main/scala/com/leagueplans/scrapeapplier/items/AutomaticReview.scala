@@ -4,7 +4,7 @@ import com.leagueplans.common.model.{InfoboxKey, ItemChangeset, ItemData}
 import com.leagueplans.scrapeapplier.items.ReviewDecisions.Removal
 
 object AutomaticReview {
-  /** An addition that looks like one of the removals nobody has settled. */
+  /** An addition that looks like a removal nobody has settled, or an item that was withheld. */
   final case class HeldBack(key: InfoboxKey, item: ItemData, resembles: List[InfoboxKey])
 
   def from(changeset: ItemChangeset, baseline: Vector[(InfoboxKey, ItemData)]): AutomaticReview = {
@@ -83,9 +83,10 @@ object AutomaticReview {
   * Nothing is retired: every other removal is [[kept]] as it was, so the next scrape reports
   * it again.
   *
-  * [[heldBack]] are additions that could be one of the kept removals under a new page. They'd
-  * otherwise get an ID of their own, leaving one item with two. They're left out of
-  * [[changeset]], which is the one to apply, so the next scrape reports them again too.
+  * [[heldBack]] are additions that could be one of the kept removals under a new page, or one of
+  * the withheld items, whose own pages couldn't be read. They'd otherwise get an ID of their
+  * own, leaving one item with two. They're left out of [[changeset]], which is the one to
+  * apply, so the next scrape reports them again too.
   */
 final case class AutomaticReview(
   changeset: ItemChangeset,

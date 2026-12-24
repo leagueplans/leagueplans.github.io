@@ -29,7 +29,7 @@ object MoveCandidates {
   )
 
   def from(changeset: ItemChangeset): MoveCandidates =
-    new MoveCandidates(changeset.added, changeset.removed)
+    new MoveCandidates(changeset.added, changeset.removed ++ changeset.withheld)
 
   /** Describes a pairing without judging whether it is worth suggesting.
     *
@@ -76,7 +76,7 @@ object MoveCandidates {
   */
 final class MoveCandidates private (
   added: List[(InfoboxKey, ItemData)],
-  removed: List[(InfoboxKey, ItemData)]
+  missing: List[(InfoboxKey, ItemData)]
 ) {
   import MoveCandidates.GameIDVerdict
 
@@ -87,12 +87,16 @@ final class MoveCandidates private (
   def forRemoval(key: InfoboxKey, item: ItemData): List[MoveCandidates.Candidate] =
     forRemovals.getOrElseUpdate(key, rank(key, item, added))
 
-  /** Removed pages this added item might be. The same relation read the other way round:
-    * a page move shows up as a removal and an addition in the same scrape, so an addition
-    * that closely resembles a removal is very likely not a new item at all.
+  /** Accepted items missing from the scrape that this added item might be. The same relation
+    * read the other way round: a page move shows up as a removal and an addition in the same
+    * scrape, so an addition that closely resembles a removal is very likely not a new item at
+    * all.
+    *
+    * Includes the withheld items. One whose page couldn't be read may have moved off it, and
+    * by the time the page can be read, the addition is no longer new.
     */
   def forAddition(key: InfoboxKey, item: ItemData): List[MoveCandidates.Candidate] =
-    forAdditions.getOrElseUpdate(key, rank(key, item, removed))
+    forAdditions.getOrElseUpdate(key, rank(key, item, missing))
 
   private def rank(
     subjectKey: InfoboxKey,
