@@ -11,7 +11,7 @@ import com.leagueplans.scraper.wiki.streaming.*
 import zio.stream.ZStream
 import zio.{Chunk, Task, Trace, UIO, ZIO}
 
-import scala.util.{Success, Try}
+import scala.util.{Failure, Success, Try}
 
 object ItemsScraper {
   def make(
@@ -19,13 +19,7 @@ object ItemsScraper {
     client: WikiClient,
     accepted: Map[InfoboxKey, ItemData]
   ): Try[ItemsScraper] =
-    parseMode(args).map(ItemsScraper(client, _, accepted))
-
-  private def parseMode(args: CommandLineArgs): Try[ItemsScraper.Mode] =
-    args.getOpt("pages") { input =>
-      val pages = input.split('|').map[PageDescriptor.Name.Other](PageDescriptor.Name.Other.apply)
-      Success(ItemsScraper.Mode.Pages(pages.toVector))
-    }.map(_.getOrElse(ItemsScraper.Mode.All))
+    Mode.parse(args).map(ItemsScraper(client, _, accepted))
 
   private val infoboxSelector: WikiSelector =
     WikiSelector.PagesThatTransclude(PageDescriptor.Name.Template("Infobox Item"))
@@ -41,6 +35,27 @@ object ItemsScraper {
     * so a group this size usually fits in the wiki's limit of 50 names a request.
     */
   private val fileInfoGroupSize = 45
+
+  object Mode {
+    /** A full scrape can send the wiki thousands of requests, so it has to be asked for, rather than
+      * being what happens when no pages are named. */
+    def parse(args: CommandLineArgs): Try[Mode] =
+      for {
+        maybePages <- args.getOpt("pages")(input =>
+          Success(input.split('|').map[PageDescriptor.Name.Other](PageDescriptor.Name.Other.apply).toVector)
+        )
+        isFull <- args.getOpt("full")(input => Try(input.toBoolean)).map(_.getOrElse(false))
+        mode <- (maybePages, isFull) match {
+          case (Some(pages), false) => Success(Pages(pages))
+          case (None, true) => Success(All)
+          case (Some(_), true) => Failure(IllegalArgumentException("Set either [pages] or [full=true], not both"))
+          case (None, false) => Failure(IllegalArgumentException(
+            "A full scrape can send the wiki thousands of requests. Set [full=true] if you want one, or name" +
+              " the pages to scrape, as in [pages=Coins|Logs]"
+          ))
+        }
+      } yield mode
+  }
 
   enum Mode {
     case Pages(raw: Vector[PageDescriptor.Name.Other])

@@ -21,11 +21,11 @@ The checkout is used as it is, so pull it from time to time. The build says whic
 To update the items from the wiki, run these from the project root, giving the path to the checkout:
 
 ```bash
-sbt "scraper/run scraper=items target-directory=../game-data/tmp original-items=../game-data/items/items.json"
+sbt "scraper/run scraper=items full=true target-directory=../game-data/tmp original-items=../game-data/items/items.json"
 sbt "scrapeapplierJVM/run ../game-data"
 ```
 
-The first writes what changed to the checkout's `tmp`, which has to be deleted before the next scrape. The second applies what it can be sure of, and describes it in `tmp/item-changes.md`. If it leaves anything for a person to decide, run `npm run scrapereviewer`, with `sbt ~scrapereviewer/fastLinkJS` alongside it, and pick the checkout there.
+The first reads every item, which can send the wiki thousands of requests, so it needs `full=true`. To try the scraper on a few pages, replace that with their names, such as `pages=Coins|Logs`. It writes what changed to the checkout's `tmp`, which has to be deleted before the next scrape. The second applies what it can be sure of, and describes it in `tmp/item-changes.md`. If it leaves anything for a person to decide, run `npm run scrapereviewer`, with `sbt ~scrapereviewer/fastLinkJS` alongside it, and pick the checkout there.
 
 ### Building
 #### For local development 
