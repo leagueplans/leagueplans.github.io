@@ -8,7 +8,8 @@ import scala.scalajs.js
 import scala.scalajs.js.JSConverters.JSRichIterableOnce
 
 final class Fuse[T : {Encoder, Decoder}](val elements: List[T], options: FuseOptions) {
-  private val facade =
+  // Building the index takes much longer than a search, and most searches on a page are never used
+  private lazy val facade =
     fFuse(
       elements.map(_.asJsAny).toJSArray,
       options,
