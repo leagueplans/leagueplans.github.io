@@ -9,8 +9,8 @@ const uicommonWeb = resolve(repoRoot, "uicommon/src/main/web");
 /** Aliases pointing at assets owned by uicommon.
  *
  * Its Scala sources import stylesheets by absolute path, and those paths would otherwise
- * be resolved against whichever project's web root Vite happens to be serving. Both
- * projects that build on uicommon need these.
+ * be resolved against whichever project's web root Vite happens to be serving. Every
+ * project that builds on uicommon needs these.
  */
 export function uicommonAliases() {
   return [
