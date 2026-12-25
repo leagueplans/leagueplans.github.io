@@ -13,10 +13,10 @@ import com.leagueplans.uicommon.utils.laminar.FontAwesome
 import com.leagueplans.uicommon.utils.laminar.LaminarOps.onKey
 import com.leagueplans.uicommon.utils.scala.IntOps.withCommas
 import com.leagueplans.uicommon.wrappers.floatingui.FloatingConfig
-import com.raquo.airstream.core.Signal
+import com.raquo.airstream.core.{Observer, Signal}
 import com.raquo.airstream.state.Var
 import com.raquo.laminar.api.{L, eventPropToProcessor, seqToModifier, textToTextNode}
-import org.scalajs.dom.KeyValue
+import org.scalajs.dom.{HTMLElement, KeyValue, document}
 
 import scala.scalajs.js
 import scala.scalajs.js.annotation.JSImport
@@ -92,7 +92,14 @@ object BankFooter {
               if (_) xInput(settings, lastX, editingX)
               else xButton(settings, lastX, editingX, tooltip)
             ),
-            segment("All", settings.signal.map(_.quantity == Quantity.All))(settings.update(_.copy(quantity = Quantity.All)))
+            segment("All", settings.signal.map(_.quantity == Quantity.All)) {
+              if (editingX.now()) leaveXInput()
+              settings.update(_.copy(quantity = Quantity.All))
+            }.amend(
+              // Pressing the mouse would close X's box, which is wider than its button, so this would
+              // move out from under the pointer before the click landed
+              L.onMouseDown.filter(_ => editingX.now()).preventDefault --> Observer.empty
+            )
           ),
           tooltip.register(
             L.span(L.cls(Styles.tooltip), "Decides how much moves when you drag items into and out of the bank"),
@@ -165,6 +172,13 @@ object BankFooter {
         )
       )
     )
+
+  /** Keeps the amount that was typed, and closes the box */
+  private def leaveXInput(): Unit =
+    document.activeElement match {
+      case input: HTMLElement => input.blur()
+      case _ => ()
+    }
 
   private def depositButton(
     label: String,
