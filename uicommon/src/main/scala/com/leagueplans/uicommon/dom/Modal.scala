@@ -14,6 +14,7 @@ import scala.scalajs.js.annotation.JSImport
 object Modal {
   def apply(popovers: L.Element): (ReactiveHtmlElement[Dialog], Modal) = {
     val contents = Var(Option.empty[L.Element])
+    var pressedOutside = false
 
     val element =
       L.dialogTag(
@@ -41,7 +42,10 @@ object Modal {
                 }
               case false => if (node.ref.open) node.ref.close()
             },
-            L.onClick.filterByTarget(_ == node.ref).handledAs(None) --> contents
+            // Only a press that starts outside the contents closes the dialog. Selecting text by
+            // dragging out of a field ends in a click on the dialog as well.
+            L.onMouseDown --> (event => pressedOutside = event.target == node.ref),
+            L.onClick.filterByTarget(_ == node.ref).filter(_ => pressedOutside).handledAs(None) --> contents
           )
         ),
         L.eventProp("close").mapToStrict(None) --> contents
