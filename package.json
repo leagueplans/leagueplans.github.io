@@ -13,7 +13,8 @@
     "build": "npm run build --workspace ui",
     "preview": "npm run preview --workspace ui",
     "taskimporter": "npm run dev --workspace taskimporter",
-    "scrapereviewer": "npm run dev --workspace scrapereviewer"
+    "scrapereviewer": "npm run dev --workspace scrapereviewer",
+    "shareworker": "npm run dev --prefix shareworker"
   },
   "devDependencies": {
     "vite": "8.4.2"

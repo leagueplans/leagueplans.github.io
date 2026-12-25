@@ -37,6 +37,7 @@ lazy val root =
       maprenderer,
       uicommon,
       planformat,
+      shareworker,
       ui,
       taskimporter,
       scrapereviewer
@@ -178,6 +179,18 @@ lazy val planformat =
       libraryDependencies += "org.scala-js" %%% "scalajs-dom" % scalaJSDomVersion
     )
     .dependsOn(codec.js % "compile->compile;test->test")
+
+/** The server that shared plans are sent to, which runs as a Cloudflare Worker */
+lazy val shareworker =
+  project.in(file("shareworker"))
+    .enablePlugins(ScalaJSPlugin)
+    .settings(
+      scalaJSSettings,
+      // wrangler.jsonc and package.json name these directories
+      Compile / fastLinkJS / scalaJSLinkerOutputDirectory := target.value / "fastopt",
+      Compile / fullLinkJS / scalaJSLinkerOutputDirectory := target.value / "fullopt"
+    )
+    .dependsOn(planformat % "compile->compile;test->test")
 
 val gameData = taskKey[File]("Works out the item data that the app loads, and returns the directory it's in")
 
