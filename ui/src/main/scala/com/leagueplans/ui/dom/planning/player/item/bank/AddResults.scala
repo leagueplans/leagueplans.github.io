@@ -87,7 +87,7 @@ object AddResults {
     )
   }
 
-  private def held(item: Item, player: Player): String = {
+  private[bank] def held(item: Item, player: Player): String = {
     def count(kind: Depository.Kind): Int =
       player.get(kind).contents.collect { case ((id, _), n) if id == item.id => n }.sum
 
