@@ -1,8 +1,9 @@
 package com.leagueplans.ui.storage.migrations
 
 import com.leagueplans.codec.decoding.Decoder
+import com.leagueplans.planformat.SchemaVersion
 import com.leagueplans.ui.storage.ExportedPlanDecoder
-import com.leagueplans.ui.storage.model.{PlanExport, SchemaVersion}
+import com.leagueplans.ui.storage.model.PlanExport
 import com.leagueplans.ui.testutils.readFile
 import com.raquo.airstream.ownership.ManualOwner
 import org.scalajs.macrotaskexecutor.MacrotaskExecutor

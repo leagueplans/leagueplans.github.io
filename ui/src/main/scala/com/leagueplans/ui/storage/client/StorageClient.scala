@@ -2,10 +2,11 @@ package com.leagueplans.ui.storage.client
 
 import com.leagueplans.codec.decoding.DecodingFailure
 import com.leagueplans.codec.parsing.ParsingFailure
+import com.leagueplans.planformat.PlanMetadata
 import com.leagueplans.ui.model.plan.Plan
 import com.leagueplans.ui.model.status.StatusTracker
 import com.leagueplans.ui.storage.model.errors.{DeletionError, FileSystemError, SubscriptionError}
-import com.leagueplans.ui.storage.model.{LoadProgress, PlanExport, PlanID, PlanMetadata}
+import com.leagueplans.ui.storage.model.{LoadProgress, PlanExport, PlanID}
 import com.leagueplans.ui.storage.worker.StorageProtocol.{ToClient, ToCoordinator}
 import com.leagueplans.ui.wrappers.workers.WorkerFactory
 import com.leagueplans.uicommon.wrappers.locks.Locks

@@ -1,10 +1,11 @@
 package com.leagueplans.ui.storage
 
 import com.leagueplans.codec.encoding.Encoder
+import com.leagueplans.planformat.PlanMetadata
 import com.leagueplans.ui.model.common.forest.Forest
 import com.leagueplans.ui.model.plan.{Plan, Step, StepDetails}
 import com.leagueplans.ui.model.player.mode.Armageddon
-import com.leagueplans.ui.storage.model.{PlanExport, PlanMetadata, StepMappings}
+import com.leagueplans.ui.storage.model.{PlanExport, StepMappings}
 import com.leagueplans.ui.storage.opfs.PlanDirectory
 import com.leagueplans.uicommon.wrappers.opfs.MockDirectoryHandle
 import com.raquo.airstream.core.EventStream

@@ -2,10 +2,11 @@ package com.leagueplans.ui.storage
 
 import com.leagueplans.codec.Encoding
 import com.leagueplans.codec.decoding.{Decoder, DecodingFailure}
+import com.leagueplans.planformat.PlanMetadata
 import com.leagueplans.ui.model.common.forest.Forest
 import com.leagueplans.ui.model.plan.{Plan, Step, StepDetails}
 import com.leagueplans.ui.storage.migrations.{MigrationError, Migrator}
-import com.leagueplans.ui.storage.model.{PlanExport, PlanMetadata, StepMappings}
+import com.leagueplans.ui.storage.model.{PlanExport, StepMappings}
 import com.raquo.airstream.core.EventStream
 
 object ExportedPlanDecoder {

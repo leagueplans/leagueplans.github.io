@@ -1,7 +1,8 @@
 package com.leagueplans.ui.dom.plans
 
+import com.leagueplans.planformat.PlanMetadata
 import com.leagueplans.ui.dom.plans.PlanManager.State
-import com.leagueplans.ui.storage.model.{PlanID, PlanMetadata}
+import com.leagueplans.ui.storage.model.PlanID
 import com.leagueplans.uicommon.dom.{Button, Popover, Tooltip}
 import com.leagueplans.uicommon.utils.laminar.EventProcessorOps.{handled, handledWith}
 import com.raquo.airstream.core.{Observer, Signal}

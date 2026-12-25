@@ -1,10 +1,11 @@
 package com.leagueplans.ui.storage.opfs
 
 import com.leagueplans.codec.Encoding
+import com.leagueplans.planformat.PlanMetadata
 import com.leagueplans.ui.model.common.forest.Forest
 import com.leagueplans.ui.model.common.forest.Forest.Update
 import com.leagueplans.ui.model.plan.{Plan, Step}
-import com.leagueplans.ui.storage.model.{PlanExport, PlanMetadata, Rename, StepMappings, StepUpdates}
+import com.leagueplans.ui.storage.model.{PlanExport, Rename, StepMappings, StepUpdates}
 import com.leagueplans.ui.storage.opfs.PlanDirectory.*
 import com.leagueplans.uicommon.utils.airstream.EventStreamOps.andThen
 import com.leagueplans.uicommon.wrappers.opfs.FileSystemError.*

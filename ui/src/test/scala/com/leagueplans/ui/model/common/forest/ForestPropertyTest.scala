@@ -1,5 +1,6 @@
 package com.leagueplans.ui.model.common.forest
 
+import com.leagueplans.planformat.PlanMetadata
 import com.leagueplans.ui.dom.planning.forest.ForestUpdateConsumer
 import com.leagueplans.ui.dom.planning.forest.ForestUpdateConsumer.LazyNode
 import com.leagueplans.ui.model.common.forest.Forest.Update
@@ -7,7 +8,7 @@ import com.leagueplans.ui.model.common.forest.ForestPropertyTest.*
 import com.leagueplans.ui.model.plan.{Duration, Plan, Repetitions, Step, StepDetails}
 import com.leagueplans.ui.model.player.mode.Armageddon
 import com.leagueplans.ui.projection.calculation.TimeKeeper
-import com.leagueplans.ui.storage.model.{PlanMetadata, StepUpdates}
+import com.leagueplans.ui.storage.model.StepUpdates
 import com.leagueplans.ui.storage.opfs.PlanDirectory
 import com.leagueplans.uicommon.utils.airstream.ObservableOps.flatMapConcat
 import com.leagueplans.uicommon.wrappers.opfs.{FileSystemError, MockDirectoryHandle}

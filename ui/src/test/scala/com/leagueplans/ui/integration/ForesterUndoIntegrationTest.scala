@@ -1,12 +1,13 @@
 package com.leagueplans.ui.integration
 
+import com.leagueplans.planformat.PlanMetadata
 import com.leagueplans.ui.dom.planning.forest.Forester
 import com.leagueplans.ui.dom.planning.forest.Forester.HistoryOutcome
 import com.leagueplans.ui.model.common.forest.Forest
 import com.leagueplans.ui.model.common.forest.Forest.Update
 import com.leagueplans.ui.model.plan.{Duration, Plan, Repetitions, Step}
 import com.leagueplans.ui.model.player.mode.Armageddon
-import com.leagueplans.ui.storage.model.{PlanMetadata, StepUpdates}
+import com.leagueplans.ui.storage.model.StepUpdates
 import com.leagueplans.ui.storage.opfs.PlanDirectory
 import com.leagueplans.uicommon.utils.airstream.ObservableOps.flatMapConcat
 import com.leagueplans.uicommon.wrappers.opfs.{FileSystemError, MockDirectoryHandle}

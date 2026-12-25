@@ -5,10 +5,11 @@ import com.leagueplans.codec.encoding.Encoder
 import com.leagueplans.codec.parsing.Parser
 import com.leagueplans.codec.{Encoding, FieldNumber}
 import com.leagueplans.common.model.Skill
+import com.leagueplans.planformat.SchemaVersion
 import com.leagueplans.ui.model.plan.{Requirement, StopCondition}
 import com.leagueplans.ui.model.player.skill.Level
 import com.leagueplans.ui.storage.migrations.*
-import com.leagueplans.ui.storage.model.{PlanExport, SchemaVersion}
+import com.leagueplans.ui.storage.model.PlanExport
 import com.leagueplans.ui.testutils.readFile
 import com.raquo.airstream.ownership.ManualOwner
 import org.scalatest.freespec.AnyFreeSpec
