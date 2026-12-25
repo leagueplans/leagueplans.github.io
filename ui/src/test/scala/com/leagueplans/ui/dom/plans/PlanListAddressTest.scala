@@ -2,9 +2,10 @@ package com.leagueplans.ui.dom.plans
 
 import com.leagueplans.codec.decoding.DecodingFailure
 import com.leagueplans.codec.parsing.ParsingFailure
+import com.leagueplans.planformat.{PlanMetadata, SchemaVersion}
 import com.leagueplans.ui.dom.plans.PlanManager.State
 import com.leagueplans.ui.storage.client.StorageClient
-import com.leagueplans.ui.storage.model.{PlanID, PlanList, PlanMetadata, SchemaVersion}
+import com.leagueplans.ui.storage.model.{PlanID, PlanList}
 import com.leagueplans.ui.storage.worker.StorageProtocol.{ToClient, ToCoordinator}
 import com.leagueplans.uicommon.dom.ToastHub
 import com.leagueplans.uicommon.wrappers.workers.MessagePortClient

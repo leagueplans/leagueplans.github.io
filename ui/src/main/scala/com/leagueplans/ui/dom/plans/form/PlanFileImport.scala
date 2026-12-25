@@ -1,11 +1,12 @@
 package com.leagueplans.ui.dom.plans.form
 
 import com.leagueplans.codec.decoding.DecodingFailure
+import com.leagueplans.planformat.PlanMetadata
 import com.leagueplans.ui.dom.plans.PlanManager
 import com.leagueplans.ui.storage.ExportedPlanDecoder
 import com.leagueplans.ui.storage.migrations.MigrationError
 import com.leagueplans.ui.storage.model.errors.StoredPlanError
-import com.leagueplans.ui.storage.model.{PlanExport, PlanMetadata}
+import com.leagueplans.ui.storage.model.PlanExport
 import com.raquo.airstream.core.{EventStream, Observer, Signal}
 import com.raquo.airstream.state.{Val, Var}
 import com.raquo.laminar.api.{L, eventPropToProcessor, seqToModifier}

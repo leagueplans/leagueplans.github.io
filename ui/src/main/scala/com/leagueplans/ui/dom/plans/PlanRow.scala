@@ -1,6 +1,7 @@
 package com.leagueplans.ui.dom.plans
 
-import com.leagueplans.ui.storage.model.{PlanID, PlanMetadata, SchemaVersion}
+import com.leagueplans.planformat.{PlanMetadata, SchemaVersion}
+import com.leagueplans.ui.storage.model.PlanID
 import com.leagueplans.uicommon.dom.{Button, Tooltip}
 import com.leagueplans.uicommon.facades.floatingui.Placement
 import com.leagueplans.uicommon.utils.laminar.EventProcessorOps.handled

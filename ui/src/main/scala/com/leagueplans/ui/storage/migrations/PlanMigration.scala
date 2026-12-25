@@ -1,6 +1,7 @@
 package com.leagueplans.ui.storage.migrations
 
-import com.leagueplans.ui.storage.model.{PlanExport, SchemaVersion}
+import com.leagueplans.planformat.SchemaVersion
+import com.leagueplans.ui.storage.model.PlanExport
 
 trait PlanMigration {
   def fromVersion: SchemaVersion

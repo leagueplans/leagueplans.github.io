@@ -1,13 +1,14 @@
 package com.leagueplans.ui.dom.plans.actions
 
 import com.leagueplans.codec.decoding.DecodingFailure
+import com.leagueplans.planformat.PlanMetadata
 import com.leagueplans.ui.dom.plans.PlanManager
 import com.leagueplans.ui.model.plan.Plan
 import com.leagueplans.ui.storage.ExportedPlanDecoder
 import com.leagueplans.ui.storage.local.PlanLocalStorage
 import com.leagueplans.ui.storage.migrations.MigrationError
 import com.leagueplans.ui.storage.model.errors.{FileSystemError, StoredPlanError}
-import com.leagueplans.ui.storage.model.{PlanID, PlanMetadata}
+import com.leagueplans.ui.storage.model.PlanID
 import com.leagueplans.uicommon.dom.ToastHub
 import com.leagueplans.uicommon.utils.airstream.EventStreamOps.andThen
 import com.raquo.airstream.core.EventStream

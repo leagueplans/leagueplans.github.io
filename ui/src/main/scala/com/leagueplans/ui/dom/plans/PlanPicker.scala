@@ -1,8 +1,9 @@
 package com.leagueplans.ui.dom.plans
 
+import com.leagueplans.planformat.PlanMetadata
 import com.leagueplans.ui.dom.plans.PlanManager.Notice
 import com.leagueplans.ui.dom.plans.actions.DownloadButton
-import com.leagueplans.ui.storage.model.{PlanID, PlanMetadata}
+import com.leagueplans.ui.storage.model.PlanID
 import com.leagueplans.uicommon.dom.{Button, Tooltip}
 import com.leagueplans.uicommon.utils.laminar.EventProcessorOps.handled
 import com.raquo.airstream.core.{Observer, Signal}

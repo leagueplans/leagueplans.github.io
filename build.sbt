@@ -36,6 +36,7 @@ lazy val root =
       scraper,
       maprenderer,
       uicommon,
+      planformat,
       ui,
       taskimporter,
       scrapereviewer
@@ -163,6 +164,16 @@ lazy val uicommon =
     )
     .dependsOn(codec.js % "compile->compile;test->test")
 
+/** What identifies a saved plan, and the version of the format it's in.
+  *
+  * Apart from the app so that a server can check the plans it's sent without including the app.
+  */
+lazy val planformat =
+  project.in(file("planformat"))
+    .enablePlugins(ScalaJSPlugin)
+    .settings(scalaJSSettings)
+    .dependsOn(codec.js % "compile->compile;test->test")
+
 val gameData = taskKey[File]("Works out the item data that the app loads, and returns the directory it's in")
 
 lazy val gameDataSettings = List(
@@ -208,7 +219,7 @@ lazy val ui =
   project.in(file("ui"))
     .enablePlugins(ScalaJSPlugin)
     .settings(scalaJSSettings, viteSettings, gameDataSettings)
-    .dependsOn(codec.js % "test->test", common.js, uicommon)
+    .dependsOn(codec.js % "test->test", common.js, planformat, uicommon)
 
 /** A tool for reconciling a new league's task list against the one already published. */
 lazy val taskimporter =

@@ -2,7 +2,8 @@ package com.leagueplans.ui.storage.migrations
 
 import com.leagueplans.codec.Encoding
 import com.leagueplans.codec.encoding.Encoder
-import com.leagueplans.ui.storage.model.{PlanExport, SchemaVersion}
+import com.leagueplans.planformat.SchemaVersion
+import com.leagueplans.ui.storage.model.PlanExport
 
 /** A step's repetitions can be a condition to repeat until, where V10's were only ever a
   * number. Each number becomes a fixed number of repetitions.
