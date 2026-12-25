@@ -165,6 +165,17 @@ final class AutomaticReviewTest extends AnyFreeSpec with Matchers {
         review.remaining shouldBe changeset
       }
 
+      "when a request failed, as it may be a page that the scraper would have left out" in {
+        val chisel = key(11) -> item("Chisel", Some(300))
+        val changeset = ItemChangeset.empty.copy(added = List(chisel), failedRequests = List("GET https://example.com"))
+
+        val review = AutomaticReview.from(changeset, baseline)
+
+        review.heldBack shouldBe List(AutomaticReview.HeldBack(chisel._1, chisel._2, resembles = List.empty))
+        review.changeset.added shouldBe empty
+        review.remaining shouldBe changeset
+      }
+
       "but not when all it resembles is a removal that moved" in {
         val other = key(11) -> item("Bucket")
         val changeset =

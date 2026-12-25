@@ -21,7 +21,7 @@ object AutomaticReviewReport {
       section("Problems", "Nothing was applied, as it would have broken saved plans.", preview.problems.map(code)),
       section(
         "Failed requests",
-        "Some pages may be missing from the scrape, so no removal was taken to be a page move.",
+        "Some pages may be missing from the scrape, and others may be in it that shouldn't be. So no removal was taken to be a page move, and nothing new was added.",
         review.changeset.failedRequests.map(code)
       ),
       section(
@@ -31,7 +31,10 @@ object AutomaticReviewReport {
       ),
       section(
         "Held back",
-        "These are new, but may be an item that was kept, or that couldn't be read, under a new page. They weren't added.",
+        if (review.changeset.failedRequests.isEmpty)
+          "These are new, but may be an item that was kept, or that couldn't be read, under a new page. They weren't added."
+        else
+          "These are new, but weren't added, as some requests failed. The next scrape reports them again.",
         heldBack(review)
       ),
       section(
@@ -69,9 +72,10 @@ object AutomaticReviewReport {
 
   private def heldBack(review: AutomaticReview): List[String] = {
     val missing = (review.kept ++ review.changeset.withheld).toMap
-    review.heldBack.map(held =>
-      s"${link(held.key, held.item)}, which may be ${named(held.resembles, missing)}"
-    )
+    review.heldBack.map { held =>
+      val resembles = if (held.resembles.isEmpty) "" else s", which may be ${named(held.resembles, missing)}"
+      s"${link(held.key, held.item)}$resembles"
+    }
   }
 
   private def moves(review: AutomaticReview, preview: ApplyPreview): List[String] = {

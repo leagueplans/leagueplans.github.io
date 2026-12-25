@@ -91,6 +91,21 @@ final class AutomaticReviewReportTest extends AnyFreeSpec with Matchers {
       result should include("- [Bucket](https://oldschool.runescape.wiki/w/Bucket)")
     }
 
+    "lists what was held back because a request failed" in {
+      report(
+        ItemChangeset.empty.copy(
+          added = List(key(20) -> item("Chisel", Some(300))),
+          failedRequests = List("GET https://example.com")
+        )
+      ) should include(
+        """### Held back (1)
+          |These are new, but weren't added, as some requests failed. The next scrape reports them again.
+          |
+          |- [Chisel](https://oldschool.runescape.wiki/w/Chisel)
+          |""".stripMargin.replace("\r\n", "\n")
+      )
+    }
+
     "names the item that couldn't be read, when an addition was held back for it" in {
       report(
         ItemChangeset.empty.copy(
