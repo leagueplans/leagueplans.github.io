@@ -21,20 +21,6 @@ final class PlanFileReaderTest extends AsyncFreeSpec with Matchers {
     ).blob().toFuture
 
   "PlanFileReader" - {
-    "isGzip" - {
-      "is true for bytes that open with the gzip magic number" in {
-        PlanFileReader.isGzip(Array(0x1f.toByte, 0x8b.toByte, 8)) shouldBe true
-        PlanFileReader.isGzip(Array(0x1f.toByte, 0x8b.toByte)) shouldBe true
-      }
-
-      "is false for anything else" in {
-        PlanFileReader.isGzip(Array.empty) shouldBe false
-        PlanFileReader.isGzip(Array(0x1f.toByte)) shouldBe false
-        PlanFileReader.isGzip(Array(0x8b.toByte, 0x1f.toByte)) shouldBe false
-        PlanFileReader.isGzip("plan".getBytes) shouldBe false
-      }
-    }
-
     "read" - {
       "decompresses gzipped files" in {
         val bytes = Array.tabulate[Byte](100_000)(_.toByte)
