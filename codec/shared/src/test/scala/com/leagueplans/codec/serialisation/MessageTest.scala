@@ -5,9 +5,21 @@ import com.leagueplans.codec.{BinaryString, Discriminant, Encoding, FieldNumber}
 import org.scalactic.anyvals.PosZInt
 import org.scalatest.Assertion
 
+import scala.annotation.tailrec
+
 final class MessageTest extends SerialisationSpec {
   override implicit val generatorDrivenConfig: PropertyCheckConfiguration =
     PropertyCheckConfiguration(minSuccessful = 50, sizeRange = PosZInt(10))
+
+  /** The bytes of a message wrapped in `depth` others. Built from the inside out, since writing an
+    * encoding is recursive. */
+  private def nestedMessages(depth: Int, innermost: Array[Byte] = Array.empty): Array[Byte] = {
+    val (headers, _) = (1 to depth).foldLeft((List(innermost), innermost.length)) { case ((headers, length), _) =>
+      val header = 0x4.toByte +: Encoding.Varint(BinaryString(length)).getBytes
+      (header :: headers, header.length + length)
+    }
+    headers.toArray.flatten
+  }
 
   "Message" - {
     "writing values to and parsing values from an expected binary" - {
@@ -187,6 +199,25 @@ final class MessageTest extends SerialisationSpec {
           )
         }
       }
+
+      "the innermost of many nested messages is malformed" in {
+        Parser.parseMessage(nestedMessages(100000, innermost = Array(0x7))).left.value shouldEqual ParsingFailure(
+          position = 0,
+          ParsingFailure.Cause.UnrecognisedDiscriminant(7),
+          Array(0x7)
+        )
+      }
+    }
+
+    "parsing messages nested deeply enough to overflow the stack, were it recursive" in {
+      @tailrec
+      def depth(message: Encoding.Message, acc: Int = 0): Int =
+        message.get(FieldNumber(0)) match {
+          case List(nested: Encoding.Message) => depth(nested, acc + 1)
+          case _ => acc
+        }
+
+      depth(Parser.parseMessage(nestedMessages(100000)).value) shouldEqual 100000
     }
   }
 }
