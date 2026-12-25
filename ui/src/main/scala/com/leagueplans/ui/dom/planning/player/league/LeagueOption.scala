@@ -17,22 +17,22 @@ object LeagueOption {
     )
 
   private object Logos {
-    @js.native @JSImport("/images/league-logos/twisted.png", JSImport.Default)
+    @js.native @JSImport("/images/league-logos/twisted.webp", JSImport.Default)
     val twisted: String = js.native
 
-    @js.native @JSImport("/images/league-logos/trailblazer.png", JSImport.Default)
+    @js.native @JSImport("/images/league-logos/trailblazer.webp", JSImport.Default)
     val trailblazer: String = js.native
 
-    @js.native @JSImport("/images/league-logos/shattered-relics.png", JSImport.Default)
+    @js.native @JSImport("/images/league-logos/shattered-relics.webp", JSImport.Default)
     val shatteredRelics: String = js.native
 
-    @js.native @JSImport("/images/league-logos/trailblazer-reloaded.png", JSImport.Default)
+    @js.native @JSImport("/images/league-logos/trailblazer-reloaded.webp", JSImport.Default)
     val trailblazerReloaded: String = js.native
 
-    @js.native @JSImport("/images/league-logos/raging-echoes.png", JSImport.Default)
+    @js.native @JSImport("/images/league-logos/raging-echoes.webp", JSImport.Default)
     val ragingEchoes: String = js.native
 
-    @js.native @JSImport("/images/league-logos/demonic-pacts.png", JSImport.Default)
+    @js.native @JSImport("/images/league-logos/demonic-pacts.webp", JSImport.Default)
     val demonicPacts: String = js.native
   }
 
