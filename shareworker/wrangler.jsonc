@@ -1,0 +1,32 @@
+// How Cloudflare runs the Worker that shared plans are sent to
+{
+  "name": "shareworker",
+  "main": "target/fullopt/main.js",
+  "compatibility_date": "2026-11-20",
+  "send_metrics": false,
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "www.leagueplans.com/api/*", "zone_name": "leagueplans.com" }],
+  "r2_buckets": [{ "binding": "PLANS", "bucket_name": "shared-plans" }],
+  "vars": {
+    "SITE_URL": "https://www.leagueplans.com",
+    "PLANS_URL": "https://plans.leagueplans.com"
+  },
+  // It also needs these secrets, set with `wrangler secret put`: TURNSTILE_SECRET, ZONE_ID, and
+  // CACHE_PURGE_TOKEN
+
+  "env": {
+    // For `npm run shareworker`, which keeps shared plans on this machine
+    "local": {
+      "routes": [],
+      "r2_buckets": [{ "binding": "PLANS", "bucket_name": "shared-plans" }],
+      "vars": {
+        "LOCAL": "true",
+        "SITE_URL": "http://localhost:5173",
+        "PLANS_URL": "http://localhost:8787/plans",
+        // Cloudflare's test secret, which accepts any token
+        "TURNSTILE_SECRET": "1x0000000000000000000000000000000AA"
+      }
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "name": "shareworker",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev target/fastopt/main.js --env local"
+  },
+  "devDependencies": {
+    "wrangler": "4.171.0"
+  }
+}
