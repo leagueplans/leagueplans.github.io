@@ -103,38 +103,63 @@ object Parser {
       ))
 
   private def parseMessageHelper(input: ParserInput): Either[ParsingFailure, Encoding.Message] =
-    parseFieldsReversed(input, acc = Map.empty).map(reversed =>
-      Encoding.Message(reversed.view.mapValues(_.reverse).toMap)
-    )
+    parseFields(OpenMessage(input, parent = None))
 
+  /** A message with fields still to parse.
+    *
+    * @param parent the message that this one is nested in, and the number of the field it's a value of
+    */
+  private final class OpenMessage(val input: ParserInput, val parent: Option[(OpenMessage, FieldNumber)]) {
+    // Prepending and reversing at the end avoids the quadratic cost of appending
+    // to lists when a message has many values for a single field
+    private var reversedFields: Map[FieldNumber, List[Encoding]] = Map.empty
+
+    def add(fieldNumber: FieldNumber, value: Encoding): Unit =
+      reversedFields += fieldNumber -> (value +: reversedFields.getOrElse(fieldNumber, List.empty))
+
+    def close(): Encoding.Message =
+      Encoding.Message(reversedFields.view.mapValues(_.reverse).toMap)
+  }
+
+  /** Parses the rest of a message, and of those it's nested in. A nested message is opened and carried on
+    * with, rather than parsed by a call of its own, so that deep nesting can't overflow the stack. */
   @tailrec
-  private def parseFieldsReversed(
-    input: ParserInput,
-    acc: Map[FieldNumber, List[Encoding]]
-  ): Either[ParsingFailure, Map[FieldNumber, List[Encoding]]] =
-    if (input.fullyParsed)
-      Right(acc)
+  private def parseFields(message: OpenMessage): Either[ParsingFailure, Encoding.Message] =
+    if (message.input.fullyParsed)
+      message.parent match {
+        case None =>
+          Right(message.close())
+        case Some((parent, fieldNumber)) =>
+          parent.add(fieldNumber, message.close())
+          parseFields(parent)
+      }
     else
-      parseField(input) match {
+      parseTag(message.input) match {
         case Left(failure) =>
           Left(failure)
-        case Right((fieldNumber, newFieldValue)) =>
-          // Prepending and reversing at the end avoids the quadratic cost of appending
-          // to lists when a message has many values for a single field
-          val updatedFieldValue = newFieldValue +: acc.getOrElse(fieldNumber, List.empty)
-          parseFieldsReversed(input, acc + (fieldNumber -> updatedFieldValue))
+        case Right((fieldNumber, Discriminant.Message)) =>
+          takeMessage(message.input) match {
+            case Left(failure) => Left(failure)
+            case Right(nested) => parseFields(OpenMessage(nested, Some((message, fieldNumber))))
+          }
+        case Right((fieldNumber, discriminant)) =>
+          parseValue(message.input, discriminant) match {
+            case Left(failure) =>
+              Left(failure)
+            case Right(value) =>
+              message.add(fieldNumber, value)
+              parseFields(message)
+          }
       }
 
-  private def parseField(input: ParserInput): Either[ParsingFailure, (FieldNumber, Encoding)] =
-    parseTag(input).flatMap((fieldNumber, discriminant) =>
-      (discriminant match {
-        case Discriminant.Varint => parseVarint(input)
-        case Discriminant.I64 => parseI64(input)
-        case Discriminant.I32 => parseI32(input)
-        case Discriminant.Len => parseLenField(input)
-        case Discriminant.Message => parseMessageField(input)
-      }).map(fieldNumber -> _)
-    )
+  private def parseValue(input: ParserInput, discriminant: Discriminant): Either[ParsingFailure, Encoding] =
+    discriminant match {
+      case Discriminant.Varint => parseVarint(input)
+      case Discriminant.I64 => parseI64(input)
+      case Discriminant.I32 => parseI32(input)
+      case Discriminant.Len => parseLenField(input)
+      case Discriminant.Message => takeMessage(input).flatMap(parseMessageHelper)
+    }
 
   private def parseTag(input: ParserInput): Either[ParsingFailure, (FieldNumber, Discriminant)] =
     input.scoped(
@@ -170,18 +195,17 @@ object Parser {
         .map(Encoding.Len.apply)
     )
 
-  private def parseMessageField(input: ParserInput): Either[ParsingFailure, Encoding.Message] =
+  /** Takes the bytes of a nested message, without looking at what's in them */
+  private def takeMessage(input: ParserInput): Either[ParsingFailure, ParserInput] =
     parseLength(input, Discriminant.Message).flatMap(length =>
-      input
-        .scoped {
-          val nested = input.takeInput(length)
-          Either.cond(
-            nested.length == length,
-            nested,
-            Cause.NotEnoughBytesRemaining(length, Discriminant.Message)
-          )
-        }
-        .flatMap(parseMessageHelper)
+      input.scoped {
+        val nested = input.takeInput(length)
+        Either.cond(
+          nested.length == length,
+          nested,
+          Cause.NotEnoughBytesRemaining(length, Discriminant.Message)
+        )
+      }
     )
 
   private def takeOrFail(input: ParserInput, n: Int, discriminant: Discriminant)(
