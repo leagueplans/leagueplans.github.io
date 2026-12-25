@@ -6,7 +6,7 @@ Found a bug, or have an idea? Open an [issue](https://github.com/leagueplans/lea
 
 ## What's here
 
-Only `ui`, and the projects it's built from, reach the site. The rest are tools for making its data.
+Only `ui`, and the projects it's built from, reach the site. The rest are tools for making its data, apart from `shareworker`, which is a server.
 
 | Folder | What it is |
 |---|---|
@@ -14,7 +14,8 @@ Only `ui`, and the projects it's built from, reach the site. The rest are tools 
 | [`uicommon`](uicommon) | Components and browser wrappers shared by the app and the tools that run in a browser |
 | [`common`](common) | Models of the game's data, such as items and skills, shared by nearly every project |
 | [`codec`](codec/README.md) | The binary format that plans are saved in |
-| [`planformat`](planformat) | A saved plan's name and date, and the versions of the format, apart from the app so that a server can read them |
+| [`planformat`](planformat) | A saved plan's name and date, the versions of the format, and how its file is read. Shared by the app and `shareworker` |
+| [`shareworker`](shareworker/README.md) | The server that will store plans that people share. It isn't in use yet |
 | [`scraper`](scraper) | Reads items, league tasks, and skill icons from the [Old School RuneScape Wiki](https://oldschool.runescape.wiki) |
 | [`scrapereviewer`](scrapereviewer) | A page for reviewing what an item scrape changed, before any of it reaches the app |
 | [`scrapeapplier`](scrapeapplier) | Works out what accepting those changes does to the items and their IDs, and turns the accepted items into the files that the app loads |

@@ -15,7 +15,10 @@ updates:
         patterns:
           - "*"
   - package-ecosystem: npm
-    directory: /
+    # shareworker has a lockfile of its own, so that its tools aren't installed to build the site
+    directories:
+      - /
+      - /shareworker
     schedule:
       interval: weekly
     cooldown:
