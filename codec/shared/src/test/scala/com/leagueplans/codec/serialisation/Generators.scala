@@ -38,6 +38,16 @@ object Generators {
       .map(Encoding.Message.apply)
   }
 
+  /** The bytes of a message wrapped in `depth` others. Built from the inside out, since writing an
+    * encoding is recursive. */
+  def nestedMessages(depth: Int, innermost: Array[Byte] = Array.empty): Array[Byte] = {
+    val (headers, _) = (1 to depth).foldLeft((List(innermost), innermost.length)) { case ((headers, length), _) =>
+      val header = 0x4.toByte +: Encoding.Varint(BinaryString(length)).getBytes
+      (header :: headers, header.length + length)
+    }
+    headers.toArray.flatten
+  }
+
   def encodingGen(depth: Int): Gen[Encoding] =
     if (depth > 0)
       Gen.oneOf(varintGenerator, i64Generator, i32Generator, lenGenerator, messageGenerator(depth))
