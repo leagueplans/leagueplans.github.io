@@ -1,7 +1,10 @@
 .control {
   display: flex;
+  /* In a narrow section, the options go under the label, and then onto two lines each */
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
-  gap: 8px;
+  gap: 2px 8px;
 }
 
 .label {
@@ -28,7 +31,8 @@
 
   cursor: pointer;
   font-size: 0.75rem;
-  text-wrap-mode: nowrap;
+  text-align: center;
+  align-content: center;
 
   transition: background-color 175ms ease-out, color 175ms ease-out;
 }
