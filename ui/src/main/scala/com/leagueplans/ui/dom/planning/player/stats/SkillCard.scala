@@ -24,8 +24,9 @@ import scala.scalajs.js.annotation.JSImport
   * exp, works out the actions that reach it, or with no exp each, the exp that reaches it. The
   * card stays open after a gain, so the next can follow.
   *
-  * The header follows the state on show. Gains, previews and requirements use the state that new
-  * effects are applied to, since that's where the multiplier and the starting exp come from.
+  * The header follows the state on show. Gains and previews use the state that new effects are
+  * applied to, since that's where the multiplier and the starting exp come from. Requirements use
+  * the state before the step, since that's where they're checked.
   */
 object SkillCard {
   /** What the card was last set to that doesn't depend on the step, kept between cards */
@@ -38,6 +39,7 @@ object SkillCard {
     draft: Draft,
     displayed: Signal[Player],
     playerAtInsertion: Signal[Player],
+    playerBefore: Signal[Player],
     multiplierOf: Signal[(Skill, Player) => Double],
     effectObserver: Signal[Option[Observer[Effect | Seq[Effect]]]],
     requirementObserver: Signal[Option[Observer[Requirement]]],
@@ -53,7 +55,7 @@ object SkillCard {
       header(skill, displayed, multiplier, close),
       ItemCardParts.noFocusNotice(effectObserver),
       gainForm(skill, draft, current, multiplier, effectObserver, undoToasts, tooltip),
-      requirementForm(skill, current, requirementObserver, undoToasts, tooltip, close),
+      requirementForm(skill, playerBefore.map(_.stats(skill)).distinct, requirementObserver, undoToasts, tooltip, close),
       L.child.maybe <-- playerAtInsertion.map(_.leagueStatus.skillsUnlocked.contains(skill)).distinct.map(unlocked =>
         Option.when(!unlocked)(unlockRow(skill, effectObserver, undoToasts, tooltip))
       ),
@@ -257,10 +259,10 @@ object SkillCard {
     )
   }
 
-  /** "Required level [N] [Make required]", starting at the level where new effects apply */
+  /** "Required level [N] [Make required]", starting at the level the skill has before the step */
   private def requirementForm(
     skill: Skill,
-    current: Signal[Exp],
+    before: Signal[Exp],
     requirementObserver: Signal[Option[Observer[Requirement]]],
     undoToasts: UndoToasts,
     tooltip: Tooltip,
@@ -268,9 +270,9 @@ object SkillCard {
   ): L.Div = {
     val text = Var("")
     val level: Signal[Either[String, Level]] =
-      Signal.combine(text.signal, current).map((text, current) =>
+      Signal.combine(text.signal, before).map((text, before) =>
         text.trim match {
-          case "" => Right(Level.of(current))
+          case "" => Right(Level.of(before))
           case typed => typed.toIntOption.filter(n => n >= 1 && n <= 99).map(Level(_)).toRight("Type a level from 1 to 99.")
         }
       )
@@ -285,7 +287,7 @@ object SkillCard {
           L.idAttr(requirementID),
           L.tpe("text"),
           L.inputMode("numeric"),
-          L.placeholder <-- current.map(Level.of(_).toString),
+          L.placeholder <-- before.map(Level.of(_).toString),
           L.controlled(L.value <-- text.signal, L.onInput.mapToValue --> text.writer)
         ),
         Card.withTooltip(
