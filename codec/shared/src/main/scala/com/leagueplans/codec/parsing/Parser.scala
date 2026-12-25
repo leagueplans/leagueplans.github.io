@@ -39,6 +39,19 @@ object Parser {
   def parseMessage(bytes: Array[Byte]): Either[ParsingFailure, Encoding.Message] =
     parseMessageHelper(ParserInput(bytes))
 
+  /** Checks that `bytes` would parse as a message, without the cost of building its encoding. Fails
+    * exactly when [[parseMessage]] would, with the same failure.
+    */
+  def validateMessage(bytes: Array[Byte]): Either[ParsingFailure, Unit] =
+    if (WellFormedCheck(bytes)) Right(())
+    else parseMessage(bytes).map(_ => ()) // To find out what's wrong with it
+
+  /** Parses the values of one of a message's fields. The other fields are skipped, so this doesn't
+    * notice if what's in them is malformed.
+    */
+  def parseField(bytes: Array[Byte], fieldNumber: FieldNumber): Either[ParsingFailure, List[Encoding]] =
+    parseFieldReversed(ParserInput(bytes), fieldNumber, acc = List.empty).map(_.reverse)
+
   private def parseVarint(input: ParserInput): Either[ParsingFailure, Encoding.Varint] =
     input.scoped(
       readVarint(input).map(raw => Encoding.Varint(toBinaryString(input, raw)))
@@ -161,6 +174,36 @@ object Parser {
       case Discriminant.Message => takeMessage(input).flatMap(parseMessageHelper)
     }
 
+  @tailrec
+  private def parseFieldReversed(
+    input: ParserInput,
+    fieldNumber: FieldNumber,
+    acc: List[Encoding]
+  ): Either[ParsingFailure, List[Encoding]] =
+    if (input.fullyParsed)
+      Right(acc)
+    else
+      parseTag(input).flatMap {
+        case (`fieldNumber`, discriminant) => parseValue(input, discriminant).map(_ +: acc)
+        case (_, discriminant) => skipValue(input, discriminant).map(_ => acc)
+      } match {
+        case Left(failure) => Left(failure)
+        case Right(updated) => parseFieldReversed(input, fieldNumber, updated)
+      }
+
+  /** Moves past a value. What's in a nested message isn't checked. */
+  private def skipValue(input: ParserInput, discriminant: Discriminant): Either[ParsingFailure, Unit] =
+    discriminant match {
+      case Discriminant.Varint => input.scoped(readVarint(input)).map(_ => ())
+      case Discriminant.I64 => input.scoped(takeInputOrFail(input, 8, discriminant)).map(_ => ())
+      case Discriminant.I32 => input.scoped(takeInputOrFail(input, 4, discriminant)).map(_ => ())
+      case Discriminant.Len =>
+        parseLength(input, discriminant).flatMap(length =>
+          input.scoped(takeInputOrFail(input, length, discriminant)).map(_ => ())
+        )
+      case Discriminant.Message => takeMessage(input).map(_ => ())
+    }
+
   private def parseTag(input: ParserInput): Either[ParsingFailure, (FieldNumber, Discriminant)] =
     input.scoped(
       readVarint(input).flatMap(raw =>
@@ -198,15 +241,19 @@ object Parser {
   /** Takes the bytes of a nested message, without looking at what's in them */
   private def takeMessage(input: ParserInput): Either[ParsingFailure, ParserInput] =
     parseLength(input, Discriminant.Message).flatMap(length =>
-      input.scoped {
-        val nested = input.takeInput(length)
-        Either.cond(
-          nested.length == length,
-          nested,
-          Cause.NotEnoughBytesRemaining(length, Discriminant.Message)
-        )
-      }
+      input.scoped(takeInputOrFail(input, length, Discriminant.Message))
     )
+
+  private def takeInputOrFail(input: ParserInput, n: Int, discriminant: Discriminant)(
+    using input.Scope
+  ): Either[Cause, ParserInput] = {
+    val taken = input.takeInput(n)
+    Either.cond(
+      taken.length == n,
+      taken,
+      Cause.NotEnoughBytesRemaining(n, discriminant)
+    )
+  }
 
   private def takeOrFail(input: ParserInput, n: Int, discriminant: Discriminant)(
     using input.Scope
