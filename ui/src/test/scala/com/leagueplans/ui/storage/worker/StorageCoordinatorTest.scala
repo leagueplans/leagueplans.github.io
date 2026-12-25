@@ -4,13 +4,14 @@ import com.leagueplans.codec.Encoding
 import com.leagueplans.codec.decoding.DecodingFailure
 import com.leagueplans.codec.encoding.Encoder
 import com.leagueplans.codec.parsing.ParsingFailure
+import com.leagueplans.planformat.{PlanMetadata, SchemaVersion}
 import com.leagueplans.ui.model.common.forest.Forest.Update
 import com.leagueplans.ui.model.common.forest.{Forest, ForestResolver}
 import com.leagueplans.ui.model.plan.{Plan, Step, StepDetails}
 import com.leagueplans.ui.model.player.mode.Armageddon
 import com.leagueplans.ui.storage.ExportedPlanDecoder
 import com.leagueplans.ui.storage.model.errors.{FileSystemError, SubscriptionError, UpdateError}
-import com.leagueplans.ui.storage.model.{LamportTimestamp, PlanExport, PlanID, PlanMetadata, Rename, SchemaVersion, StepUpdates}
+import com.leagueplans.ui.storage.model.{LamportTimestamp, PlanExport, PlanID, Rename, StepUpdates}
 import com.leagueplans.ui.storage.worker.StorageProtocol.{ToClient, ToCoordinator, WireUpdate}
 import com.leagueplans.uicommon.utils.airstream.ObservableOps.flatMapConcat
 import com.leagueplans.uicommon.wrappers.locks.Locks

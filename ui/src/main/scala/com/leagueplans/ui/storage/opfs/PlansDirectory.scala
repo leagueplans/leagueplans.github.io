@@ -1,7 +1,8 @@
 package com.leagueplans.ui.storage.opfs
 
+import com.leagueplans.planformat.PlanMetadata
 import com.leagueplans.ui.model.plan.Plan
-import com.leagueplans.ui.storage.model.{PlanExport, PlanID, PlanList, PlanMetadata, Rename, StepUpdates}
+import com.leagueplans.ui.storage.model.{PlanExport, PlanID, PlanList, Rename, StepUpdates}
 import com.leagueplans.uicommon.utils.airstream.EventStreamOps.{andThen, safeSequence}
 import com.leagueplans.uicommon.wrappers.opfs.FileSystemError.*
 import com.leagueplans.uicommon.wrappers.opfs.{DirectoryHandleLike, FileSystemError}

@@ -2,7 +2,8 @@ package com.leagueplans.ui.storage.migrations
 
 import com.leagueplans.codec.Encoding
 import com.leagueplans.codec.encoding.Encoder
-import com.leagueplans.ui.storage.model.{PlanExport, SchemaVersion}
+import com.leagueplans.planformat.SchemaVersion
+import com.leagueplans.ui.storage.model.PlanExport
 
 /** Removes references to quests that no longer exist. The step itself, and its
   * description, remain.

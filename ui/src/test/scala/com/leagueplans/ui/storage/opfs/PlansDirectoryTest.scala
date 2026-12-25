@@ -1,10 +1,11 @@
 package com.leagueplans.ui.storage.opfs
 
+import com.leagueplans.planformat.{PlanMetadata, SchemaVersion}
 import com.leagueplans.ui.model.common.forest.Forest
 import com.leagueplans.ui.model.common.forest.Forest.Update
 import com.leagueplans.ui.model.plan.{Plan, Step}
 import com.leagueplans.ui.model.player.mode.{Annihilation, Armageddon}
-import com.leagueplans.ui.storage.model.{PlanID, PlanList, PlanMetadata, Rename, SchemaVersion, StepUpdates}
+import com.leagueplans.ui.storage.model.{PlanID, PlanList, Rename, StepUpdates}
 import com.leagueplans.uicommon.wrappers.opfs.FileSystemError.StorageQuotaExceeded
 import com.leagueplans.uicommon.wrappers.opfs.{FileSystemError, MockDirectoryHandle}
 import com.raquo.airstream.core.EventStream

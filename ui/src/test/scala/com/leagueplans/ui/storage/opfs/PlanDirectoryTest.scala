@@ -1,10 +1,11 @@
 package com.leagueplans.ui.storage.opfs
 
+import com.leagueplans.planformat.PlanMetadata
 import com.leagueplans.ui.model.common.forest.{Forest, ForestInterpreter, ForestResolver}
 import com.leagueplans.ui.model.common.forest.Forest.Update
 import com.leagueplans.ui.model.plan.{Plan, Step}
 import com.leagueplans.ui.model.player.mode.Armageddon
-import com.leagueplans.ui.storage.model.{PlanMetadata, Rename, StepMappings, StepUpdates}
+import com.leagueplans.ui.storage.model.{Rename, StepMappings, StepUpdates}
 import com.leagueplans.uicommon.wrappers.opfs.MockDirectoryHandle
 import com.raquo.airstream.core.EventStream
 import com.raquo.airstream.ownership.ManualOwner

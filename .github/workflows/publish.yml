@@ -49,6 +49,7 @@ jobs:
           - 'codec/shared/src/main/**'
           - 'common/js/src/main/**'
           - 'common/shared/src/main/**'
+          - 'planformat/src/main/**'
           - 'scrapeapplier/jvm/src/main/**'
           - 'scrapeapplier/shared/src/main/**'
           - 'appdatabuilder/src/main/**'
@@ -133,7 +134,7 @@ jobs:
     # Test workflow, and a regression in one of those should not hold up a release.
     - name: Test deployed modules
       if: steps.decide.outputs.build == 'true'
-      run: sbt codecJS/test commonJS/test scrapeapplierJVM/test appdatabuilder/test uicommon/test ui/test
+      run: sbt codecJS/test commonJS/test planformat/test scrapeapplierJVM/test appdatabuilder/test uicommon/test ui/test
 
     - name: Bundle javascript
       id: bundle-js

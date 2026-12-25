@@ -2,12 +2,13 @@ package com.leagueplans.ui.storage.client
 
 import com.leagueplans.codec.decoding.DecodingFailure
 import com.leagueplans.codec.parsing.ParsingFailure
+import com.leagueplans.planformat.PlanMetadata
 import com.leagueplans.ui.model.common.forest.Forest
 import com.leagueplans.ui.model.plan.Plan
 import com.leagueplans.ui.model.player.mode.Armageddon
 import com.leagueplans.ui.model.status.StatusTracker.Status
 import com.leagueplans.ui.storage.model.errors.{DeletionError, FileSystemError, SubscriptionError, UpdateError}
-import com.leagueplans.ui.storage.model.{LamportTimestamp, LoadProgress, PlanID, PlanMetadata}
+import com.leagueplans.ui.storage.model.{LamportTimestamp, LoadProgress, PlanID}
 import com.leagueplans.ui.storage.worker.StorageProtocol.{ToClient, ToCoordinator}
 import com.leagueplans.uicommon.wrappers.workers.MessagePortClient
 import com.raquo.airstream.ownership.ManualOwner

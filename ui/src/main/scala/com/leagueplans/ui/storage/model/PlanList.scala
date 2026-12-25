@@ -2,6 +2,7 @@ package com.leagueplans.ui.storage.model
 
 import com.leagueplans.codec.decoding.Decoder
 import com.leagueplans.codec.encoding.Encoder
+import com.leagueplans.planformat.PlanMetadata
 
 object PlanList {
   given Encoder[PlanList] = Encoder.derived

@@ -1,6 +1,7 @@
 package com.leagueplans.ui.dom.plans
 
-import com.leagueplans.ui.storage.model.{PlanID, PlanMetadata, SchemaVersion}
+import com.leagueplans.planformat.{PlanMetadata, SchemaVersion}
+import com.leagueplans.ui.storage.model.PlanID
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should.Matchers
 
