@@ -123,6 +123,8 @@ lazy val maprenderer =
 
 val fullLinkOutputDir = taskKey[String]("output directory for `npm run build`")
 
+val scalaJSDomVersion = "2.8.1"
+
 lazy val scalaJSSettings = List(
   scalaJSLinkerConfig ~= (
     _.withModuleKind(ModuleKind.ESModule)
@@ -153,7 +155,7 @@ lazy val uicommon =
     .settings(
       scalaJSSettings,
       libraryDependencies ++= List(
-        "org.scala-js" %%% "scalajs-dom" % "2.8.1",
+        "org.scala-js" %%% "scalajs-dom" % scalaJSDomVersion,
         ("org.scala-js" %%% "scalajs-java-securerandom" % "1.0.0").cross(CrossVersion.for3Use2_13),
         "org.scala-js" %%% "scala-js-macrotask-executor" % "1.1.1",
         "com.raquo" %%% "laminar" % "17.2.1",
@@ -164,14 +166,17 @@ lazy val uicommon =
     )
     .dependsOn(codec.js % "compile->compile;test->test")
 
-/** What identifies a saved plan, and the version of the format it's in.
+/** What identifies a saved plan, the version of the format it's in, and how its file is read.
   *
   * Apart from the app so that a server can check the plans it's sent without including the app.
   */
 lazy val planformat =
   project.in(file("planformat"))
     .enablePlugins(ScalaJSPlugin)
-    .settings(scalaJSSettings)
+    .settings(
+      scalaJSSettings,
+      libraryDependencies += "org.scala-js" %%% "scalajs-dom" % scalaJSDomVersion
+    )
     .dependsOn(codec.js % "compile->compile;test->test")
 
 val gameData = taskKey[File]("Works out the item data that the app loads, and returns the directory it's in")
