@@ -11,5 +11,8 @@ final class V4PlanMigrationTest extends PlanMigrationSpec(
     "bankers-note",
     "guardian-horn",
     "stone-tablet",
+    "clue-scroll",
+    "birthday-cake",
+    "not-meat",
     "complex"
 )
