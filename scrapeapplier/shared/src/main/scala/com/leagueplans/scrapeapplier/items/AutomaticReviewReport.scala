@@ -32,10 +32,15 @@ object AutomaticReviewReport {
       section(
         "Held back",
         if (review.changeset.failedRequests.isEmpty)
-          "These are new, but may be an item that was kept, or that couldn't be read, under a new page. They weren't added."
+          "These are new, but may be an item that was kept, that couldn't be read, or whose page was reused, under a new page. They weren't added."
         else
           "These are new, but weren't added, as some requests failed. The next scrape reports them again.",
         heldBack(review)
+      ),
+      section(
+        "Changes held back",
+        "A game ID passed from one item to another, or may have, as some requests failed. So these pages may now be for different items, and accepting that could swap items in saved plans. They were left as they were.",
+        review.heldBackChanges.map(describe)
       ),
       section(
         "Couldn't be read",
@@ -57,8 +62,11 @@ object AutomaticReviewReport {
       "## Item changes",
       "| Added | Moved | Changed | Redrawn icons | Left for a person |",
       "|---|---|---|---|---|",
-      s"| ${preview.newItems.size} | ${preview.moves.size} | ${preview.acceptedModifications} | ${preview.reimaged} | ${review.kept.size + review.heldBack.size} |"
+      s"| ${preview.newItems.size} | ${preview.moves.size} | ${preview.acceptedModifications} | ${preview.reimaged} | ${leftForPerson(review)} |"
     ).mkString("\n")
+
+  private def leftForPerson(review: AutomaticReview): Int =
+    review.kept.size + review.heldBack.size + review.heldBackChanges.size
 
   private def section(title: String, explanation: String, lines: List[String]): Option[String] =
     Option.when(lines.nonEmpty) {
@@ -71,7 +79,8 @@ object AutomaticReviewReport {
     }
 
   private def heldBack(review: AutomaticReview): List[String] = {
-    val missing = (review.kept ++ review.changeset.withheld).toMap
+    val reused = review.heldBackChanges.map(change => change.key -> change.original)
+    val missing = (review.kept ++ review.changeset.withheld ++ reused).toMap
     review.heldBack.map { held =>
       val resembles = if (held.resembles.isEmpty) "" else s", which may be ${named(held.resembles, missing)}"
       s"${link(held.key, held.item)}$resembles"
