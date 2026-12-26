@@ -5,8 +5,8 @@ import com.leagueplans.uicommon.utils.laminar.LaminarOps.onKey
 import com.leagueplans.uicommon.wrappers.floatingui.{Floating, FloatingConfig}
 import com.raquo.airstream.core.{Observer, Signal}
 import com.raquo.airstream.state.Var
-import com.raquo.laminar.api.{L, enrichSource, eventPropToProcessor}
-import org.scalajs.dom.{Element, KeyValue}
+import com.raquo.laminar.api.{L, enrichSource, eventPropToProcessor, seqToModifier}
+import org.scalajs.dom.{Element, FocusOptions, HTMLElement, KeyValue, document}
 
 import scala.scalajs.js
 import scala.scalajs.js.JSConverters.JSRichOption
@@ -15,6 +15,9 @@ import scala.scalajs.js.annotation.JSImport
 /** A card anchored to an element, such as the card that opens beside an item. One card is open
   * at a time. A card closes when Esc is pressed, when something outside it is clicked, or when
   * its anchor is removed from the page.
+  *
+  * A card opened from the keyboard takes the focus, as it's at the end of the page, so Tab would
+  * otherwise take a long way to reach it. The focus goes back to where it was once the card closes.
   */
 object Popover {
   def apply(): (L.Div, Popover) = {
@@ -140,8 +143,33 @@ final class Popover private[Popover](status: Var[Option[Popover.Open]]) {
       L.cls(Popover.Styles.card),
       Floating.anchorTo(anchor, config),
       closeOnClickOutside(anchor),
+      takeFocusFrom(anchor),
       L.documentEvents(_.onKey(KeyValue.Escape)) --> Observer[Any](_ => close())
     )
+  }
+
+  private def takeFocusFrom(anchor: Element): L.Modifier[L.HtmlElement] = {
+    val opener = document.activeElement match {
+      // Browsers only call the focus visible on a button if it got there by keyboard
+      case element: HTMLElement if anchor.contains(element) && element.matches(":focus-visible") => Some(element)
+      case _ => None
+    }
+
+    opener.map(opener =>
+      List(
+        L.tabIndex(-1),
+        L.onMountUnmountCallback[L.HtmlElement](
+          // Leaves the focus where it is if something in the card has already taken it
+          mount = ctx => js.timers.setTimeout(0)(
+            if (!ctx.thisNode.ref.contains(document.activeElement))
+              ctx.thisNode.ref.focus(new FocusOptions { preventScroll = true })
+          ): Unit,
+          // If the focus has gone somewhere else, the user has moved it
+          unmount = card =>
+            if (document.activeElement == document.body || card.ref.contains(document.activeElement)) opener.focus()
+        )
+      )
+    ).getOrElse(List.empty)
   }
 
   // Clicks on the anchor are left to the anchor, which may toggle its card
