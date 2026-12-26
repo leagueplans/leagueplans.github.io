@@ -6,6 +6,7 @@ import net.runelite.cache.region.{Region, RegionLoader}
 import net.runelite.cache.util.XteaKeyManager
 
 import java.awt.image.BufferedImage
+import java.io.IOException
 import java.lang.reflect.Method
 import scala.jdk.CollectionConverters.*
 
@@ -17,6 +18,26 @@ object RegionRenderer {
     )
     method.setAccessible(true)
     method
+  }
+
+  /** One past the highest region ID that the library loads, which is private in its RegionLoader */
+  private val regionLimit = 25287
+
+  /** Loads the regions that the library skipped, and so fails if any can't be read.
+    *
+    * When the library loads every region, it leaves out those whose data is corrupt, with nothing
+    * to tell them apart from regions that don't exist. The map would be published with holes.
+    */
+  private[maprenderer] def loadSkipped(loader: RegionLoader): Unit = {
+    val loaded = loader.getRegions.asScala.map(_.getRegionID).toSet
+    (0 until regionLimit).filterNot(loaded).foreach { id =>
+      // Null if the cache has no such region
+      try loader.loadRegionFromArchive(id): Unit
+      catch {
+        case error: IOException =>
+          throw IOException(s"Couldn't read region $id (${(id >> 8) * 64}, ${(id & 0xFF) * 64})", error)
+      }
+    }
   }
 }
 
@@ -35,6 +56,7 @@ final class RegionRenderer(store: Store) {
   dumper.setRenderLabels(false)
   dumper.setTransparency(true)
   dumper.load()
+  RegionRenderer.loadSkipped(loader)
 
   def regions: List[Region] =
     loader.getRegions.asScala.toList
