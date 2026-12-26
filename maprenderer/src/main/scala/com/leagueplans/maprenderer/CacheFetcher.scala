@@ -8,7 +8,7 @@ import java.net.URI
 import java.net.http.HttpResponse.{BodyHandler, BodySubscriber, BodySubscribers}
 import java.net.http.{HttpClient, HttpRequest}
 import java.nio.ByteBuffer
-import java.nio.file.{Files, Path}
+import java.nio.file.{Files, Path, StandardOpenOption}
 import java.time.{Duration, Instant}
 import java.util.concurrent.{ExecutionException, Flow, TimeUnit, TimeoutException}
 import java.util.zip.ZipInputStream
@@ -148,7 +148,8 @@ object CacheFetcher {
 
   /** Writes the body to the file, giving up once it passes the limit */
   private def limitedTo(file: Path, limit: Long): BodyHandler[Path] = _ => {
-    val writer = BodySubscribers.ofFile(file)
+    // Without truncating, the end of a longer file from an earlier download would be left after the body
+    val writer = BodySubscribers.ofFile(file, StandardOpenOption.CREATE, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING)
     new BodySubscriber[Path] {
       private var subscription: Flow.Subscription = scala.compiletime.uninitialized
       private var received = 0L

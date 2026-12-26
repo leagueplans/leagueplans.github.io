@@ -96,6 +96,15 @@ final class CacheFetcherTest extends AnyFreeSpec with Matchers {
           }
         }
 
+      "replaces a longer file left by an earlier download" in
+        TempDirectory("download") { into =>
+          Files.writeString(into.resolve("caches.json"), "a longer listing")
+          serving(200 -> "listing") { uri =>
+            CacheFetcher.download(client, uri, into.resolve("caches.json"), limit = 100, Duration.ZERO)
+            Files.readString(into.resolve("caches.json")) shouldBe "listing"
+          }
+        }
+
       "retries after a server error" in
         TempDirectory("download") { into =>
           serving(503 -> "", 429 -> "", 200 -> "listing") { uri =>
