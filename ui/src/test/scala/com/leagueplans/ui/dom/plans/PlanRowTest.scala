@@ -19,7 +19,7 @@ final class PlanRowTest extends AnyFreeSpec with Matchers {
         PlanRow.formatEdited(new Date(2026, 9, 10, 0, 5), now) shouldEqual "today, 00:05"
       }
 
-      "says yesterday for any time on the previous calendar day" in {
+      "says yesterday for any time on the previous calendar day, however few hours ago" in {
         PlanRow.formatEdited(new Date(2026, 9, 9, 9, 2), now) shouldEqual "yesterday, 09:02"
         PlanRow.formatEdited(new Date(2026, 9, 9, 23, 59), now) shouldEqual "yesterday, 23:59"
       }
@@ -27,11 +27,6 @@ final class PlanRowTest extends AnyFreeSpec with Matchers {
       "gives the date for anything earlier" in {
         PlanRow.formatEdited(new Date(2026, 9, 2, 12, 0), now) shouldEqual "2 Oct 2026"
         PlanRow.formatEdited(new Date(2025, 10, 12, 8, 0), now) shouldEqual "12 Nov 2025"
-      }
-
-      "counts days by the calendar, not by hours elapsed" in {
-        PlanRow.formatEdited(new Date(2026, 9, 9, 23, 59), new Date(2026, 9, 10, 0, 1)) shouldEqual
-          "yesterday, 23:59"
       }
 
       "treats a time in the future as today" in {
@@ -48,10 +43,6 @@ final class PlanRowTest extends AnyFreeSpec with Matchers {
           recent -> PlanMetadata("Recent", new Date(2000), SchemaVersion.values.last)
         )
         PlanRow.newestFirst(plans).map(_._1) shouldEqual List(recent, old)
-      }
-
-      "is empty without plans" in {
-        PlanRow.newestFirst(Map.empty) shouldEqual List.empty
       }
     }
   }

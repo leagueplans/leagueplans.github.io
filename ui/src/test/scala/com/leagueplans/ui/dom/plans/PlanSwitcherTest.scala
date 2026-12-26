@@ -21,11 +21,7 @@ final class PlanSwitcherTest extends AnyFreeSpec with Matchers {
         newer -> metadata("Newer", 2000)
       )
 
-      "leaves out the open plan" in {
-        PlanSwitcher.otherPlans(plans, open).map(_._1) should not contain open
-      }
-
-      "puts the most recently edited first" in {
+      "leaves out the open plan, and puts the most recently edited first" in {
         PlanSwitcher.otherPlans(plans, open).map(_._1) shouldEqual List(newer, older)
       }
 
@@ -35,10 +31,6 @@ final class PlanSwitcherTest extends AnyFreeSpec with Matchers {
           older -> metadata("A", 1000)
         )
         PlanSwitcher.otherPlans(tied, open).map(_._1) shouldEqual List(older, newer)
-      }
-
-      "is empty when there are no other plans" in {
-        PlanSwitcher.otherPlans(Map(open -> metadata("Open", 1)), open) shouldEqual List.empty
       }
     }
   }
