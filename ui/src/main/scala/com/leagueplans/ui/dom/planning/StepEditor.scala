@@ -8,7 +8,8 @@ import com.leagueplans.ui.model.plan.merge.StepEffects
 import com.leagueplans.ui.model.plan.{Effect, EffectList, Requirement, Step}
 import com.leagueplans.ui.model.player.{FocusContext, Player}
 import com.raquo.airstream.core.{Observer, Signal}
-import com.raquo.laminar.api.{L, enrichSource}
+import com.raquo.airstream.ownership.Owner
+import com.raquo.laminar.api.L
 
 /** Changes the effects and requirements of the plan's steps, keeping each step's effects merged.
   *
@@ -22,8 +23,11 @@ final class StepEditor(forester: Forester[Step.ID, Step], focusContext: FocusCon
 
   /** Keeps the player before the focused step up to date. Bind it to the page. */
   val binder: L.Modifier[L.HtmlElement] =
-    Signal.combine(focusContext.focusID, focusContext.playerBeforeFocusIfCurrent).map(_.zip(_)) -->
-      (settled => settledPlayerBefore = settled)
+    L.onMountCallback(context => trackPlayerBefore(using context.owner))
+
+  private[planning] def trackPlayerBefore(using Owner): Unit =
+    Signal.combine(focusContext.focusID, focusContext.playerBeforeFocusIfCurrent).map(_.zip(_))
+      .foreach(settled => settledPlayerBefore = settled): Unit
 
   private def playerBefore(step: Step.ID): Option[Player] =
     settledPlayerBefore.collect { case (`step`, player) => player }
