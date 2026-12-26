@@ -35,8 +35,14 @@ final class Clipboard[T : {Decoder, Encoder}](
   private val transferType =
     s"web application/$contentType-encoded"
 
-  def isSupported: Boolean =
-    ClipboardItem.supports(transferType)
+  /** Browsers that can store plans don't all have `ClipboardItem`, or a way to ask what it
+    * supports, so both are looked for before they're used */
+  def isSupported: Boolean = {
+    val item = js.Dynamic.global.globalThis.ClipboardItem
+    js.typeOf(item) == "function" &&
+      js.typeOf(item.supports) == "function" &&
+      ClipboardItem.supports(transferType)
+  }
 
   def write(data: T): js.Promise[Unit] = {
     val byteBuffer = data.encoded.getBytes.toTypedArray
