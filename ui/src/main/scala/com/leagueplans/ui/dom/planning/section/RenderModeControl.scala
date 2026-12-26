@@ -34,15 +34,7 @@ object RenderModeControl {
         )
       ).distinct
 
-    val afterAllRepsLabel =
-      shape.map(shape =>
-        if (shape.repeats)
-          Some("After the last time")
-        else if (shape.hasSubsteps)
-          Some("After its substeps")
-        else
-          None
-      ).distinct
+    val afterAllRepsLabel = shape.map(labelAfterAllReps).distinct
 
     L.div(
       L.cls(Styles.control),
@@ -63,10 +55,7 @@ object RenderModeControl {
           renderOption(_, _, _, _, afterAllRepsLabel, shape, tooltip)
         )
       ),
-      afterAllRepsLabel --> renderMode.updater[Option[String]]((mode, label) =>
-        if (label.isEmpty && mode == RenderMode.AfterAllReps)
-          RenderMode.AfterEffects else mode
-      )
+      afterAllRepsLabel --> renderMode.updater[Option[String]](available)
     )
   }
 
@@ -120,10 +109,22 @@ object RenderModeControl {
     *
     * @param repeats whether the step runs more than once, because it repeats or is in a loop
     */
-  private final case class Shape(repeats: Boolean, hasSubsteps: Boolean)
+  private[section] final case class Shape(repeats: Boolean, hasSubsteps: Boolean)
+
+  /** The name of the option for the player after all reps, which a step that plays its own part once
+    * and nothing else doesn't have */
+  private[section] def labelAfterAllReps(shape: Shape): Option[String] =
+    if (shape.repeats) Some("After the last time")
+    else if (shape.hasSubsteps) Some("After its substeps")
+    else None
+
+  /** The mode to show in place of one that the focused step doesn't have */
+  private[section] def available(mode: RenderMode, afterAllRepsLabel: Option[String]): RenderMode =
+    if (afterAllRepsLabel.isEmpty && mode == RenderMode.AfterAllReps) RenderMode.AfterEffects
+    else mode
 
   /** Each tooltip only mentions the substeps and repetitions the step has */
-  private def modeTooltip(mode: RenderMode, shape: Shape): String =
+  private[section] def modeTooltip(mode: RenderMode, shape: Shape): String =
     (mode, shape.repeats, shape.hasSubsteps) match {
       case (RenderMode.Before, _, _) =>
         "Your character just before this step"
