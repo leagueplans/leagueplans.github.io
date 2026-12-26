@@ -162,7 +162,7 @@ object StopConditions {
       case SkillReaches(skill, ExpTarget.AtLevel(level), _) =>
         s"$skill reaches level $level"
       case SkillReaches(skill, ExpTarget.AtExp(exp), _) =>
-        s"$skill reaches ${(exp.raw / 10).withCommas} xp"
+        s"$skill reaches ${exp.display} xp"
       case ItemCount(item, where, forms, comparison, quantity, _) =>
         val amount = s"${describe(comparison)} ${quantity.withCommas} ${name(item, forms, items)}"
         where match {
@@ -186,7 +186,7 @@ object StopConditions {
       case SkillReaches(skill, ExpTarget.AtLevel(level), _) =>
         s"$skill is already level $level"
       case SkillReaches(skill, ExpTarget.AtExp(exp), _) =>
-        s"$skill already has ${(exp.raw / 10).withCommas} xp"
+        s"$skill already has ${exp.display} xp"
       case ItemCount(item, ItemLocation.Inventory, forms, Comparison.AtMost, 0, _) =>
         s"${name(item, forms, items)} has already run out"
       case ItemCount(item, where, forms, Comparison.AtMost, 0, _) =>
@@ -214,7 +214,7 @@ object StopConditions {
       case SkillReaches(skill, ExpTarget.AtLevel(level), _) =>
         s"$skill closer to level $level"
       case SkillReaches(skill, ExpTarget.AtExp(exp), _) =>
-        s"$skill closer to ${(exp.raw / 10).withCommas} xp"
+        s"$skill closer to ${exp.display} xp"
       case ItemCount(item, where, forms, _, quantity, _) =>
         s"${name(item, forms, items)} ${describe(where)} closer to ${quantity.withCommas}"
       case FreeInventorySlots(Comparison.AtMost, 0, _) =>
@@ -233,7 +233,7 @@ object StopConditions {
       case SkillReaches(skill, ExpTarget.AtLevel(level), _) =>
         s"$skill passes level $level"
       case SkillReaches(skill, ExpTarget.AtExp(exp), _) =>
-        s"$skill passes ${(exp.raw / 10).withCommas} xp"
+        s"$skill passes ${exp.display} xp"
       case ItemCount(item, ItemLocation.Inventory, forms, Comparison.AtMost, 0, _) =>
         s"${name(item, forms, items)} runs out"
       case ItemCount(item, where, forms, Comparison.AtMost, 0, _) =>

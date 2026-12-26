@@ -26,6 +26,10 @@ final class ConditionFieldsTest extends AnyFreeSpec with Matchers {
       ConditionFields.parse(level, "120") shouldBe Left("Type a level from 1 to 99")
     }
 
+    "show the xp that was typed, decimal included" in {
+      ConditionFields.parse(xp, "1,237.5").map(ConditionFields.text) shouldBe Right("1237.5")
+    }
+
     "read xp with thousands separators" in {
       ConditionFields.parse(xp, "13,034,431") shouldBe Right(xp.copy(target = ExpTarget.AtExp(Exp(13034431))))
     }
