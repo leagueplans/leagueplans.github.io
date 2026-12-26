@@ -57,7 +57,7 @@ final class AutomaticReviewReportTest extends AnyFreeSpec with Matchers {
           |- [Spade](https://oldschool.runescape.wiki/w/Spade)
           |
           |### Held back (1)
-          |These are new, but may be an item that was kept, or that couldn't be read, under a new page. They weren't added.
+          |These are new, but may be an item that was kept, that couldn't be read, or whose page was reused, under a new page. They weren't added.
           |
           |- [Spade](https://oldschool.runescape.wiki/w/Spade), which may be [Spade](https://oldschool.runescape.wiki/w/Spade)
           |
@@ -116,6 +116,24 @@ final class AutomaticReviewReportTest extends AnyFreeSpec with Matchers {
         "- [Wooden pail](https://oldschool.runescape.wiki/w/Wooden_pail), which may be " +
           "[Bucket](https://oldschool.runescape.wiki/w/Bucket)\n"
       )
+    }
+
+    "lists the changes that were held back because a page was reused, apart from the accepted ones" in {
+      val result =
+        report(
+          ItemChangeset.empty.copy(
+            added = List(key(20) -> item("Bucket", Some(100))),
+            modified =
+              List(ItemChangeset.Modified(key(1), item("Bucket", Some(100)), item("Bucket", Some(300))))
+          )
+        )
+
+      result should include("| 0 | 0 | 0 | 0 | 2 |")
+      result should include("### Held back (1)")
+      result should include(", which may be [Bucket](https://oldschool.runescape.wiki/w/Bucket)\n")
+      result should include("### Changes held back (1)")
+      result should include("- [Bucket](https://oldschool.runescape.wiki/w/Bucket): game ID `100` → `300`\n")
+      result should not include "### Changed"
     }
 
     "says that nothing was applied when there were problems" in {

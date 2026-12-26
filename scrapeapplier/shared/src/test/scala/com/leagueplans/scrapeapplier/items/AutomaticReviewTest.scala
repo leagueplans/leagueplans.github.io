@@ -3,6 +3,7 @@ package com.leagueplans.scrapeapplier.items
 import cats.data.NonEmptyList
 import com.leagueplans.common.model.{InfoboxKey, Item, ItemChangeset, ItemData}
 import com.leagueplans.scrapeapplier.items.ReviewDecisions.Removal
+import org.scalatest.Assertion
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -38,7 +39,7 @@ final class AutomaticReviewTest extends AnyFreeSpec with Matchers {
           )
 
         AutomaticReview.from(changeset, baseline) shouldBe
-          AutomaticReview(changeset, ReviewDecisions(Map.empty, Set.empty), List.empty, List.empty)
+          AutomaticReview(changeset, ReviewDecisions(Map.empty, Set.empty), List.empty, List.empty, List.empty)
       }
     }
 
@@ -50,6 +51,7 @@ final class AutomaticReviewTest extends AnyFreeSpec with Matchers {
           AutomaticReview(
             changeset,
             ReviewDecisions(Map(bucket._1 -> Some(Removal.MovedTo(renamedBucket._1))), Set.empty),
+            List.empty,
             List.empty,
             List.empty
           )
@@ -182,6 +184,127 @@ final class AutomaticReviewTest extends AnyFreeSpec with Matchers {
           ItemChangeset.empty.copy(added = List(renamedBucket, other), removed = List(bucket))
 
         AutomaticReview.from(changeset, baseline).heldBack shouldBe empty
+      }
+    }
+
+    "when a game ID passes from one item to another" - {
+      val chisel = item("Chisel", Some(300))
+      val bucketBecomesChisel = ItemChangeset.Modified(bucket._1, bucket._2, chisel)
+
+      "holds back a change to a page that was reused, and the new page for its old item" in {
+        val changeset = ItemChangeset.empty.copy(added = List(renamedBucket), modified = List(bucketBecomesChisel))
+
+        val review = AutomaticReview.from(changeset, baseline)
+
+        review.heldBack shouldBe
+          List(AutomaticReview.HeldBack(renamedBucket._1, renamedBucket._2, List(bucket._1)))
+        review.heldBackChanges shouldBe List(bucketBecomesChisel)
+        review.changeset shouldBe ItemChangeset.empty
+        review.remaining shouldBe changeset
+      }
+
+      "holds back both changes when two pages swap items" in {
+        val changeset =
+          ItemChangeset.empty.copy(modified =
+            List(
+              ItemChangeset.Modified(bucket._1, bucket._2, spade._2),
+              ItemChangeset.Modified(spade._1, spade._2, bucket._2)
+            )
+          )
+
+        AutomaticReview.from(changeset, baseline).remaining shouldBe changeset
+      }
+
+      // If only the first change were held back, both pages would have the bucket's game ID by the
+      // next scrape. Nothing would seem to have taken it, and the first change would be accepted.
+      "holds back the change to the item that took it, though nothing took that item's own" in {
+        val changeset =
+          ItemChangeset.empty.copy(modified =
+            List(bucketBecomesChisel, ItemChangeset.Modified(spade._1, spade._2, bucket._2))
+          )
+
+        AutomaticReview.from(changeset, baseline).remaining shouldBe changeset
+      }
+
+      "holds back a change that takes it from an item that was removed" in {
+        val changeset =
+          ItemChangeset.empty.copy(
+            removed = List(bucket),
+            modified = List(ItemChangeset.Modified(spade._1, spade._2, bucket._2))
+          )
+
+        AutomaticReview.from(changeset, baseline).remaining shouldBe changeset
+      }
+
+      "holds back a change that takes it from an item whose page couldn't be read" in {
+        val changeset =
+          ItemChangeset.empty.copy(
+            modified = List(ItemChangeset.Modified(bucket._1, bucket._2, spade._2)),
+            withheld = List(spade)
+          )
+
+        AutomaticReview.from(changeset, baseline).remaining shouldBe changeset
+      }
+
+      "holds back a change after a failed request, as the page that took it may not have been fetched" in {
+        val changeset =
+          ItemChangeset.empty.copy(
+            modified = List(bucketBecomesChisel),
+            failedRequests = List("GET https://example.com")
+          )
+
+        AutomaticReview.from(changeset, baseline).remaining shouldBe changeset
+      }
+
+      "takes no removal to be a page move, if an item that stayed had the same game ID before" in {
+        val another = key(3) -> item("Metal pail for coal", Some(100))
+        val changeset =
+          ItemChangeset.empty.copy(
+            added = List(renamedBucket),
+            removed = List(another),
+            modified = List(bucketBecomesChisel)
+          )
+
+        AutomaticReview.from(changeset, baseline :+ another).remaining shouldBe changeset
+      }
+    }
+
+    "accepts a change of game ID" - {
+      def accepts(changeset: ItemChangeset, baseline: Vector[(InfoboxKey, ItemData)] = baseline): Assertion = {
+        val review = AutomaticReview.from(changeset, baseline)
+        review.heldBackChanges shouldBe empty
+        review.changeset.modified shouldBe changeset.modified
+      }
+
+      val corrected = ItemChangeset.Modified(bucket._1, bucket._2, item("Bucket", Some(101)))
+
+      "when no other item has the old one" in {
+        accepts(ItemChangeset.empty.copy(added = List(key(10) -> item("Chisel", Some(300))), modified = List(corrected)))
+      }
+
+      "when the only other item with the old one already had it" in {
+        val another = key(3) -> item("Metal pail for coal", Some(100))
+        accepts(
+          ItemChangeset.empty.copy(modified =
+            List(corrected, ItemChangeset.Modified(another._1, another._2, item("Coal pail", Some(100))))
+          ),
+          baseline :+ another
+        )
+      }
+
+      "when it's to or from having none" in {
+        val rake = key(3) -> item("Rake")
+        accepts(
+          ItemChangeset.empty.copy(
+            added = List(key(10) -> item("Chisel")),
+            modified =
+              List(
+                ItemChangeset.Modified(bucket._1, bucket._2, item("Bucket")),
+                ItemChangeset.Modified(rake._1, rake._2, item("Rake", Some(400)))
+              )
+          ),
+          baseline :+ rake
+        )
       }
     }
 
