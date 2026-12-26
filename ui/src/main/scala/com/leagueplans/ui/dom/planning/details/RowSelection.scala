@@ -17,6 +17,20 @@ object RowSelection {
   enum Command {
     case Delete, EditAmount
   }
+
+  /** Where a row has gone after its list changed, such as by being reordered or by another tab.
+    * Equal rows are told apart by how many come before them.
+    *
+    * @return nothing if the row is no longer in the list, as when it's dragged to another step
+    */
+  def follow[T](index: Int, before: List[T], after: List[T]): Option[Int] = {
+    def editedInPlace = before.size == after.size && before.lazyZip(after).count(_ != _) == 1
+
+    before.lift(index).flatMap(row =>
+      if (editedInPlace) Some(index)
+      else after.indices.filter(after(_) == row).lift(before.take(index).count(_ == row))
+    )
+  }
 }
 
 /** The effect or requirement row selected in the step details. While a row is selected, the
