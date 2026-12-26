@@ -13,7 +13,7 @@ import com.leagueplans.ui.projection.model.{LoopRun, Projection, StepError, Step
 import com.leagueplans.ui.projection.worker.ProjectionProtocol.{Inbound, Outbound}
 import com.leagueplans.uicommon.wrappers.workers.MessagePortClient
 import com.raquo.airstream.ownership.ManualOwner
-import com.raquo.airstream.state.{StrictSignal, Var}
+import com.raquo.airstream.state.{StrictSignal, Val, Var}
 import org.scalatest.Assertion
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should.Matchers
@@ -71,7 +71,8 @@ final class ProjectionClientTest extends AnyFreeSpec with Matchers {
       lastSentID = 0L,
       lastReceivedProjectionID = None,
       lastReceivedErrorID = None,
-      lastSettledErrorDetectionStatus = Status.Idle
+      lastSettledErrorDetectionStatus = Status.Idle,
+      scriptMissing = Val(false)
     )
     Using(new ManualOwner)(owner => f(client, port, Shown(client)(using owner))(using owner))(using _.killSubscriptions()).get
   }
