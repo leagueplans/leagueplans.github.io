@@ -27,7 +27,7 @@
 }
 
 .box:focus-visible {
-  outline: 1px solid var(--navy-accent);
+  outline: var(--focus-ring);
   outline-offset: 1px;
 }
 
@@ -91,9 +91,8 @@
 }
 
 .number:focus {
-  border-color: var(--navy-accent);
-  box-shadow: 0 0 0 1px var(--navy-accent);
-  outline: none;
+  outline: var(--focus-ring);
+  outline-offset: 0;
 }
 
 .number[aria-invalid="true"] {

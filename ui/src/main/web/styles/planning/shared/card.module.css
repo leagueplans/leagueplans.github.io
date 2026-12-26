@@ -206,7 +206,8 @@
 }
 
 .number:focus-visible {
-  outline: 1px solid var(--navy-accent);
+  outline: var(--focus-ring);
+  outline-offset: 0;
 }
 
 /* The quick values beside it do the stepping, so the browser's spinner only adds clutter */

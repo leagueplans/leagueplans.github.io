@@ -34,7 +34,7 @@
   --select-open-background: #5a4f40;
   --select-open-text: orange;
   --select-focus-border: orange;
-  --select-focus-ring: none;
+  --select-focus-outline: var(--focus-ring-brown);
   --select-list-background: #252019;
   --select-list-border: #61553e;
   --select-option-text: #e4dacb;
