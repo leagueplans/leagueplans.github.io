@@ -27,7 +27,7 @@
 .feedback {
   font-size: 0.8rem;
   font-weight: bold;
-  text-wrap-mode: nowrap;
+  white-space: nowrap;
 }
 
 .discordIcon {
