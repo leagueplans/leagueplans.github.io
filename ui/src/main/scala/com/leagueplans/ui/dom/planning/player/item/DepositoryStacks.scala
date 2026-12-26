@@ -34,9 +34,7 @@ object DepositoryStacks {
     layout: Layout,
     toElement: ItemStack => L.Modifier[L.HtmlElement]
   ): ReactiveHtmlElement[OList] =
-    StackList(Signal.combine(stacks, capacity).map((stacks, capacity) =>
-      StackRun.listFrom(stacks, index = 0).takeWhile((_, index) => index < capacity).toList
-    ), toElement).amend(
+    StackList(Signal.combine(stacks, capacity).map(listWithin), toElement).amend(
       L.cls(Styles.stacks),
       gridTemplate(layout)
     )
@@ -51,9 +49,7 @@ object DepositoryStacks {
     layout: Layout,
     toElement: ItemStack => L.Modifier[L.HtmlElement]
   ): Signal[Option[L.Div]] = {
-    val extras = Signal.combine(stacks, capacity).map((stacks, capacity) =>
-      StackRun.listFrom(stacks, index = capacity).take(renderLimit).toList
-    )
+    val extras = Signal.combine(stacks, capacity).map(listBeyond(_, _, renderLimit))
     val count = Signal.combine(stacks, capacity).map(StackRun.countFrom(_, _))
 
     extras.map(_.nonEmpty).distinct.map(isOver =>
@@ -75,6 +71,14 @@ object DepositoryStacks {
       )
     )
   }
+
+  // The page draws a row for each of these, so there can only be so many, whatever the plan holds
+
+  private[item] def listWithin(stacks: List[StackRun], capacity: Int): List[(ItemStack, Long)] =
+    StackRun.listFrom(stacks, index = 0).takeWhile((_, index) => index < capacity).toList
+
+  private[item] def listBeyond(stacks: List[StackRun], capacity: Int, renderLimit: Int): List[(ItemStack, Long)] =
+    StackRun.listFrom(stacks, index = capacity).take(renderLimit).toList
 
   @js.native @JSImport("/styles/planning/player/item/depositoryStacks.module.css", JSImport.Default)
   private object Styles extends js.Object {
