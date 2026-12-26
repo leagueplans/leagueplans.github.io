@@ -36,6 +36,6 @@
   display: block;
   width: max-content;
   max-width: 320px;
-  white-space-collapse: preserve-breaks;
+  white-space: pre-line;
   overflow-wrap: anywhere;
 }

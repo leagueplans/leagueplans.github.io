@@ -64,6 +64,6 @@
 
 .label {
   grid-column: 2;
-  text-wrap-mode: nowrap;
+  white-space: nowrap;
   font-size: 0.8rem;
 }
