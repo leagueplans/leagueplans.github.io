@@ -16,7 +16,10 @@ object HeightMask {
         case (InvertibleAnimationController.Status.Closed, _, _) => Styles.maskClosed
         case (_: InvertibleAnimationController.Status.Animating, _, _) => Styles.maskAnimating
       },
-      L.height.maybe(Option.when(controller.isClosed)(L.style.px(0))),
+      L.height <-- controller.statusSignal.map {
+        case InvertibleAnimationController.Status.Closed => L.style.px(0)
+        case _ => ""
+      },
       content,
       controller(
         open(_, getHeight(content)),
@@ -36,8 +39,9 @@ object HeightMask {
       new KeyframeAnimationOptions {
         duration = animationDuration.toMillis.toDouble
         easing = "ease-in-out"
-        fill = FillMode.forwards
+        fill = FillMode.both
       },
+      List(KeyframeProperty.height(L.style.px(0)), KeyframeProperty.opacity(0)),
       List(KeyframeProperty.height(contentHeight), KeyframeProperty.opacity(1), KeyframeProperty.offset(1)),
       List(KeyframeProperty.height("auto"))
     )
@@ -47,9 +51,9 @@ object HeightMask {
       new KeyframeAnimationOptions {
         duration = animationDuration.toMillis.toDouble
         easing = "ease-in-out"
-        fill = FillMode.forwards
+        fill = FillMode.both
       },
-      List(KeyframeProperty.height(contentHeight), KeyframeProperty.offset(0)),
+      List(KeyframeProperty.height(contentHeight), KeyframeProperty.opacity(1), KeyframeProperty.offset(0)),
       List(KeyframeProperty.height(L.style.px(0)), KeyframeProperty.opacity(0))
     )
 
