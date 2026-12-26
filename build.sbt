@@ -215,7 +215,7 @@ lazy val taskimporter =
   project.in(file("taskimporter"))
     .enablePlugins(ScalaJSPlugin)
     .settings(scalaJSSettings, viteSettings)
-    .dependsOn(common.js, uicommon)
+    .dependsOn(codec.js % "test->test", common.js, uicommon)
 
 /** A tool for reviewing what a scrape changed before any of it reaches the app. */
 lazy val scrapereviewer =
