@@ -14,7 +14,7 @@ object TaskImporter {
 
     L.div(
       uploader.amend(L.cls(Styles.uploader)),
-      L.child <-- inputTasksSignal.map { (existingTasks, newTasks) =>
+      L.child.maybe <-- inputTasksSignal.map(_.map { (existingTasks, newTasks) =>
         val (stateBinder, stateSignal) = StateTracker(existingTasks, newTasks, decisionStream.events)
         L.div(
           stateBinder,
@@ -29,9 +29,9 @@ object TaskImporter {
           },
           Downloader(stateSignal).amend(L.cls(Styles.downloader))
         )
-      },
+      }),
       decisionStream --> (println(_)),
-      inputTasksSignal --> ((existingTasks, newTasks) =>
+      inputTasksSignal.changes.collectSome --> ((existingTasks, newTasks) =>
         TaskMerger.mergeExact(existingTasks, newTasks).foreach(decisionStream.writer.onNext)
       )
     )
