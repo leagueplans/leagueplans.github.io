@@ -1,5 +1,6 @@
 package com.leagueplans.ui.dom.planning.details.repeat
 
+import com.leagueplans.uicommon.dom.OnLeave
 import com.leagueplans.uicommon.dom.form.SelectOnClick
 import com.leagueplans.uicommon.utils.dom.InputMethod
 import com.raquo.airstream.core.{Observer, Signal}
@@ -65,10 +66,8 @@ final class NumberField[T](
         }
       },
       L.onFocus --> (_ => focused = true),
-      L.onBlur --> { _ =>
-        focused = false
-        commit(enter = false)
-      },
+      L.onBlur --> (_ => focused = false),
+      OnLeave(() => commit(enter = false)),
       L.onMountCallback[L.Input](ctx => if (autofocus) ctx.thisNode.ref.focus())
     )
 

@@ -66,7 +66,8 @@ object ConditionRow {
         L.cls(Styles.check),
         L.input(
           L.typ("checkbox"),
-          L.checked <-- leaf.map(stopsBefore),
+          // Distinct, as a number saved by the click that ticks the box would otherwise put the tick back
+          L.checked <-- leaf.map(stopsBefore).distinct,
           L.onChange.mapToChecked --> (checked => change(withStopBefore(_, checked)))
         ),
         "Stop before passing"
