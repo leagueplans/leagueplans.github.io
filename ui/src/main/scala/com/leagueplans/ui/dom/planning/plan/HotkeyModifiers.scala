@@ -34,7 +34,7 @@ object HotkeyModifiers {
   /** D shows or hides the step details */
   def detailsToggle(enabled: Signal[Boolean], toggle: () => Unit): Binder.Base =
     singleKeyPresses(enabled)
-      .filter(_.key.toLowerCase == "d") --> (_ => toggle())
+      .filter(ShortcutKey(_) == "d") --> (_ => toggle())
 
   private def keyDowns(enabled: Signal[Boolean]): EventStream[KeyboardEvent] =
     L.documentEvents(_.onKeyDown).compose(whileEnabled(enabled))
@@ -63,7 +63,7 @@ object HotkeyModifiers {
       .filter(_ => stepClipboard.isSupported)
       .compose(_.withCurrentValueOf(focusSignal)) --> {
         case (event, Some(step)) =>
-          val maybeAction = event.key.toLowerCase match {
+          val maybeAction = ShortcutKey(event) match {
             // Leave copying and cutting to the browser if the user has selected some text
             case "c" if !hasTextSelection => Some(stepClipboard.copy)
             case "x" if !hasTextSelection => Some(stepClipboard.cut)
@@ -126,12 +126,12 @@ object HotkeyModifiers {
   ): Binder.Base =
     singleKeyPresses(enabled)
       .compose(_.withCurrentValueOf(focusSignal)) --> { (event, focus) =>
-        (event.key, focus) match {
-          case ("n" | "N", focus) =>
+        (ShortcutKey(event), focus) match {
+          case ("n", focus) =>
             // The text box takes the focus straight away, so the letter would be typed into it
             event.preventDefault()
             newStepDraft.open(focus)
-          case ("e" | "E", Some(step)) =>
+          case ("e", Some(step)) =>
             event.preventDefault()
             editDescription(step)
           case (KeyValue.Delete | KeyValue.Backspace, _) if rowSelection.send(RowSelection.Command.Delete) => ()
@@ -160,7 +160,7 @@ object HotkeyModifiers {
     keyDowns(enabled)
       .filterNot(shouldIgnore)
       .filter(event => (event.ctrlKey || event.metaKey) && !event.altKey) --> { event =>
-        (event.key.toLowerCase, event.shiftKey) match {
+        (ShortcutKey(event), event.shiftKey) match {
           case ("z", false) =>
             event.preventDefault()
             controller.undo()
