@@ -269,6 +269,6 @@ private[dom] object ReviewScreen {
   }
 
   private def describe(resolution: OutputResolver.Resolution): String =
-    s"Applied: ${resolution.items.size} items written. This changeset is now marked as applied; " +
+    s"Applied: ${resolution.baseline.size} items written. This changeset is now marked as applied; " +
       "run a new scrape to review anything further."
 }

@@ -33,6 +33,7 @@ lazy val root =
       codec.jvm, codec.js,
       common.jvm, common.js,
       scrapeapplier.jvm, scrapeapplier.js,
+      appdatabuilder,
       scraper,
       maprenderer,
       uicommon,
@@ -72,10 +73,14 @@ lazy val common =
 lazy val scrapeapplier =
   crossProject(JVMPlatform, JSPlatform).in(file("scrapeapplier"))
     .dependsOn(common % "compile->compile;test->test")
-    .jvmSettings(
-      // What `run` starts. The app's build runs AppDataBuilder, in the same place, for `gameData`.
-      Compile / mainClass := Some("com.leagueplans.scrapeapplier.items.Main")
-    )
+
+/** Turns the accepted data into the files that the app loads, once it's been checked.
+  *
+  * Runs as part of the app's build: see `gameData`. Nothing in it reaches the app's bundle.
+  */
+lazy val appdatabuilder =
+  project.in(file("appdatabuilder"))
+    .dependsOn(scrapeapplier.jvm % "compile->compile;test->test")
 
 val logbackVersion = "1.6.4"
 val zioVersion = "2.1.26"
@@ -170,14 +175,14 @@ lazy val gameDataSettings = List(
     val log = streams.value.log
     val checkout = GameData.find((LocalRootProject / baseDirectory).value)
     val output = target.value / "game-data"
-    val classpath = (scrapeapplier.jvm / Runtime / fullClasspath).value.files
-    val runner = (scrapeapplier.jvm / Compile / run / Keys.runner).value
+    val classpath = (appdatabuilder / Runtime / fullClasspath).value.files
+    val runner = (appdatabuilder / Compile / run / Keys.runner).value
 
     val build =
       FileFunction.cached(streams.value.cacheDirectory, FilesInfo.hash) { _ =>
         runner
           .run(
-            "com.leagueplans.scrapeapplier.items.AppDataBuilder",
+            "com.leagueplans.appdatabuilder.AppDataBuilder",
             classpath,
             List(checkout.directory.getPath, output.getPath),
             log

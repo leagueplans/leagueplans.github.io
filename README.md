@@ -16,7 +16,8 @@ Only `ui`, and the projects it's built from, reach the site. The rest are tools 
 | [`codec`](codec/README.md) | The binary format that plans are saved in |
 | [`scraper`](scraper) | Reads items, league tasks, and skill icons from the [Old School RuneScape Wiki](https://oldschool.runescape.wiki) |
 | [`scrapereviewer`](scrapereviewer) | A page for reviewing what an item scrape changed, before any of it reaches the app |
-| [`scrapeapplier`](scrapeapplier) | Works out what accepting those changes does to the items and their IDs, and turns the accepted items into the files that the app loads |
+| [`scrapeapplier`](scrapeapplier) | Works out what accepting those changes does to the items and their IDs |
+| [`appdatabuilder`](appdatabuilder) | Turns the accepted items into the files that the app loads, as part of building it |
 | [`taskimporter`](taskimporter) | A page for merging a new league's tasks into the app's |
 | [`maprenderer`](maprenderer/README.md) | Renders map images from the game's cache, for the [map-tiles](https://github.com/leagueplans/map-tiles) repository |
 
