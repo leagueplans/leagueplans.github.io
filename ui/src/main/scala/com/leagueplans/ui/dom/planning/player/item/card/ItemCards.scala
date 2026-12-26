@@ -6,10 +6,11 @@ import com.leagueplans.ui.dom.planning.player.item.ItemActionRunner
 import com.leagueplans.ui.model.plan.Requirement
 import com.leagueplans.ui.model.player.item.Depository.Kind
 import com.leagueplans.ui.model.player.item.ItemActions.Holding
-import com.leagueplans.ui.model.player.item.ItemTransfer
+import com.leagueplans.ui.model.player.item.{ItemStack, ItemTransfer}
 import com.leagueplans.ui.model.player.Cache
 import com.leagueplans.uicommon.dom.{Popover, Tooltip}
 import com.leagueplans.uicommon.utils.laminar.EventProcessorOps.handled
+import com.leagueplans.uicommon.utils.scala.IntOps.withCommas
 import com.raquo.airstream.core.{Observer, Signal}
 import com.raquo.airstream.state.StrictSignal
 import com.raquo.laminar.api.{L, eventPropToProcessor, seqToModifier}
@@ -34,12 +35,13 @@ final class ItemCards(
   boundary: () => Option[Element]
 ) {
   /** Clicking the stack, or right-clicking it, opens its card. Clicking it again closes it. */
-  def trigger(holding: Holding): L.Modifier[L.HtmlElement] =
+  def trigger(stack: ItemStack, place: Kind): L.Modifier[L.HtmlElement] = {
+    val holding = Holding(stack.item, stack.noted, place)
     L.inContext(node =>
       List(
         L.tabIndex(0),
         L.role("button"),
-        L.aria.label(s"${holding.item.fullName}: open its card"),
+        L.aria.label(ItemCards.label(stack)),
         L.cls(ItemCards.Styles.trigger),
         L.cls(ItemCards.Styles.selected) <-- popover.isAnchoredTo(node.ref),
         popover.closesWithAnchor,
@@ -51,6 +53,7 @@ final class ItemCards(
         L.onKeyDown.filter(isActivation).preventDefault --> (_ => open(holding, node.ref))
       )
     )
+  }
 
   /** Whether a card is open on the element */
   def isOpenOn(element: Element): Signal[Boolean] =
@@ -94,6 +97,14 @@ final class ItemCards(
 }
 
 object ItemCards {
+  /** What a screen reader says for a stack. It's read in place of the stack's own text, so it has to
+    * say how many there are, and whether they're noted, which only the icon shows. */
+  private[card] def label(stack: ItemStack): String = {
+    val count = if (stack.quantity == 1) "" else s"${stack.quantity.withCommas} × "
+    val noted = if (stack.noted) " (noted)" else ""
+    s"$count${stack.item.fullName}$noted: open its card"
+  }
+
   /** A bank stack's card starts on the bank's quantity setting. An inventory stack that's a single
     * item, as unnoted unstackable items are, starts on 1. Other cards start on the whole stack.
     *
