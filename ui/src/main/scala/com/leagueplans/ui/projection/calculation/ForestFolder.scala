@@ -14,8 +14,6 @@ import scala.concurrent.duration.Duration
 import scala.util.control.NonFatal
 
 private[calculation] object ForestFolder {
-  type Iteration[ID, T] = (id: ID, value: T, reps: Int)
-
   val loopCap: Int = Repetitions.cap
 
   /** What the folder needs to play steps that repeat until a condition is met, and to time them */
@@ -85,27 +83,6 @@ private[calculation] object ForestFolder {
     runner.run(from, remaining, signal).map(_.map(state =>
       Result(state.acc, state.loops, state.loopPlaces, state.timings, state.elapsed)
     ))
-  }
-
-  /** A fold over steps that only ever repeat a fixed number of times, and take no time */
-  def foldLeftAsync[T, ID, Acc](
-    forest: Forest[ID, Iteration[ID, T]],
-    initialAcc: Acc,
-    initialRemaining: List[Iteration[ID, T]],
-    signal: dom.AbortSignal,
-    yieldInterval: Int
-  )(f: (Acc, T, Int) => Acc): Future[Option[Acc]] = catchingEarly {
-    val looping = new Looping[Iteration[ID, T], Acc] {
-      def repetitions(value: Iteration[ID, T]): Repetitions = Repetitions.Fixed(value.reps)
-      def duration(value: Iteration[ID, T]): Option[Duration] = None
-      def context(acc: Acc, shortfalls: Shortfalls): LoopContext =
-        throw IllegalStateException("A fixed number of repetitions has no condition to check")
-      def shortfalls(acc: Acc, value: Iteration[ID, T], reps: Int): Shortfalls = Shortfalls.none
-    }
-    val runner = Runner[Iteration[ID, T], ID, Acc](forest, looping, None, yieldInterval, None, (acc, it, n) => f(acc, it.value, n))
-    val remaining = initialRemaining.flatMap(it => runner.framesFor(it.id, it, Repetitions.Fixed(it.reps)))
-    val initialState = State[ID, Acc](initialAcc, Map.empty, List.empty, None, List.empty, Map.empty, Map.empty)
-    runner.run(initialState, remaining, signal).map(_.map(_.acc))
   }
 
   /** A fold plays its first steps straight away, before there's a future to fail. Anything thrown by

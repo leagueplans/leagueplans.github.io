@@ -59,7 +59,7 @@ object LoopMessages {
     val outcome = run.outcome match {
       case LoopRun.Outcome.AlreadyMet(met) =>
         val leaves = met.collect { case leaf: StopConditions.Leaf => StopConditions.describeAlreadyMet(leaf, items) }
-        Some((s"${capitalise(if (leaves.isEmpty) "its condition is already met" else leaves.mkString(" and "))}, so this step doesn't run", met))
+        Some((s"${(if (leaves.isEmpty) "its condition is already met" else leaves.mkString(" and ")).capitalize}, so this step doesn't run", met))
       case LoopRun.Outcome.NoProgress =>
         // Only a lone condition is known to be the one that gets no closer
         StopConditions.leaves(condition) match {
@@ -74,9 +74,8 @@ object LoopMessages {
         None
     }
     val passed = run.passedOn.map { passed =>
-      val passing = capitalise(
-        passed.conditions.collect { case leaf: StopConditions.Leaf => StopConditions.describeStoppingBefore(leaf, items) }.mkString(" and ")
-      )
+      val passing =
+        passed.conditions.collect { case leaf: StopConditions.Leaf => StopConditions.describeStoppingBefore(leaf, items) }.mkString(" and ").capitalize
       if (nested) (s"$passing before this step stops", Some(passed.rep), passed.conditions)
       else (s"$passing the ${passed.rep.ordinal} time this step runs", None, passed.conditions)
     }
@@ -85,7 +84,4 @@ object LoopMessages {
 
   private def runs(reps: Int): String =
     if (reps == 1) "runs once" else s"stops after running ${reps.withCommas} times"
-
-  private def capitalise(text: String): String =
-    text.headOption.fold(text)(first => s"${first.toUpper}${text.tail}")
 }
