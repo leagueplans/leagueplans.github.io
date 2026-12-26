@@ -15,6 +15,11 @@ object DOMException {
       unapplyFor("NoModificationAllowedError")(t)
   }
   
+  object NotAllowed {
+    def unapply(t: Throwable): Option[String] =
+      unapplyFor("NotAllowedError")(t)
+  }
+  
   object NotFound {
     def unapply(t: Throwable): Option[String] =
       unapplyFor("NotFoundError")(t)
