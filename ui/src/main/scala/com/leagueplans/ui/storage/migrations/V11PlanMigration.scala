@@ -15,16 +15,7 @@ object V11PlanMigration extends PlanMigration {
   private val fixed = 0
 
   def apply(plan: PlanExport): MigrationResult[PlanExport] =
-    for {
-      (name, timestamp, schemaVersion) <- plan.metadata.as[(Encoding, Encoding, SchemaVersion)]
-      _ <- validateInputVersion(schemaVersion)
-      updatedSteps <- migrateList(plan.steps.toList)((id, details) =>
-        migrateDetails(details).map((id, _))
-      )
-    } yield plan.copy(
-      metadata = Encoder.encode((name, timestamp, toVersion)),
-      steps = updatedSteps.toMap
-    )
+    migrateSteps(plan)(migrateDetails)
 
   private def migrateDetails(details: Encoding): MigrationResult[Encoding] =
     details.as[(Encoding, List[Encoding], List[Encoding], Encoding, Encoding)].map(
