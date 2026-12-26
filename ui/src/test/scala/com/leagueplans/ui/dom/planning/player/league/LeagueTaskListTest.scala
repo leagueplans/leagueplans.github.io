@@ -2,6 +2,8 @@ package com.leagueplans.ui.dom.planning.player.league
 
 import com.leagueplans.common.model.*
 import com.leagueplans.common.model.ShatteredRelicsTaskProperties.Category
+import com.leagueplans.ui.dom.planning.player.task.TaskDetailsTab.Progress
+import com.leagueplans.ui.model.player.Cache
 import com.leagueplans.ui.model.player.mode.*
 import org.scalatest.Assertion
 import org.scalatest.freespec.AnyFreeSpec
@@ -109,6 +111,34 @@ final class LeagueTaskListTest extends AnyFreeSpec with Matchers {
 
       "matches the category" in {
         shown(None, category = Some(Category.Quest)) shouldEqual List(3)
+      }
+    }
+
+    "listing tasks" - {
+      val cache = Cache(Set.empty, Set.empty, Set.empty, tasks.toSet, Set.empty)
+      def listed(
+        league: Option[Mode.League] = None,
+        progress: Option[Progress] = None,
+        search: Option[List[LeagueTask]] = None
+      ): List[Int] =
+        LeagueTaskList.enumerateTasks(cache, Set(1, 7), league, None, progress, None, None, search).map(_.id)
+
+      "goes by ID" in {
+        listed() shouldEqual tasks.map(_.id)
+      }
+
+      "keeps the order of a search's results" in {
+        listed(search = Some(List(five, one, three))) shouldEqual List(5, 1, 3)
+      }
+
+      "filters by progress" in {
+        listed(progress = Some(Progress.Complete)) shouldEqual List(1, 7)
+        listed(progress = Some(Progress.Incomplete)) shouldEqual List(0, 2, 3, 4, 5, 6)
+      }
+
+      "filters a search's results by league and progress together" in {
+        listed(Some(LeaguesI), Some(Progress.Complete), search = Some(List(every, two, one))) shouldEqual List(7, 1)
+        listed(Some(LeaguesII), Some(Progress.Incomplete), search = Some(List(every, two, one))) shouldEqual List(2)
       }
     }
   }

@@ -48,6 +48,6 @@ object DiarySummaryTab {
           .pipe(region -> _)
       )
 
-  private def isTierComplete(tierTasks: Iterable[DiaryTask], completedTasks: Set[Int]): Boolean =
+  private[diary] def isTierComplete(tierTasks: Iterable[DiaryTask], completedTasks: Set[Int]): Boolean =
     tierTasks.forall(task => completedTasks.contains(task.id))
 }

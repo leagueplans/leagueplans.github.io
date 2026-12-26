@@ -156,7 +156,7 @@ object SkillRows {
         )
       )
 
-  private def gain(progress: LevelProgress): Option[String] =
+  private[stats] def gain(progress: LevelProgress): Option[String] =
     Option.when(progress.gained.raw > 0) {
       val levels = progress.levelsGained match {
         case 0 => ""
@@ -166,7 +166,7 @@ object SkillRows {
       s"+${LevelProgress.shorten(progress.gained)}$levels"
     }
 
-  private def describe(state: RowState, skill: Skill): String = {
+  private[stats] def describe(state: RowState, skill: Skill): String = {
     val exp = String.format("%,d", state.exp.raw / 10)
     val towards =
       if (state.progress.isMaxed) ""
@@ -176,7 +176,7 @@ object SkillRows {
   }
 
   /** The skills in the stats panel's columns, left to right. `Skill.ordered` reads across its rows. */
-  private val columnOrder: List[Skill] =
+  private[stats] val columnOrder: List[Skill] =
     Skill.ordered.zipWithIndex.sortBy((_, i) => (i % 3, i / 3)).map(_._1)
 
   /** Marks a multiplier the focused step raised */

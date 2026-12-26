@@ -40,7 +40,7 @@ object DiaryTaskList {
     )
   }
 
-  private def enumerateTasks(
+  private[diary] def enumerateTasks(
     cache: Cache,
     completedTasks: Set[Int],
     regionFilter: Option[DiaryRegion],
