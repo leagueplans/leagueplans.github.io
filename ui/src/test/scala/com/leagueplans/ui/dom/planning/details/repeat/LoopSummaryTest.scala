@@ -49,6 +49,13 @@ final class LoopSummaryTest extends AnyFreeSpec with Matchers {
       }
     }
 
+    "says none when the plan never reaches the step" in {
+      LoopSummary.count(List.empty) shouldBe "0"
+      LoopSummary.tooltip(hunter60, Some(List.empty), items) shouldBe
+        "Doesn't run, though it repeats until Hunter reaches level 60"
+      result(hunter60) shouldBe Result.Stops("Doesn't run")
+    }
+
     "tooltip" - {
       "names the times and the condition" in {
         LoopSummary.tooltip(hunter60, Some(List(run(412, LoopRun.Outcome.Met(List(hunter60))))), items) shouldBe
@@ -85,6 +92,23 @@ final class LoopSummaryTest extends AnyFreeSpec with Matchers {
         result(hunter60, run(1, LoopRun.Outcome.Met(List(hunter60)))) shouldBe Result.Stops("Stops after running once")
       }
 
+      "adds up the times a step with a set number of repetitions ran" in {
+        val passes = List(3, 3).map(run(_, LoopRun.Outcome.Met(List.empty)))
+        LoopSummary.result(StepLoop(Repetitions.Fixed(3), passes), "Catch red salamanders", cache) shouldBe
+          Result.Stops("Stops after running 6 times")
+      }
+
+      "says so when even the first time would have passed the condition" in {
+        result(noFeathers, run(0, LoopRun.Outcome.StoppedBefore(List(noFeathers)))) shouldBe Result.Stops("Doesn't run")
+      }
+
+      "names every condition that was met at once, and only the count when all of several were needed" in {
+        val both = LoopRun.Outcome.Met(List(hunter60, noFeathers))
+        result(StopCondition.Or(hunter60, noFeathers), run(412, both)) shouldBe
+          Result.Stops("Stops after running 412 times: Hunter reaches level 60 and the inventory holds at most 0 Feather")
+        result(StopCondition.And(hunter60, noFeathers), run(412, both)) shouldBe Result.Stops("Stops after running 412 times")
+      }
+
       "names the condition that stopped a loop with any of several" in {
         result(StopCondition.Or(hunter60, noFeathers), run(412, LoopRun.Outcome.Met(List(hunter60)))) shouldBe
           Result.Stops("Stops after running 412 times: Hunter reaches level 60 first")
@@ -97,11 +121,14 @@ final class LoopSummaryTest extends AnyFreeSpec with Matchers {
 
       "names the step's own limit" in {
         result(hunter60, run(300, LoopRun.Outcome.ReachedMax(300))) shouldBe Result.Stops("Stops at its limit of 300 times")
+        result(hunter60, run(1, LoopRun.Outcome.ReachedMax(1))) shouldBe Result.Stops("Stops at its limit of 1 time")
       }
 
       "lists a few times the plan reaches the step" in {
         result(hunter60, List(27, 24, 21).map(run(_, LoopRun.Outcome.Met(List(hunter60))))*) shouldBe
           Result.Stops("Runs 27, 24 and 21 times, on the 3 times the plan reaches it")
+        result(hunter60, List(1, 24, 1, 21).map(run(_, LoopRun.Outcome.Met(List(hunter60))))*) shouldBe
+          Result.Stops("Runs 1, 24, 1 and 21 times, on the 4 times the plan reaches it")
       }
 
       "says once when a few times the plan reaches the step it runs once each" in {
@@ -110,7 +137,7 @@ final class LoopSummaryTest extends AnyFreeSpec with Matchers {
       }
 
       "gives the range across many times the plan reaches the step" in {
-        result(hunter60, List(5, 6, 7, 8, 9).map(run(_, LoopRun.Outcome.Met(List(hunter60))))*) shouldBe
+        result(hunter60, List(6, 5, 7, 8, 9).map(run(_, LoopRun.Outcome.Met(List(hunter60))))*) shouldBe
           Result.Stops("Runs 5–9 times, on each of the 5 times the plan reaches it")
       }
 
