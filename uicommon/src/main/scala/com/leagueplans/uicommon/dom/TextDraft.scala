@@ -51,7 +51,7 @@ final class TextDraft[T](
           case KeyValue.Enter =>
             event.preventDefault()
             event.stopPropagation()
-            if (draft.now().map(parseDraft).exists(_.isRight)) finish(save = true)
+            saveIfValid()
           case KeyValue.Escape =>
             event.preventDefault()
             event.stopPropagation()
@@ -69,8 +69,12 @@ final class TextDraft[T](
   private def parseDraft(d: (original: T, text: String)): Either[String, T] =
     parse(d.original, d.text)
 
+  /** Saves the text and stops editing, unless it doesn't parse, as Enter does */
+  private[dom] def saveIfValid(): Unit =
+    if (draft.now().map(parseDraft).exists(_.isRight)) finish(save = true)
+
   /** Saves the text if asked to and it parses, then stops editing */
-  private def finish(save: Boolean): Unit = {
+  private[dom] def finish(save: Boolean): Unit = {
     if (save) draft.now().map(parseDraft).foreach(_.foreach(onCommit.onNext))
     draft.set(None)
   }
