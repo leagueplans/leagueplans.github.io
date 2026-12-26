@@ -136,7 +136,7 @@ final class ProjectionWorkerTest extends AsyncFreeSpec with Matchers {
       val fishing = withEffects(Effect.GainExp(Skill.Fishing, 1, Exp(50))).deepCopy(repetitions = until)
       replies(initialise(fishing)).map(replies =>
         replies.head.collect { case Outbound.ErrorsComputed(0, _, loops, _, _) =>
-          loops.view.mapValues(loop => (loop.repetitions, loop.passes.map(_.reps))).toMap
+          loops.view.mapValues(loop => (loop.repetitions, loop.passes.first.map(_.reps))).toMap
         } shouldBe List(Map(step.id -> (until, List(2))))
       )
     }

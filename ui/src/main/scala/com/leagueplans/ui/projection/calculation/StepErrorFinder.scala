@@ -7,9 +7,9 @@ import com.leagueplans.ui.model.plan.Effect.{CompleteDiaryTask, CompleteGridTile
 import com.leagueplans.ui.model.plan.{ExpTarget, ItemsUsed, Plan, Repetitions, Step, StopCondition}
 import com.leagueplans.ui.model.player.{Cache, Player}
 import com.leagueplans.ui.projection.calculation.StepErrorFinder.Findings
-import com.leagueplans.ui.projection.calculation.loops.{LoopMessages, StopConditions}
+import com.leagueplans.ui.projection.calculation.loops.{LoopMessages, LoopTally, StopConditions}
 import com.leagueplans.ui.projection.calculation.validation.{EffectValidator, RequirementValidator}
-import com.leagueplans.ui.projection.model.{LoopRun, StepError, StepTiming}
+import com.leagueplans.ui.projection.model.{LoopPasses, StepError, StepTiming}
 import com.leagueplans.uicommon.utils.scala.IntOps.{ordinal, withCommas}
 import org.scalajs.dom
 import org.scalajs.macrotaskexecutor.MacrotaskExecutor.Implicits.global
@@ -18,26 +18,26 @@ import scala.concurrent.Future
 import scala.concurrent.duration.Duration
 
 object StepErrorFinder {
-  /** @param loops how each pass of each step that repeats until a condition is met played out
+  /** @param loops how the passes of each step that repeats until a condition is met played out
     * @param timings when each step happens and how long it takes
     * @param endTime how long the whole plan takes
     */
   final case class Findings(
     errors: Map[Step.ID, List[StepError]],
-    loops: Map[Step.ID, List[LoopRun]],
+    loops: Map[Step.ID, LoopPasses],
     timings: Map[Step.ID, StepTiming],
     endTime: Duration
   )
 
   /** Whether a step that the step is part of plays more than one repetition at a time */
-  def insideLoop(forest: Forest[Step.ID, Step], loops: Map[Step.ID, Vector[LoopRun]], id: Step.ID): Boolean =
+  def insideLoop(forest: Forest[Step.ID, Step], loops: Map[Step.ID, LoopTally[Step.ID]], id: Step.ID): Boolean =
     forest.ancestors(id).exists(repeats(forest, loops, _))
 
   /** Whether the step plays more than one repetition at a time */
-  private def repeats(forest: Forest[Step.ID, Step], loops: Map[Step.ID, Vector[LoopRun]], id: Step.ID): Boolean =
+  private def repeats(forest: Forest[Step.ID, Step], loops: Map[Step.ID, LoopTally[Step.ID]], id: Step.ID): Boolean =
     forest.get(id).exists(_.repetitions match {
       case Repetitions.Fixed(n) => n > 1
-      case Repetitions.Until(_, _) => loops.get(id).exists(_.exists(_.reps > 1))
+      case Repetitions.Until(_, _) => loops.get(id).exists(_.most > 1)
     })
 }
 
@@ -87,9 +87,9 @@ final class StepErrorFinder(settings: Plan.Settings, initialPlayer: Player, reso
         }
       (finalErrors, finalOwners, newProcessedReps, finalPlayer)
     }
-    .map(_.map { case ForestFolder.Result((errors, _, _, _), unplaced, places, timings, elapsed) =>
-      val loops = unplaced.map((id, runs) => id -> placed(forest, unplaced, runs, places.getOrElse(id, Vector.empty)))
-      val loopErrors = loops.flatMap((id, runs) => forest.get(id).map(step => id -> loopProblems(step, runs)))
+    .map(_.map { case ForestFolder.Result((errors, _, _, _), tallies, timings, elapsed) =>
+      val loops = tallies.flatMap((id, tally) => forest.get(id).flatMap(summarise(_, tally, forest, tallies)).map(id -> _))
+      val loopErrors = loops.flatMap((id, passes) => forest.get(id).map(step => id -> loopProblems(step, passes)))
       val conflicts = forest.nodes.map((id, step) => id -> (missingItems(step) ++ targetConflicts(step))).filter(_._2.nonEmpty)
       Findings(
         errors = (errors.keySet ++ loopErrors.keySet ++ conflicts.keySet).iterator.flatMap(id =>
@@ -97,34 +97,29 @@ final class StepErrorFinder(settings: Plan.Settings, initialPlayer: Player, reso
             .filter(_.nonEmpty)
             .map(id -> _)
         ).toMap,
-        loops = loops.view.mapValues(_.toList).toMap,
-        timings = timings.map((id, timing) => id -> timing.copy(insideLoop = StepErrorFinder.insideLoop(forest, unplaced, id))),
+        loops = loops,
+        timings = timings.map((id, timing) => id -> timing.copy(insideLoop = StepErrorFinder.insideLoop(forest, tallies, id))),
         endTime = elapsed.getOrElse(Duration.Zero)
       )
     })
 
-  /** Names where each pass was played, by the repetitions of the steps around it that repeat */
-  private def placed(
+  private def summarise(
+    step: Step,
+    tally: LoopTally[Step.ID],
     forest: Forest[Step.ID, Step],
-    loops: Map[Step.ID, Vector[LoopRun]],
-    runs: Vector[LoopRun],
-    places: Vector[List[(Step.ID, Int)]]
-  ): Vector[LoopRun] =
-    runs.zipWithIndex.map((run, index) =>
-      run.copy(where = places.lift(index).getOrElse(List.empty).collect {
-        case (id, rep) if StepErrorFinder.repeats(forest, loops, id) => LoopRun.Place(forest.get(id).fold("")(_.description), rep)
-      })
-    )
-
-  /** One problem for each different thing that went wrong */
-  private def loopProblems(step: Step, runs: Vector[LoopRun]): List[StepError] =
+    loops: Map[Step.ID, LoopTally[Step.ID]]
+  ): Option[LoopPasses] =
     step.repetitions match {
       case Repetitions.Fixed(_) =>
-        List.empty
-      case until @ Repetitions.Until(condition, _) =>
-        LoopMessages.forPasses(runs.toList, condition, step.description, cache)
-          .map(problem => StepError(StepError.Source.Repetitions(until), problem.message))
+        None
+      case Repetitions.Until(condition, _) =>
+        def repeating(id: Step.ID): Option[String] =
+          Option.when(StepErrorFinder.repeats(forest, loops, id))(forest.get(id).fold("")(_.description))
+        Some(LoopMessages.summarise(tally, condition, step.description, repeating, cache))
     }
+
+  private def loopProblems(step: Step, passes: LoopPasses): List[StepError] =
+    passes.problems.map(problem => StepError(StepError.Source.Repetitions(step.repetitions), problem.message))
 
   /** The effects and requirements that use an item that isn't in the game. [[LoopMessages]] covers the
     * conditions that a step repeats until. */

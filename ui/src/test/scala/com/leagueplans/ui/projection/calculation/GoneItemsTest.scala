@@ -13,8 +13,8 @@ import com.leagueplans.ui.model.player.league.LeagueStatus
 import com.leagueplans.ui.model.player.mode.MainGame
 import com.leagueplans.ui.model.player.skill.{Level, Stats}
 import com.leagueplans.ui.model.player.{Cache, GridStatus, LazyItems, Player}
-import com.leagueplans.ui.projection.calculation.loops.LoopMessages
-import com.leagueplans.ui.projection.model.{LoopRun, StepError}
+import com.leagueplans.ui.projection.calculation.loops.{LoopMessages, LoopTally}
+import com.leagueplans.ui.projection.model.{LoopProblem, LoopRun, StepError}
 import io.circe.scalajs.convertJsonToJs
 import io.circe.syntax.EncoderOps
 import org.scalajs.dom.AbortController
@@ -118,9 +118,10 @@ final class GoneItemsTest extends AsyncFreeSpec with Matchers {
       def count(item: Int) =
         ItemCount(Item.ID(item), ItemLocation.Inventory, ItemForms.Unnoted, Comparison.AtLeast, 3, stopBefore = false)
       val condition = StopCondition.And(count(900), StopCondition.And(count(999), count(1)))
-      LoopMessages.forPasses(List(LoopRun(3, LoopRun.Outcome.Met(List.empty), List.empty)), condition, "step", cache) shouldBe List(
-        LoopMessages.Problem(problem, List.empty, List(count(900))),
-        LoopMessages.Problem("This plan uses an item that this version of the planner doesn't know", List.empty, List(count(999)))
+      val tally = LoopTally.empty[Step.ID].add(LoopRun(3, LoopRun.Outcome.Met(List.empty), List.empty), path = List.empty)
+      LoopMessages.summarise(tally, condition, "step", _ => None, cache).problems shouldBe List(
+        LoopProblem(problem, List.empty, places = 0, List(count(900))),
+        LoopProblem("This plan uses an item that this version of the planner doesn't know", List.empty, places = 0, List(count(999)))
       )
     }
   }
