@@ -57,7 +57,7 @@ object EquipmentSlotElement {
           customTooltip = Option.when(count > 1)(conflictTooltip(slot, stacks, count))
         ).amend(
           L.cls(Styles.contents),
-          itemCards.trigger(Holding(stack.item, stack.noted, slot)),
+          itemCards.trigger(stack, slot),
           itemDrag.source(Holding(stack.item, stack.noted, slot))
         )
       )

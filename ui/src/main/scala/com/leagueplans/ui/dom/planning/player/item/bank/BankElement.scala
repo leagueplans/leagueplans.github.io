@@ -143,7 +143,7 @@ object BankElement {
       tooltipConfig = FloatingConfig.basicTooltip(Placement.bottom, offset = 6),
       hideTooltip = itemCards.isOpenOn
     ).amend(
-      itemCards.trigger(Holding(stack.item, stack.noted, Depository.Kind.Bank)),
+      itemCards.trigger(stack, Depository.Kind.Bank),
       itemDrag.source(Holding(stack.item, stack.noted, Depository.Kind.Bank))
     )
 }

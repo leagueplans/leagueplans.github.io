@@ -81,7 +81,7 @@ object InventoryPanel {
       L.cls(Styles.unmatched) <-- query.map(query =>
         !ItemQuery.isEmpty(query) && !ItemQuery.matches(stack.item, query)
       ),
-      itemCards.trigger(Holding(stack.item, stack.noted, Depository.Kind.Inventory)),
+      itemCards.trigger(stack, Depository.Kind.Inventory),
       itemDrag.source(Holding(stack.item, stack.noted, Depository.Kind.Inventory))
     )
 }

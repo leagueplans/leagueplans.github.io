@@ -58,7 +58,10 @@ object BankFooter {
           L.button(
             L.cls(Styles.slots),
             L.tpe("button"),
-            L.aria.label("Bank slots: see where they come from"),
+            // Read in place of the count on show, so it has to say it too
+            L.aria.label <-- Signal.combine(slotsUsed, capacity).map((used, capacity) =>
+              s"${used.withCommas} of ${capacity.withCommas} bank slots used: see where they come from"
+            ),
             slotsTrigger,
             L.span(
               L.cls(Styles.used),
