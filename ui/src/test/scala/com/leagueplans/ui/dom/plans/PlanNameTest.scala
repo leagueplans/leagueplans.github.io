@@ -54,8 +54,14 @@ final class PlanNameTest extends AnyFreeSpec with Matchers {
         PlanName.matches("", "Leagues route") shouldBe false
       }
 
-      "rejects a name with different spacing inside" in {
-        PlanName.matches("Leagues  route", "Leagues route") shouldBe false
+      "takes any run of spaces inside for one, as that's how the page shows it" in {
+        PlanName.matches("Leagues route", "Leagues  route") shouldBe true
+        PlanName.matches("Leagues  route", "Leagues route") shouldBe true
+        PlanName.matches("Leagues route", "Leagues\u00a0\troute") shouldBe true
+      }
+
+      "rejects a name without the spaces inside" in {
+        PlanName.matches("Leaguesroute", "Leagues route") shouldBe false
       }
     }
   }
