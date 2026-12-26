@@ -30,6 +30,7 @@
 }
 
 .newTag {
+  flex: none;
   padding: 0 7px;
 
   border-radius: 8px;
@@ -148,6 +149,7 @@
 
 .collapsedSummary {
   display: flex;
+  align-items: baseline;
   gap: 12px;
   padding: 9px 4px;
 

@@ -38,7 +38,7 @@ object ChangelogSection {
         Option.when(older.nonEmpty)(
           L.div(
             L.cls(Styles.older),
-            older.map(ChangelogView.collapsedEntry(_, openSection))
+            older.map(entry => ChangelogView.collapsedEntry(entry, isNew(entry), openSection))
           )
         )
       )
