@@ -1,12 +1,11 @@
 package com.leagueplans.ui.dom.planning.details
 
 import com.leagueplans.ui.dom.planning.ColumnLayout
-import com.leagueplans.uicommon.dom.{Button, IconButtonModifiers, Splitter, Tooltip}
+import com.leagueplans.uicommon.dom.{Button, IconButtonModifiers, Splitter, StrokedIcon, Tooltip}
 import com.leagueplans.uicommon.facades.floatingui.Placement
 import com.leagueplans.uicommon.utils.laminar.EventProcessorOps.handled
 import com.raquo.airstream.core.{EventStream, Observer, Signal}
 import com.raquo.laminar.api.{L, textToTextNode}
-import com.raquo.laminar.codecs.StringAsIsCodec
 import org.scalajs.dom.window
 
 import scala.scalajs.js
@@ -100,15 +99,5 @@ object DetailsColumn {
     )
 
   private def chevron(path: String): L.SvgElement =
-    L.svg.svg(
-      L.svg.cls(Styles.chevron),
-      L.svg.viewBox("0 0 16 16"),
-      L.svg.fill("none"),
-      L.svg.stroke("currentColor"),
-      L.svg.strokeWidth("1.8"),
-      L.svg.strokeLineCap("round"),
-      L.svg.strokeLineJoin("round"),
-      L.svg.svgAttr("aria-hidden", StringAsIsCodec, namespace = None)("true"),
-      L.svg.path(L.svg.d(path))
-    )
+    StrokedIcon(strokeWidth = 1.8, path).amend(L.svg.cls(Styles.chevron))
 }

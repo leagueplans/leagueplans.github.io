@@ -1,6 +1,6 @@
 package com.leagueplans.ui.dom.plans
 
-import com.leagueplans.uicommon.dom.{Button, Modal}
+import com.leagueplans.uicommon.dom.{Button, Modal, StrokedIcon}
 import com.leagueplans.uicommon.utils.laminar.EventProcessorOps.handledAs
 import com.raquo.laminar.api.{L, seqToModifier, textToTextNode}
 
@@ -50,7 +50,7 @@ object PlanDialog {
         Button(_.handledAs(()) --> (_ => modal.close())).amend(
           L.cls(Styles.close),
           L.aria.label("Close"),
-          closeIcon()
+          StrokedIcon.close()
         )
       ),
       content
@@ -72,17 +72,5 @@ object PlanDialog {
       L.cls(Styles.button),
       L.cls(if (danger) Styles.danger else Styles.primary),
       label
-    )
-
-  private def closeIcon(): L.SvgElement =
-    L.svg.svg(
-      L.svg.width("14"),
-      L.svg.height("14"),
-      L.svg.viewBox("0 0 16 16"),
-      L.svg.fill("none"),
-      L.svg.stroke("currentColor"),
-      L.svg.strokeWidth("2"),
-      L.svg.strokeLineCap("round"),
-      L.svg.path(L.svg.d("M3 3l10 10M13 3L3 13"))
     )
 }
