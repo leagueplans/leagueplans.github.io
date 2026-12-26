@@ -17,7 +17,7 @@ object ExportedPlanDecoder {
       for {
         data <- maybeData
         metadata <- Decoder.decode[PlanMetadata](data.metadata)
-        mappings <- Decoder.decode[StepMappings](data.mappings).map(_.reconciled)
+        mappings <- Decoder.decode[StepMappings](data.mappings).map(_.withoutLostRoots(data.steps.keySet).reconciled)
         // Each step is saved apart from the plan's structure, so closing the app while one is being
         // added or deleted can leave behind a step that isn't in the plan
         steps <- decodeSteps(data.steps.filter((id, _) => mappings.toChildren.contains(id)))
