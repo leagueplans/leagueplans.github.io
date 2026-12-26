@@ -137,6 +137,9 @@ final class ForestUpdateConsumerTest extends AnyFreeSpec with Matchers with Opti
         announcements shouldEqual 1
         consumer.eval(List(UpdateData("a", 11)))
         announcements shouldEqual 1
+
+        consumer.eval(List(RemoveNode("f")))
+        announcements shouldEqual 2
       }(using _.killSubscriptions()).get
     }
   }

@@ -53,6 +53,10 @@ final class NewStepPositionTest extends AnyFreeSpec with Matchers {
       NewStepPosition.indent(at(stepA, 1), forest) shouldEqual Some(at(stepB, 1))
     }
 
+    "goes by the last step above it if some have been removed since" in {
+      NewStepPosition.indent(at(stepA, 5), forest) shouldEqual Some(at(stepD, 0))
+    }
+
     "does nothing when it's first among its siblings" in {
       NewStepPosition.indent(at(stepA, 0), forest) shouldEqual None
     }

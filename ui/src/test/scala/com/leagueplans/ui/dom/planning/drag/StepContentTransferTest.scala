@@ -6,7 +6,9 @@ import com.leagueplans.ui.dom.planning.drag.DragSession.Dragged
 import com.leagueplans.ui.model.plan.{ItemChange, ItemQuantity}
 import com.leagueplans.ui.model.plan.{Effect, EffectList, Requirement, Step, StepDetails}
 import com.leagueplans.ui.model.player.item.Depository
-import com.leagueplans.ui.model.player.skill.{Exp, Level}
+import com.leagueplans.ui.model.player.skill.{Exp, Level, Stats}
+import com.leagueplans.ui.model.player.league.LeagueStatus
+import com.leagueplans.ui.model.player.{GridStatus, Player}
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -29,8 +31,13 @@ final class StepContentTransferTest extends AnyFreeSpec with Matchers {
       infobox = InfoboxKey(id, List.empty)
     )
 
-  private def transfer(dragged: Dragged.DraggedStepContent, source: Step, target: Step) =
-    StepContentTransfer(dragged, source, target, items, sourcePlayerBefore = None)
+  private def transfer(
+    dragged: Dragged.DraggedStepContent,
+    source: Step,
+    target: Step,
+    sourcePlayerBefore: Option[Player] = None
+  ) =
+    StepContentTransfer(dragged, source, target, items, sourcePlayerBefore)
 
   private def step(id: String, effects: List[Effect] = List.empty, requirements: List[Requirement] = List.empty): Step =
     Step(Step.ID.fromString(id), StepDetails(id).copy(directEffects = EffectList(effects), requirements = requirements))
@@ -64,22 +71,46 @@ final class StepContentTransferTest extends AnyFreeSpec with Matchers {
         .map(_.source.directEffects.underlying) shouldBe Some(List(withdraw(5, 1511)))
     }
 
+    "drops what's left doing nothing in the source, but not in the target, whose player isn't known" in {
+      val nothingHeld =
+        Player(Stats(), Map.empty, Set.empty, Set.empty, LeagueStatus(0, Set.empty, Set.empty), GridStatus(Set.empty))
+      // Emptying the inventory takes the place of adding to it, and there's nothing else to remove
+      val empty = Effect.AddItem(Item.ID(1511), ItemChange.Empty, Depository.Kind.Inventory, note = false)
+
+      transfer(
+        Dragged.DraggedEffect(Step.ID.fromString("source"), 1, attackExp),
+        step("source", effects = List(logs, attackExp, empty)),
+        step("target"),
+        Some(nothingHeld)
+      ).map(_.source.directEffects.underlying) shouldBe Some(List.empty)
+
+      transfer(
+        Dragged.DraggedEffect(Step.ID.fromString("source"), 0, empty),
+        step("source", effects = List(empty)),
+        step("target", effects = List(logs)),
+        Some(nothingHeld)
+      ).map(_.target.directEffects.underlying) shouldBe Some(List(empty))
+    }
+
     "moves a requirement, merging it with the target's requirements" in {
-      val source = step("source", requirements = List(agility50))
+      val axe = Requirement.Holds(Item.ID(1351), Requirement.Where.Inventory)
+      val source = step("source", requirements = List(axe, agility50))
       val target = step("target", requirements = List(Requirement.SkillLevel(Skill.Agility, Level(30))))
 
-      val moved = transfer(Dragged.DraggedRequirement(source.id, 0, agility50), source, target)
+      val moved = transfer(Dragged.DraggedRequirement(source.id, 1, agility50), source, target)
 
-      moved.map(_.source.requirements) shouldBe Some(List.empty)
+      moved.map(_.source.requirements) shouldBe Some(List(axe))
       moved.map(_.target.requirements) shouldBe Some(List(agility50))
     }
 
     "does nothing if the effect or requirement is no longer where the drag found it" in {
-      val source = step("source", effects = List(logs, attackExp))
+      val agility30 = Requirement.SkillLevel(Skill.Agility, Level(30))
+      val source = step("source", effects = List(logs, attackExp), requirements = List(agility30))
       val target = step("target")
 
       transfer(Dragged.DraggedEffect(source.id, 0, attackExp), source, target) shouldBe None
       transfer(Dragged.DraggedEffect(source.id, 2, attackExp), source, target) shouldBe None
+      transfer(Dragged.DraggedRequirement(source.id, 0, agility50), source, target) shouldBe None
     }
   }
 }
