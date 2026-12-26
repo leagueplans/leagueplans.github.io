@@ -104,14 +104,23 @@ object Publisher {
     if (Files.exists(render.resolve(GameMaps.fileName))) replace(render.resolve(GameMaps.fileName), output.resolve(GameMaps.fileName))
     changes.maps.foreach { map =>
       val directory = GameMaps.directory(map.map)
-      val (from, to) = (render.resolve(directory), output.resolve(directory))
-      publishTiles(from, to, map.added ++ map.changed, map.removed)
-      // A map that's gone has no index, and its directory goes with it
-      if (Files.exists(from.resolve(TileIndex.fileName))) replace(from.resolve(TileIndex.fileName), to.resolve(TileIndex.fileName))
-      else {
-        Files.deleteIfExists(to.resolve(TileIndex.fileName))
-        if (Files.isDirectory(to)) deleteEmptyDirectories(to)
-      }
+      publishTiles(render.resolve(directory), output.resolve(directory), map.added ++ map.changed, map.removed)
+    }
+    // Every map's index, not only those of the maps with changes. If a publish stops between a map's
+    // tiles and its index, the next finds no tiles to change there, but the index is still out of date.
+    (mapIDs(render) ++ mapIDs(output)).foreach { id =>
+      val directory = GameMaps.directory(id)
+      publishMapIndex(render.resolve(directory), output.resolve(directory))
+    }
+  }
+
+  private def publishMapIndex(render: Path, output: Path): Unit = {
+    val index = render.resolve(TileIndex.fileName)
+    if (Files.exists(index)) replace(index, output.resolve(TileIndex.fileName))
+    // A map that's gone has no index, and its directory goes with it
+    else {
+      Files.deleteIfExists(output.resolve(TileIndex.fileName))
+      if (Files.isDirectory(output)) deleteEmptyDirectories(output)
     }
   }
 
