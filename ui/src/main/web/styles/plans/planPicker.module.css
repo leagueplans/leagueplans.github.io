@@ -123,6 +123,12 @@
   text-align: left;
 }
 
+/* It reaches the edges of the list, whose rounded corners would cut the ring off */
+.row:focus-visible {
+  border-radius: 7px;
+  outline-offset: -3px;
+}
+
 .download {
   flex: none;
   display: grid;
