@@ -8,6 +8,7 @@ import com.leagueplans.uicommon.utils.airstream.JsPromiseOps.asObservable
 import com.raquo.airstream.core.EventStream
 
 import scala.scalajs.js.{Promise, dynamicImport}
+import scala.util.{Failure, Success}
 
 object Migrator {
   def run(plan: PlanExport): EventStream[MigrationResult[PlanExport]] =
@@ -35,9 +36,14 @@ object Migrator {
       case SchemaVersion.V11 => None
     }
 
-  private def run(
+  /** Each migration is downloaded when it's first needed. That can fail, such as in a tab that's been
+    * open since before the site was updated, as the update replaces the files that it asks for. */
+  private[migrations] def run(
     importedMigration: Promise[PlanMigration],
     plan: PlanExport
   ): EventStream[MigrationResult[PlanExport]] =
-    importedMigration.asObservable.map(migration => migration(plan))
+    importedMigration.asObservable.recoverToTry.map {
+      case Success(migration) => migration(plan)
+      case Failure(error) => Left(MigrationError.NotDownloaded(error.getMessage))
+    }
 }
