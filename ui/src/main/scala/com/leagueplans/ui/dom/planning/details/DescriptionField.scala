@@ -2,6 +2,7 @@ package com.leagueplans.ui.dom.planning.details
 
 import com.leagueplans.ui.dom.planning.forest.Forester
 import com.leagueplans.ui.model.plan.Step
+import com.leagueplans.uicommon.dom.form.IgnoreHeldKey
 import com.leagueplans.uicommon.utils.dom.InputMethod
 import com.raquo.airstream.core.{EventStream, Signal}
 import com.raquo.laminar.api.{L, enrichSource, eventPropToProcessor, seqToModifier}
@@ -28,6 +29,8 @@ object DescriptionField {
       L.aria.label("Step description"),
       L.placeholder("Describe this step"),
       L.value <-- description,
+      // E focuses the box and selects its text, which a held E would replace
+      IgnoreHeldKey(),
       L.inContext(ctx =>
         List(
           description --> (_ => fitHeight(ctx.ref)),
