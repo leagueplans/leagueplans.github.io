@@ -42,7 +42,7 @@ object PlanFileImport {
     file.flatMapSwitch {
       case None => Val(Selection.Nothing)
       case Some(file) =>
-        PlanFileReader[PlanExport](file)
+        PlanFileReader(file)(using PlanExport.fileDecoder)
           .map {
             case Right(plan) => Selection.Readable(file, plan)
             case Left(error) => Selection.Unreadable(file, describe(error))

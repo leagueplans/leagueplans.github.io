@@ -8,6 +8,12 @@ import com.leagueplans.ui.model.plan.Step
 object PlanExport {
   given Encoder[PlanExport] = Encoder.derived
   given Decoder[PlanExport] = Decoder.derived
+
+  /** For plans from outside the app, which could hold anything. Requirements and stop conditions can be
+    * nested, and are migrated and decoded recursively, so ones nested thousands deep would overflow the
+    * stack. Each condition in a group adds two levels, so this leaves room for a group of over 200. */
+  val fileDecoder: Decoder[PlanExport] =
+    Decoder[PlanExport].limitedToDepth(500)
 }
 
 final case class PlanExport(

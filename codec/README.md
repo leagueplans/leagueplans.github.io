@@ -182,6 +182,8 @@ For the most part, encoding works the same as defined by the [Protobuf spec](htt
 
 Protobuf's `SGROUP` and `EGROUP` types have not been included, whereas embedded messages have been promoted to their own message type. The encoding implementations for the `Varint`, `I64`, `I32`, and `Len` types are as you'll find in the Protobuf spec aside from minor differences in the type IDs. Similarly, the encoding implementation for the `Message` type is as you'll find for embedded messages (which use the `Len` type in Protobuf), aside from the type ID.
 
+There's no limit on how deeply messages can be nested. Parsing them isn't recursive, but writing them is, as is decoding a type that can hold values of its own type. When decoding such a type from data that could come from anywhere, use `Decoder.limitedToDepth`, so that the data can't overflow the stack.
+
 Embedded messages were split out into their own type in order to facilitate parsing messages into a detailed AST without requiring corresponding message schemas. For example, consider the following Scala code:
 ```scala
 final case class A(i: Int)

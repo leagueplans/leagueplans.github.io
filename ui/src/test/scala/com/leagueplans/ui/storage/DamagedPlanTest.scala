@@ -1,7 +1,12 @@
 package com.leagueplans.ui.storage
 
-import com.leagueplans.codec.Encoding
 import com.leagueplans.codec.decoding.Decoder
+import com.leagueplans.codec.encoding.Encoder
+import com.leagueplans.codec.parsing.Parser
+import com.leagueplans.codec.{Encoding, FieldNumber}
+import com.leagueplans.common.model.Skill
+import com.leagueplans.ui.model.plan.{Requirement, StopCondition}
+import com.leagueplans.ui.model.player.skill.Level
 import com.leagueplans.ui.storage.migrations.*
 import com.leagueplans.ui.storage.model.{PlanExport, SchemaVersion}
 import com.leagueplans.ui.testutils.readFile
@@ -32,7 +37,10 @@ final class DamagedPlanTest extends AnyFreeSpec with Matchers with OptionValues 
   /** What importing a file does, or None if it gives no answer. The migrations are applied here
     * rather than by the `Migrator`, which loads each one separately, and so can't answer at once. */
   private def importPlan(bytes: Array[Byte]): Option[Either[Any, Any]] =
-    Decoder.decodeMessage[PlanExport](bytes).flatMap(migrate) match {
+    Parser.parseMessage(bytes).fold(error => Some(Left(error)), importPlan)
+
+  private def importPlan(encoding: Encoding): Option[Either[Any, Any]] =
+    PlanExport.fileDecoder.decode(encoding).flatMap(migrate) match {
       case Left(error) => Some(Left(error))
       case Right(plan) =>
         Using(new ManualOwner) { owner =>
@@ -75,6 +83,50 @@ final class DamagedPlanTest extends AnyFreeSpec with Matchers with OptionValues 
         val (name, bytes) = samples(i % samples.size)
         val damaged = damage(random, bytes)
         withClue(s"$name, damaged to ${damaged.mkString(" ")}:")(Try(importPlan(damaged)).success.value shouldBe defined)
+      }
+    }
+
+    "with nested conditions" - {
+      def coproduct(ordinal: Int, value: Encoding): Encoding =
+        Encoder.encode((Encoder.encode(ordinal)(using Encoder.unsignedIntEncoder), value))
+
+      /** The sample, with one of the fields of a step's details replaced */
+      def replaceField(sample: String, field: Int, value: Encoding): Encoding = {
+        val bytes = readFile(s"ui/src/test/resources/migration-samples/$sample.plan").success.value
+        val plan = Decoder.decodeMessage[PlanExport](bytes).toTry.success.value
+        val (id, details) = plan.steps.head
+        val fields = details.as[Encoding.Message].toTry.success.value.value
+        val replaced = Encoding.Message(fields + (FieldNumber(field) -> List(value)))
+        Encoder.encode(plan.copy(steps = plan.steps + (id -> replaced)))
+      }
+
+      /** A group of conditions, each nested with those before it, as the app stores them */
+      def group(count: Int, and: Int, condition: Encoding): Encoding =
+        (2 to count).foldLeft(condition)((group, _) => coproduct(and, Encoder.encode((group, condition))))
+
+      def requirements(count: Int): Encoding =
+        replaceField("V9/item-requirements/before", field = 2,
+          group(count, and = 2, Encoder.encode[Requirement](Requirement.SkillLevel(Skill.Agility, Level(30)))))
+
+      def stopConditions(count: Int): Encoding = {
+        val condition = StopCondition.FreeInventorySlots(StopCondition.Comparison.AtMost, 0, stopBefore = false)
+        val until = Encoder.encode((group(count, and = 3, Encoder.encode[StopCondition](condition)), Option.empty[Int]))
+        replaceField("V11/real-plan/after", field = 3, coproduct(1, until))
+      }
+
+      "works for more of them than anyone would add" - {
+        "in a requirement" in { importPlan(requirements(200)).value shouldBe a[Right[?, ?]] }
+        "to stop repeating" in { importPlan(stopConditions(200)).value shouldBe a[Right[?, ?]] }
+      }
+
+      "refuses enough of them to overflow the stack" - {
+        "in a requirement, which is migrated before it's decoded" in {
+          Try(importPlan(requirements(20000))).success.value.value shouldBe a[Left[?, ?]]
+        }
+
+        "to stop repeating" in {
+          Try(importPlan(stopConditions(20000))).success.value.value shouldBe a[Left[?, ?]]
+        }
       }
     }
   }

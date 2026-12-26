@@ -20,6 +20,17 @@ trait Decoder[T] {
 
   final def emap[S](f: T => Either[DecodingFailure, S]): Decoder[S] =
     Decoder(decode(_).flatMap(f))
+
+  /** Refuses encodings with more than `maxDepth` messages nested inside one another. A type that can hold
+    * values of its own type is decoded recursively, so without this, data from elsewhere could overflow
+    * the stack. */
+  final def limitedToDepth(maxDepth: Int): Decoder[T] =
+    Decoder(encoding =>
+      if (Encoding.isNestedDeeperThan(encoding, maxDepth))
+        Left(DecodingFailure(s"More than $maxDepth messages are nested inside one another"))
+      else
+        decode(encoding)
+    )
 }
 
 object Decoder {
