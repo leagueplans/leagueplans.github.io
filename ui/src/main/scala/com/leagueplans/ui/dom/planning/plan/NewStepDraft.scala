@@ -3,6 +3,7 @@ package com.leagueplans.ui.dom.planning.plan
 import com.leagueplans.ui.dom.planning.forest.Forester
 import com.leagueplans.ui.model.common.forest.Forest
 import com.leagueplans.ui.model.plan.Step
+import com.leagueplans.uicommon.utils.dom.ElementOps.scrollToNearest
 import com.leagueplans.uicommon.utils.dom.InputMethod
 import com.raquo.airstream.core.Signal
 import com.raquo.airstream.state.{StrictSignal, Var}
@@ -124,11 +125,7 @@ final class NewStepDraft(forester: Forester[Step.ID, Step]) {
         key("Tab"), " / ", key("Shift"), "+", key("Tab"), " move it in or out"
       ),
       // The box takes the focus as it's mounted, which only scrolls the box itself into view
-      // scala-js-dom's ScrollIntoViewOptions lacks `block`
-      L.onMountCallback { ctx =>
-        ctx.thisNode.ref.asInstanceOf[js.Dynamic].scrollIntoView(js.Dynamic.literal(block = "nearest"))
-        ()
-      }
+      L.onMountCallback(_.thisNode.ref.scrollToNearest())
     )
 
   // Grows the box to fit its lines, like the description in the step details
