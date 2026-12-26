@@ -6,7 +6,7 @@ import com.leagueplans.ui.model.plan.Step
 import com.raquo.airstream.core.{EventStream, Signal}
 import com.raquo.laminar.api.{L, enrichSource, eventPropToProcessor, seqToModifier}
 import com.raquo.laminar.modifiers.Binder
-import org.scalajs.dom.{Element, HTMLElement, KeyValue, KeyboardEvent, document, window}
+import org.scalajs.dom.{Element, HTMLElement, HTMLInputElement, KeyValue, KeyboardEvent, document, window}
 
 object HotkeyModifiers {
   /** @param enabled whether the shortcuts act, which they shouldn't while the plan is hidden */
@@ -177,7 +177,9 @@ object HotkeyModifiers {
       case _ => false
     }
 
-  private val ignoredTags = Set("input", "textarea", "select")
+  private val ignoredTags = Set("textarea", "select")
+  /** Inputs that keep the focus once clicked, but that nothing can be typed into */
+  private val untypedInputs = Set("radio", "checkbox")
   /** Roles of elements that take typed keys themselves: the shared dropdown types ahead, as a
     * native select does */
   private val ignoredRoles = Set("combobox")
@@ -186,11 +188,18 @@ object HotkeyModifiers {
     event.target match {
       case e: Element =>
         ignoredTags.contains(e.tagName.toLowerCase) ||
+          isTypedInput(e) ||
           isContentEditable(e) ||
           ignoredRoles.contains(e.getAttribute("role")) ||
           modalIsOpen()
       case _ =>
         modalIsOpen()
+    }
+
+  private def isTypedInput(element: Element): Boolean =
+    element match {
+      case e: HTMLInputElement => !untypedInputs.contains(e.`type`)
+      case _ => false
     }
 
   private def isContentEditable(element: Element): Boolean =
