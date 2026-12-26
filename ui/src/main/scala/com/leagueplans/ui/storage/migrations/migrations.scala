@@ -26,10 +26,10 @@ private def migrateList[In, Out](
   acc: List[Out] = List.empty
 )(migration: In => MigrationResult[Out]): MigrationResult[List[Out]] =
   list match {
-    case Nil => Right(acc)
+    case Nil => Right(acc.reverse)
     case h :: t =>
       migration(h) match {
         case Left(error) => Left(error)
-        case Right(updatedEffect) => migrateList(t, acc :+ updatedEffect)(migration)
+        case Right(updatedEffect) => migrateList(t, updatedEffect :: acc)(migration)
       }
   }
