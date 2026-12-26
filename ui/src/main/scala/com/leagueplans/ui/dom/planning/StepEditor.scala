@@ -14,7 +14,8 @@ import com.raquo.laminar.api.{L, enrichSource}
   *
   * Merging drops what a merge leaves that comes to nothing at the step, which needs the player
   * before it. That's only known for the focused step, once the projection has been worked out for
-  * it rather than for the step focused before, so other steps keep what's left.
+  * it rather than for the step focused before, so other steps keep what's left. So does a step
+  * that's played more than once, as what comes to nothing the first time might not the next.
   */
 final class StepEditor(forester: Forester[Step.ID, Step], focusContext: FocusContext, items: Item.ID => Item) {
   // Edits are made outside any stream, so they read the player from here
