@@ -9,7 +9,7 @@ final class TileIndexTest extends JsonSpec {
     val tiles = List(
       TileKey(1, 2, 50, -51),
       TileKey(0, 1, 25, -26),
-      TileKey(0, 2, 51, -51),
+      TileKey(0, 2, 51, -53),
       TileKey(0, 2, 50, -52),
       TileKey(0, 2, 50, -51)
     )
@@ -23,7 +23,7 @@ final class TileIndexTest extends JsonSpec {
         TileIndex.of(tiles),
         Json.obj(
           "tiles" -> Json.obj(
-            layer(0, 2, (50, -52), (50, -51), (51, -51)),
+            layer(0, 2, (50, -52), (50, -51), (51, -53)),
             layer(0, 1, (25, -26)),
             layer(1, 2, (50, -51))
           )
@@ -44,7 +44,7 @@ final class TileIndexTest extends JsonSpec {
         TileIndex.of(tiles).tiles(TileIndex.Layer(0, 2)) shouldBe List(
           TileIndex.Position(50, -52),
           TileIndex.Position(50, -51),
-          TileIndex.Position(51, -51)
+          TileIndex.Position(51, -53)
         )
       }
     }

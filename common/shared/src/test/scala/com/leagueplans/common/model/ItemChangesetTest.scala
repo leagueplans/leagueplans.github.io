@@ -150,6 +150,27 @@ final class ItemChangesetTest extends JsonSpec {
         val entries = List(InfoboxKey(5, List.empty) -> item.images, InfoboxKey(4, List.empty) -> item.images)
         ItemChangeset.empty.copy(reimaged = entries).sorted.reimaged shouldBe entries.reverse
       }
+
+      "orders failed requests" in {
+        ItemChangeset.empty.copy(failedRequests = List("GET b", "GET a")).sorted.failedRequests shouldBe List("GET a", "GET b")
+      }
+    }
+
+    "isEmpty" - {
+      val entries = List(InfoboxKey(1, List.empty) -> item)
+
+      "is false when there's any kind of change" in {
+        List(
+          ItemChangeset.empty.copy(added = entries),
+          ItemChangeset.empty.copy(removed = entries),
+          ItemChangeset.empty.copy(modified = List(ItemChangeset.Modified(InfoboxKey(1, List.empty), item, renamed))),
+          ItemChangeset.empty.copy(reimaged = List(InfoboxKey(1, List.empty) -> item.images))
+        ).filter(_.isEmpty) shouldBe empty
+      }
+
+      "is true when there's only a reason that changes may be missing" in {
+        ItemChangeset.empty.copy(withheld = entries, failedRequests = List("GET a")).isEmpty shouldBe true
+      }
     }
 
     "redrawn" - {
