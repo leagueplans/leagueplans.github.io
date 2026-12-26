@@ -9,6 +9,7 @@ import com.leagueplans.ui.model.player.skill.{Level, Stats}
 
 object LeaguesVI extends Mode.League {
   val name: String = "Leagues VI: Demonic Pacts"
+  val key: String = "leagues-6"
 
   def tierOf(task: LeagueTask): Option[LeagueTaskTier] =
     task.leagues6Props.map(_.tier)

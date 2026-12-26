@@ -9,6 +9,7 @@ import com.leagueplans.ui.model.player.skill.{Level, Stats}
 
 object LeaguesIV extends Mode.League {
   val name: String = "Leagues IV: Trailblazer Reloaded"
+  val key: String = "leagues-4"
 
   def tierOf(task: LeagueTask): Option[LeagueTaskTier] =
     task.leagues4Props.map(_.tier)

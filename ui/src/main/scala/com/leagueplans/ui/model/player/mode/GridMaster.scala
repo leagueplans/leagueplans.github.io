@@ -8,6 +8,7 @@ import com.leagueplans.ui.model.player.skill.{Level, Stats}
 
 object GridMaster extends Mode {
   val name: String = "Grid Master"
+  val key: String = "grid-master"
 
   val settings: Plan.Settings.Explicit =
     Plan.Settings.Explicit(
