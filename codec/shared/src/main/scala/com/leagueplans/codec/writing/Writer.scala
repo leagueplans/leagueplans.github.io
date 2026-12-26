@@ -3,14 +3,13 @@ package com.leagueplans.codec.writing
 import com.leagueplans.codec.*
 
 import java.nio.{ByteBuffer, ByteOrder}
-import scala.collection.mutable
 
 /** Writes encodings in a single pass over a growing buffer. Plans run to hundreds of kilobytes,
-  * so this avoids building intermediate arrays and strings for each field. Each nested message is
-  * still written to its own buffer first, since its length comes before it. */
+  * so this avoids building intermediate arrays and strings for each field. A nested message's length
+  * comes before it, so it's put there once the message has been written. */
 object Writer {
   def write(encoding: Encoding): Array[Byte] = {
-    val out = mutable.ArrayBuilder.ofByte()
+    val out = ByteBuilder()
     encoding match {
       case Encoding.Varint(value) => writeVarint(value, out)
       case Encoding.I64(value) => writeI64(value, out)
@@ -23,7 +22,7 @@ object Writer {
 
   /** Writes the bits seven at a time, least significant first, setting the top bit of every byte
     * but the last */
-  private def writeVarint(varint: BinaryString, out: mutable.ArrayBuilder.ofByte): Unit = {
+  private def writeVarint(varint: BinaryString, out: ByteBuilder): Unit = {
     var end = varint.length
     while (end > 0) {
       val start = Math.max(0, end - VarintSegmentLength)
@@ -38,17 +37,7 @@ object Writer {
     }
   }
 
-  /** The same as [[writeVarint]], for a value that's already a number */
-  private def writeVarint(value: Long, out: mutable.ArrayBuilder.ofByte): Unit = {
-    var remaining = value
-    while ((remaining & ~0x7fL) != 0) {
-      out.addOne(((remaining & 0x7f) | 0x80).toByte)
-      remaining = remaining >>> VarintSegmentLength
-    }
-    out.addOne(remaining.toByte)
-  }
-
-  private def writeI64(i64: Double, out: mutable.ArrayBuilder.ofByte): Unit =
+  private def writeI64(i64: Double, out: ByteBuilder): Unit =
     out.addAll(
       ByteBuffer
         .wrap(Array.ofDim(8))
@@ -57,7 +46,7 @@ object Writer {
         .array()
     )
 
-  private def writeI32(i32: Float, out: mutable.ArrayBuilder.ofByte): Unit =
+  private def writeI32(i32: Float, out: ByteBuilder): Unit =
     out.addAll(
       ByteBuffer
         .wrap(Array.ofDim(4))
@@ -66,12 +55,12 @@ object Writer {
         .array()
     )
 
-  private def writeMessage(message: Map[FieldNumber, List[Encoding]], out: mutable.ArrayBuilder.ofByte): Unit =
+  private def writeMessage(message: Map[FieldNumber, List[Encoding]], out: ByteBuilder): Unit =
     message.foreach((fieldNumber, encodings) =>
       encodings.foreach(writeField(fieldNumber, _, out))
     )
 
-  private def writeField(fieldNumber: FieldNumber, encoding: Encoding, out: mutable.ArrayBuilder.ofByte): Unit =
+  private def writeField(fieldNumber: FieldNumber, encoding: Encoding, out: ByteBuilder): Unit =
     encoding match {
       case varint: Encoding.Varint =>
         writeTag(fieldNumber, Discriminant.Varint, out)
@@ -84,23 +73,16 @@ object Writer {
         writeI32(i32.value, out)
       case len: Encoding.Len =>
         writeTag(fieldNumber, Discriminant.Len, out)
-        withLength(len.value, out)
+        out.addVarint(len.value.length)
+        out.addAll(len.value)
       case message: Encoding.Message =>
         writeTag(fieldNumber, Discriminant.Message, out)
-        val nested = mutable.ArrayBuilder.ofByte()
-        writeMessage(message.value, nested)
-        withLength(nested.result(), out)
+        val start = out.length
+        writeMessage(message.value, out)
+        out.insertVarint(start, out.length - start)
     }
 
   /** The field number's bits, then the discriminant's in the last three */
-  private def writeTag(fieldNumber: FieldNumber, discriminant: Discriminant, out: mutable.ArrayBuilder.ofByte): Unit =
-    writeVarint(
-      (Integer.toUnsignedLong(fieldNumber) << Discriminant.maxBitLength) | discriminant.ordinal,
-      out
-    )
-
-  private def withLength(bytes: Array[Byte], out: mutable.ArrayBuilder.ofByte): Unit = {
-    writeVarint(bytes.length.toLong, out)
-    out.addAll(bytes)
-  }
+  private def writeTag(fieldNumber: FieldNumber, discriminant: Discriminant, out: ByteBuilder): Unit =
+    out.addVarint((Integer.toUnsignedLong(fieldNumber) << Discriminant.maxBitLength) | discriminant.ordinal)
 }
