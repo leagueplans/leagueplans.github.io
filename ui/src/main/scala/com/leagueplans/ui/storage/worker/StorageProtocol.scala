@@ -44,7 +44,7 @@ object StorageProtocol {
       plan: Plan
     ) extends ToCoordinator
 
-    final case class Fetch(requestID: Long, planID: PlanID) extends ToCoordinator
+    final case class Fetch(requestID: Long, planID: PlanID, includeDamaged: Boolean) extends ToCoordinator
 
     object Update {
       def apply(

@@ -50,10 +50,10 @@ final class PlansDirectory[T : DirectoryHandleLike](underlying: T) {
     }
   }
 
-  def fetch(planID: PlanID): EventStream[Either[FileSystemError, PlanExport]] =
+  def fetch(planID: PlanID, includeDamaged: Boolean): EventStream[Either[FileSystemError, PlanExport]] =
     getPlanDirectory(planID).andThen {
       case None => EventStream.fromValue(Left(FileDoesNotExist(planID)), emitOnce = true)
-      case Some(planDirectory) => planDirectory.fetch()
+      case Some(planDirectory) => planDirectory.fetch(includeDamaged)
     }
   
   def read(

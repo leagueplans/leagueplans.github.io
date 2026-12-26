@@ -124,7 +124,7 @@ private final class StorageCoordinator(
     }
 
   private def handleFetch(port: Port, message: ToCoordinator.Fetch): EventStream[Result] =
-    storage.fetch(message.planID).map {
+    storage.fetch(message.planID, message.includeDamaged).map {
       case Left(reason) => List((port, ToClient.FetchFailed(message.requestID, message.planID, reason)))
       case Right(plan) => List((port, ToClient.FetchSucceeded(message.requestID, message.planID, plan)))
     }

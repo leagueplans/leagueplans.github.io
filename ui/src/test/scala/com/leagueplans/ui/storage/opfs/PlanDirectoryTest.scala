@@ -2,7 +2,7 @@ package com.leagueplans.ui.storage.opfs
 
 import com.leagueplans.ui.model.common.forest.{Forest, ForestInterpreter, ForestResolver}
 import com.leagueplans.ui.model.common.forest.Forest.Update
-import com.leagueplans.ui.model.plan.{Plan, Step}
+import com.leagueplans.ui.model.plan.{Plan, Step, StepDetails}
 import com.leagueplans.ui.model.player.mode.Armageddon
 import com.leagueplans.ui.storage.model.{PlanMetadata, Rename, StepMappings, StepUpdates}
 import com.leagueplans.uicommon.wrappers.opfs.MockDirectoryHandle
@@ -86,6 +86,22 @@ final class PlanDirectoryTest extends AnyFreeSpec with Matchers with EitherValue
           StepMappings(plan.steps.toChildren + (id1 -> List(missing)), plan.steps.roots)
         )
         run(asSubstep.readPlan((_, _) => ())) shouldBe a[Left[?, ?]]
+      }
+    }
+
+    "fetch" - {
+      "ignores files that the browser left behind in place of the steps they're named after" in {
+        val underlying = new MockDirectoryHandle
+        val directory = PlanDirectory(underlying)
+        run(directory.create(PlanMetadata(plan.name), plan)).value
+        val stepFiles = run(underlying.acquireSubDirectory("steps")).value
+        steps.foreach(step => run(stepFiles.replaceFileContent(s"${step.id}.bin.tmp.crswap", "Not a step")).value)
+
+        List(true, false).foreach { includeDamaged =>
+          val fetched = run(directory.fetch(includeDamaged)).value
+          fetched.steps.map((id, encoding) => id -> encoding.as[StepDetails].value) shouldEqual
+            steps.map(step => step.id -> step.details).toMap
+        }
       }
     }
 

@@ -38,7 +38,7 @@ final class ExportedPlanDecoderTest extends AnyFreeSpec with Matchers with Eithe
     val directory = PlanDirectory(root)
     run(directory.create(PlanMetadata(plan.name), plan)).value
     change(run(root.acquireSubDirectory("steps")).value)
-    run(directory.fetch()).value
+    run(directory.fetch(includeDamaged = false)).value
   }
 
   // Closing the app while a step is being added or deleted can leave its file behind

@@ -48,8 +48,8 @@ private final class PlanStorage(scope: WorkerScope) {
   def create(metadata: PlanMetadata, plan: Plan): EventStream[Either[UIError, PlanID]] =
     withDirectory(_.create(metadata, plan))
 
-  def fetch(planID: PlanID): EventStream[Either[UIError, PlanExport]] =
-    withDirectory(_.fetch(planID))
+  def fetch(planID: PlanID, includeDamaged: Boolean): EventStream[Either[UIError, PlanExport]] =
+    withDirectory(_.fetch(planID, includeDamaged))
 
   def read(
     planID: PlanID,
