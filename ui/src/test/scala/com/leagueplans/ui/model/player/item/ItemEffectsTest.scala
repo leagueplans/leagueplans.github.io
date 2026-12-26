@@ -149,6 +149,23 @@ final class ItemEffectsTest extends AnyFreeSpec with Matchers {
       ItemEffects.room(scimitar, noted = false, EquipmentSlot.Weapon, player(((EquipmentSlot.Weapon, scimitar, false), 1)), items) shouldBe Some(0)
     }
 
+    "has room for more of a stack that a full place already holds, but not for a new one" in {
+      val full = player(((Kind.Inventory, coins, false), 5), ((Kind.Inventory, lobster, true), 5), ((Kind.Inventory, book, false), 26))
+      ItemEffects.room(coins, noted = false, Kind.Inventory, full, items) shouldBe None
+      ItemEffects.room(lobster, noted = true, Kind.Inventory, full, items) shouldBe None
+      ItemEffects.room(gold, noted = false, Kind.Inventory, full, items) shouldBe Some(0)
+
+      val fillers = (1000 until 1899).map(item(_))
+      val fullBank = player().copy(depositories = Map(
+        Kind.Bank -> Depository((lobster +: fillers).map(i => (i.id, false) -> 1).toMap, Kind.Bank)
+      ))
+      ItemEffects.room(lobster, noted = false, Kind.Bank, fullBank, items ++ fillers.map(i => i.id -> i)) shouldBe None
+
+      val equipped = player(((EquipmentSlot.Ammo, coins, false), 5))
+      ItemEffects.room(coins, noted = false, EquipmentSlot.Ammo, equipped, items) shouldBe None
+      ItemEffects.room(gold, noted = false, EquipmentSlot.Ammo, equipped, items) shouldBe Some(0)
+    }
+
     "counts a slot for each item that doesn't stack in the bank" in {
       val flask = item(5000, bankable = Item.Bankable.Yes(stacks = false))
       val fillers = (6000 until 6897).map(item(_))

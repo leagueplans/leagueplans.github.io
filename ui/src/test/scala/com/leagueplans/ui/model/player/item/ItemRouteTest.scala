@@ -47,6 +47,11 @@ final class ItemRouteTest extends AnyFreeSpec with Matchers {
       routes.filter(route => route.from.noted || route.to.noted) shouldBe List(ItemRoute(bank, notes), ItemRoute(notes, bank))
     }
 
+    "leaves out notes for items that can't be noted" in {
+      ItemRoute.allFor(item(noteable = false, Item.Bankable.Yes(stacks = true), equipmentType = None)) shouldBe
+        List(ItemRoute(bank, inventory), ItemRoute(inventory, bank))
+    }
+
     "leaves out the bank for items that can't be banked" in {
       ItemRoute.allFor(item(noteable = false, Item.Bankable.No, Some(EquipmentType.Weapon))) shouldBe List(
         ItemRoute(inventory, weapon),

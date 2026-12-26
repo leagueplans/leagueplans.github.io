@@ -82,6 +82,7 @@ final class ItemTransferTest extends AnyFreeSpec with Matchers {
       withdrawn(Quantity.Five) shouldBe Right(List(Exact(5)))
       withdrawn(Quantity.Ten) shouldBe Right(List(Exact(7)))
       withdrawn(Quantity.X(6)) shouldBe Right(List(Exact(6)))
+      withdrawn(Quantity.X(50)) shouldBe Right(List(Exact(7)))
       withdrawn(Quantity.All) shouldBe Right(List(ItemQuantity.Max))
     }
 
@@ -180,6 +181,14 @@ final class ItemTransferTest extends AnyFreeSpec with Matchers {
       ItemTransfer.quickMove(Holding(scimitar, noted = false, EquipmentSlot.Weapon), player(((EquipmentSlot.Weapon, scimitar, false), 1)), items, Settings.default)
         .map(_.effects) shouldBe
         Right(List(MoveItem(scimitar.id, Exact(1), EquipmentSlot.Weapon, notedInSource = false, Kind.Bank, noteInTarget = false)))
+    }
+
+    "quick-moves equipped items that can't be banked to the inventory" in {
+      val cape = item(8, bankable = Item.Bankable.No, equipmentType = Some(EquipmentType.Cape))
+      ItemTransfer
+        .quickMove(Holding(cape, noted = false, EquipmentSlot.Cape), player(((EquipmentSlot.Cape, cape, false), 1)), items + (cape.id -> cape), Settings.default)
+        .map(_.effects) shouldBe
+        Right(List(MoveItem(cape.id, Exact(1), EquipmentSlot.Cape, notedInSource = false, Kind.Inventory, noteInTarget = false)))
     }
   }
 }

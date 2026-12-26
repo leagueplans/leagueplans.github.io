@@ -42,6 +42,13 @@ final class LevelProgressTest extends AnyFreeSpec with Matchers {
       LevelProgress.shorten(Exp(1234567)) shouldBe "1.23M"
     }
 
+    "shortens exp from the first amount with six digits, and again with seven" in {
+      LevelProgress.shorten(Exp(99999)) shouldBe "99,999"
+      LevelProgress.shorten(Exp(100000)) shouldBe "100K"
+      LevelProgress.shorten(Exp(999999)) shouldBe "999K"
+      LevelProgress.shorten(Exp(1000000)) shouldBe "1.00M"
+    }
+
     "rounds a fraction of exp up, so it never reads as 0 to go" in {
       LevelProgress.shorten(Exp.tenths(3)) shouldBe "1"
     }
