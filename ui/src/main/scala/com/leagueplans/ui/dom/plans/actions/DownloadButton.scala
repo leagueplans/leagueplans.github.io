@@ -1,6 +1,7 @@
 package com.leagueplans.ui.dom.plans.actions
 
 import com.leagueplans.codec.encoding.Encoder
+import com.leagueplans.ui.model.HelpContact
 import com.leagueplans.ui.storage.client.StorageClient
 import com.leagueplans.ui.storage.model.{PlanExport, PlanID}
 import com.leagueplans.uicommon.dom.{IconButtonModifiers, ToastHub, Tooltip}
@@ -73,7 +74,7 @@ object DownloadButton {
       ToastHub.Type.Warning,
       20.seconds,
       s"“$name” was downloaded, but it's damaged",
-      Some("Importing it may not work, so don't rely on it as a backup. You can still share it when asking for help.")
+      Some(s"Importing it may not work, so don't rely on it as a backup. For help, send it to ${HelpContact.description}.")
     )
 
   private def compress(plan: PlanExport): EventStream[Blob] = {

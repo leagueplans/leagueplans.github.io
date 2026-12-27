@@ -1,6 +1,7 @@
 package com.leagueplans.ui.dom.plans
 
 import com.leagueplans.ui.dom.plans.actions.DownloadButton
+import com.leagueplans.ui.model.HelpContact
 import com.leagueplans.ui.storage.model.PlanID
 import com.leagueplans.uicommon.dom.Tooltip
 import com.raquo.laminar.api.{L, textToTextNode}
@@ -11,8 +12,8 @@ import com.raquo.laminar.api.{L, textToTextNode}
   */
 object UnreadablePlans {
   val note: String =
-    "This version of the site couldn't read these plans. You can still download their files, to" +
-      " share when asking for help."
+    "This version of the site couldn't read these plans, but you can still download their files. For" +
+      s" help, send them to ${HelpContact.description}."
 
   /** Stands in for a row's text. The plan's name couldn't be read, so it's told apart by its ID. */
   def describe(id: PlanID, classes: PlanRow.Classes): L.Span =

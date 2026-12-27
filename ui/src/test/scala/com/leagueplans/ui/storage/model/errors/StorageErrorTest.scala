@@ -14,7 +14,7 @@ final class StorageErrorTest extends AnyFreeSpec with Matchers {
     "shows the plain words first, then the detail to share" in {
       damaged.message shouldEqual
         "Some saved data can't be read. It may be damaged, or from a newer version of the site, so try reloading the page." +
-          " If you ask for help, include this: settings.bin: No data"
+          " For help, message @granarder on Discord, and include this: settings.bin: No data"
     }
 
     "shows only the plain words if there's no more to know" in {
@@ -47,7 +47,7 @@ final class StorageErrorTest extends AnyFreeSpec with Matchers {
         StoredPlanError.copying(MigrationError.Custom("No root"), id)
       ).foreach(
         _.message shouldEqual "This plan was made with an older version of the site, and couldn't be brought up to date." +
-          " If you ask for help, include this: No root"
+          " For help, message @granarder on Discord, and include this: No root"
       )
     }
 

@@ -2,6 +2,7 @@ package com.leagueplans.ui.dom.plans
 
 import com.leagueplans.codec.decoding.DecodingFailure
 import com.leagueplans.ui.dom.plans.PlanManager.*
+import com.leagueplans.ui.model.HelpContact
 import com.leagueplans.ui.model.plan.Plan
 import com.leagueplans.ui.model.status.StatusTracker
 import com.leagueplans.ui.storage.ExportedPlanDecoder
@@ -146,7 +147,7 @@ final class PlanManager(val storage: StorageClient, val toasts: ToastHub.Publish
       ToastHub.Type.Warning,
       20.seconds,
       title,
-      Some(s"You can download $files from the plan list, to share when asking for help.")
+      Some(s"For help, message ${HelpContact.description}, and include $files, which you can download from the plan list.")
     )
 
   /** Re-reads the list of plans, which doesn't hear about plans that other tabs create */
