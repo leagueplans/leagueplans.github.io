@@ -13,7 +13,7 @@ import com.leagueplans.ui.storage.model.{Rename, StepUpdates}
 import com.leagueplans.uicommon.dom.{ContextMenu, Modal, Popover, ToastHub, Tooltip}
 import com.raquo.airstream.core.{Observer, Signal}
 import com.raquo.airstream.state.{Val, Var}
-import com.raquo.laminar.api.{L, enrichSource}
+import com.raquo.laminar.api.{L, enrichSource, eventPropToProcessor}
 
 
 object PlanningPageBootstrap {
@@ -112,8 +112,10 @@ object PlanningPageBootstrap {
       forester.updates --> Observer(projectionClient.applyForestUpdates),
       settings.signal.changes --> Observer(projectionClient.updateSettings),
       focusedStep.changes --> Observer(projectionClient.changeFocus),
+      L.windowEvents(_.onStorage).filter(ViewerAccountStorage.isChangedBy).mapTo(ViewerAccountStorage.load()) --> account,
       account.signal.changes --> Observer { (account: ViewerAccount) =>
-        ViewerAccountStorage.save(account)
+        // Not when another tab has just saved it, or the two could go on answering each other
+        if (account != ViewerAccountStorage.load()) ViewerAccountStorage.save(account)
         projectionClient.updateAccount(account)
       },
       projectionClient.projectionsStatus --> Observer(statusTracker.set(ProjectionClient.projectionStatusKey, _)),
