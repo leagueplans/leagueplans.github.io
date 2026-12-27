@@ -11,7 +11,8 @@ import scala.scalajs.js
 import scala.scalajs.js.annotation.JSImport
 
 object TaskFinder {
-  def apply(newTask: LeagueTask, existingOptions: List[LeagueTask]): (L.Div, EventStream[LeagueTask]) = {
+  /** Also gives the task chosen last, or the other search's if that one has nothing chosen now */
+  def apply(newTask: LeagueTask, existingOptions: List[LeagueTask]): (L.Div, EventStream[Option[LeagueTask]]) = {
     val nameFuse = Fuse(
       existingOptions,
       new FuseOptions {
@@ -39,9 +40,14 @@ object TaskFinder {
       ),
       toNode(newTask)
     )
-    val combinedStream = EventStream.merge(nameResult.changes, descriptionResult.changes).collectSome
-    (node, combinedStream)
+    (node, latestChoice(nameResult, descriptionResult))
   }
+
+  private[taskimporter] def latestChoice[T](a: Signal[Option[T]], b: Signal[Option[T]]): EventStream[Option[T]] =
+    EventStream.merge(
+      a.changes.withCurrentValueOf(b).map(_.orElse(_)),
+      b.changes.withCurrentValueOf(a).map(_.orElse(_))
+    )
 
   @js.native @JSImport("/styles/taskFinder.module.css", JSImport.Default)
   private object Styles extends js.Object {

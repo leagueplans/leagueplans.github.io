@@ -18,7 +18,7 @@ object DecisionMaker {
   }
 
   def apply(
-    existingTaskStream: EventStream[LeagueTask],
+    existingTaskStream: EventStream[Option[LeagueTask]],
     newTaskSignal: Signal[LeagueTask],
     observer: Observer[Decision]
   ): L.Div =
@@ -27,7 +27,7 @@ object DecisionMaker {
       L.children <--
         existingTaskStream
           .withCurrentValueOf(newTaskSignal)
-          .map((existingTask, newTask) =>
+          .map((existingTask, newTask) => existingTask.toList.flatMap(existingTask =>
             List(
               mergeChoice(
                 "Merge (prefer existing name/description)",
@@ -44,7 +44,7 @@ object DecisionMaker {
                 observer
               ),
             )
-          ),
+          )),
       L.child <-- newTaskSignal.map(newButton(_, observer))
     )
 
