@@ -30,6 +30,9 @@ object DiaryOption {
       tierButton(region, DiaryTier.Elite, completedEliteSignal, regionObserver, tierObserver, tooltip),
     )
 
+  private[diary] def tierName(region: DiaryRegion, tier: DiaryTier, complete: Boolean): String =
+    s"${region.name} ${tier.toString.toLowerCase} tier${if (complete) ", complete" else ""}"
+
   @js.native @JSImport("/styles/planning/player/diary/diaryOption.module.css", JSImport.Default)
   private object Styles extends js.Object {
     val option: String = js.native
@@ -70,9 +73,9 @@ object DiaryOption {
     )).amend(
       L.cls(Styles.tier),
       L.child <-- completeSignal.map(DiaryTierIcon(region, tier, _).amend(L.cls(Styles.icon))),
-      IconButtonModifiers(
-        tooltipContents = s"$tier tier",
-        screenReaderDescription = s"$tier tier",
+      IconButtonModifiers.using(
+        tooltipContents = Signal.fromValue(s"$tier tier"),
+        screenReaderDescription = completeSignal.map(tierName(region, tier, _)),
         tooltip,
         tooltipPlacement = Placement.bottom
       )
