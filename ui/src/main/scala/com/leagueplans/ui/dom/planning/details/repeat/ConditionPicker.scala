@@ -227,7 +227,9 @@ object ConditionPicker {
                 L.aria.selected <-- isHighlighted,
                 // Keeps the focus where it is, for the keys
                 L.onMouseDown.preventDefault --> (_ => ()),
-                L.onMouseEnter --> (_ => highlighted.set(index)),
+                // Not on entering, which browsers also report when the list moves under a still pointer
+                L.onMouseMove --> (_ => if (highlighted.now() != index) highlighted.set(index)),
+                L.onFocus --> (_ => highlighted.set(index)),
                 L.onClick --> (_ => entry.pick()),
                 entry.content
               )
