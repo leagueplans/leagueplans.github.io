@@ -1,6 +1,7 @@
 package com.leagueplans.ui.dom.planning.player.item.bank
 
 import com.leagueplans.ui.dom.planning.player.card.Card
+import com.leagueplans.ui.dom.planning.player.item.card.ItemCardParts.noFocusTip
 import com.leagueplans.ui.dom.planning.player.item.{AmountStepKeys, ItemActionRunner}
 import com.leagueplans.ui.model.plan.ItemQuantity
 import com.leagueplans.ui.model.player.item.ItemActions.Action
@@ -109,8 +110,8 @@ object BankFooter {
       ),
       L.span(
         L.cls(Styles.deposits),
-        depositButton("Deposit inventory", depositInventoryIcon, runner, depositInventory, tooltip),
-        depositButton("Deposit worn items", depositEquipmentIcon, runner, depositEquipment, tooltip)
+        depositButton("Deposit inventory", depositInventoryIcon, "There's nothing to bank in the inventory", runner, depositInventory, tooltip),
+        depositButton("Deposit worn items", depositEquipmentIcon, "There's nothing worn to bank", runner, depositEquipment, tooltip)
       )
     )
   }
@@ -180,9 +181,11 @@ object BankFooter {
       case _ => ()
     }
 
+  /** @param nothingToBank why the button's disabled, while a step's focused */
   private def depositButton(
     label: String,
     icon: String,
+    nothingToBank: String,
     runner: ItemActionRunner,
     deposit: Player => Option[Action],
     tooltip: Tooltip
@@ -200,7 +203,9 @@ object BankFooter {
         L.disabled <-- action.map(_.isEmpty),
         L.onClick.compose(_.sample(action).collectSome) --> ((run, action) => run(action))
       ),
-      Signal.fromValue(label),
+      Signal.combine(noFocusTip(runner.run), action).map((noFocus, action) =>
+        if (noFocus.nonEmpty) noFocus else if (action.isEmpty) nothingToBank else label
+      ),
       tooltip
     )
   }
