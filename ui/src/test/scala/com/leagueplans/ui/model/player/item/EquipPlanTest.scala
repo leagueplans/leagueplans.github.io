@@ -76,11 +76,11 @@ final class EquipPlanTest extends AnyFreeSpec with Matchers {
         Some(equipAll(arrows, from = Kind.Bank, slot = EquipmentSlot.Ammo))
     }
 
-    "equips the given quantity of a stackable item, up to what's held" in {
+    "equips the given quantity of a stackable item, even if fewer are held" in {
       EquipPlan(arrows, Kind.Bank, player((Kind.Bank, arrows, 250)), ItemQuantity.Exact(10)) shouldBe
         Some(equip(arrows, 10, from = Kind.Bank, slot = EquipmentSlot.Ammo))
       EquipPlan(arrows, Kind.Bank, player((Kind.Bank, arrows, 5)), ItemQuantity.Exact(10)) shouldBe
-        Some(equip(arrows, 5, from = Kind.Bank, slot = EquipmentSlot.Ammo))
+        Some(equip(arrows, 10, from = Kind.Bank, slot = EquipmentSlot.Ammo))
     }
 
     "can't equip items without a slot, or that aren't held" in {

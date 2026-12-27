@@ -15,7 +15,8 @@ import com.leagueplans.ui.model.player.item.Depository.Kind.EquipmentSlot
 object EquipPlan {
   /** @param source where the item is taken from, unnoted
     * @param quantity how many of a stackable item to equip, such as the bank's withdraw quantity.
-    *                 Anything else is equipped one at a time.
+    *                 Anything else is equipped one at a time. More than is held can be asked for,
+    *                 and the plan shows the problem.
     * @return the move, or None if the item can't be equipped or isn't held
     */
   def apply(
@@ -26,14 +27,12 @@ object EquipPlan {
   ): Option[MoveItem] =
     for {
       equipmentType <- item.equipmentType
-      held = player.get(source).count(item.id, noted = false)
-      if held > 0
+      if player.get(source).count(item.id, noted = false) > 0
     } yield {
       val slot = EquipmentSlot.from(equipmentType)
       val equipped = quantity match {
         case _ if !item.stackable => ItemQuantity.Exact(1)
-        case ItemQuantity.Exact(n) => ItemQuantity.Exact(math.min(n, held))
-        case ItemQuantity.Max => ItemQuantity.Max
+        case _ => quantity
       }
       MoveItem(item.id, equipped, source, notedInSource = false, slot, noteInTarget = false)
     }
