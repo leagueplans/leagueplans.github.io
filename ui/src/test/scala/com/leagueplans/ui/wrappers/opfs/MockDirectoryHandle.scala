@@ -33,6 +33,9 @@ object MockDirectoryHandle {
         def read[T : Decoder](name: String): EventStream[Either[FileSystemError, T]] =
           self.read(name)
 
+        def readBytes(name: String): EventStream[Either[FileSystemError, Array[Byte]]] =
+          self.readBytes(name)
+
         def replaceFileContent[T : Encoder](name: String, content: T): EventStream[Either[FileSystemError, ?]] =
           self.replaceFileContent(name, content)
     }
@@ -71,6 +74,9 @@ final class MockDirectoryHandle(canWrite: String => Boolean = _ => true) {
       case Some(data) => Decoder.decode(data).left.map(DecodingError(name, _))
       case None => Left(FileDoesNotExist(name))
     })
+
+  def readBytes(name: String): EventStream[Either[FileSystemError, Array[Byte]]] =
+    wrap(files.get(name).map(data => FileEncoding(data.getBytes).encoded.getBytes).toRight(FileDoesNotExist(name)))
 
   def replaceFileContent[T : Encoder](name: String, content: T): EventStream[Either[FileSystemError, ?]] =
     wrap(Either.cond(canWrite(name), files += name -> Encoder.encode(content), StorageQuotaExceeded))

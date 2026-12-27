@@ -1,7 +1,8 @@
 package com.leagueplans.ui.storage
 
 import com.leagueplans.codec.Encoding
-import com.leagueplans.codec.decoding.Decoder
+import com.leagueplans.codec.decoding.{Decoder, DecodingFailure}
+import com.leagueplans.codec.encoding.Encoder
 import com.leagueplans.ui.storage.migrations.*
 import com.leagueplans.ui.storage.model.{PlanExport, SchemaVersion}
 import com.leagueplans.ui.testutils.readFile
@@ -68,6 +69,22 @@ final class DamagedPlanTest extends AnyFreeSpec with Matchers with OptionValues 
         importPlan(bytes).value shouldBe a[Right[?, ?]]
       }
     )
+
+    // As in a download of a plan with damaged files
+    "is refused if part of the plan is only a damaged file's bytes" in {
+      val damaged = Encoding.Len(Array[Byte](3, 5, 1))
+      samples.foreach { (name, bytes) =>
+        val plan = Decoder.decodeMessage[PlanExport](bytes).fold(throw _, identity)
+        val withDamage =
+          List(plan.copy(metadata = damaged), plan.copy(settings = damaged), plan.copy(mappings = damaged)) ++
+            plan.steps.keys.map(id => plan.copy(steps = plan.steps + (id -> damaged)))
+        withDamage.foreach(plan =>
+          withClue(s"$name: ")(importPlan(Encoder.encode(plan).getBytes).value should matchPattern {
+            case Left(_: DecodingFailure) =>
+          })
+        )
+      }
+    }
 
     "always gives an answer for a damaged file" in {
       val random = Random(1)

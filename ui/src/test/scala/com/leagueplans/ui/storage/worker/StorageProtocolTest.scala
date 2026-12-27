@@ -22,6 +22,13 @@ final class StorageProtocolTest extends AnyFreeSpec with Matchers {
       roundTrip(message) shouldEqual message
     }
 
+    "round-trips whether a fetch includes damaged files" in {
+      List(true, false).foreach { includeDamaged =>
+        val message: ToCoordinator = ToCoordinator.Fetch(7, planID, includeDamaged)
+        roundTrip(message) shouldEqual message
+      }
+    }
+
     "round-trips plans that couldn't be read" in {
       val message: ToClient = ToClient.Plans(7, PlanList(Map.empty, Set(planID)))
       roundTrip(message) shouldEqual message

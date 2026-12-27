@@ -69,12 +69,22 @@ final class StepsDirectory[T : DirectoryHandleLike](underlying: T) {
   def list(): EventStream[Either[FileSystemError, Set[Step.ID]]] =
     underlying.listFiles().map(_.map(_.map(toStepID).toSet))
 
-  def fetch(): EventStream[Either[FileSystemError, Map[Step.ID, Encoding]]] =
+  /** @param includeDamaged whether steps that can't be parsed are included, as the bytes their files
+    *                       hold. A file that the browser can't read at all is then a failure, so that
+    *                       no step goes missing without a word. Otherwise, both are left out. */
+  def fetch(includeDamaged: Boolean): EventStream[Either[FileSystemError, Map[Step.ID, Encoding]]] =
     underlying.listFiles().andThen(fileNames =>
       fileNames
-        .map(fileName => underlying.read[Encoding](fileName).map(fileName -> _))
+        .map(fileName => EncodedFile.read(underlying, fileName, includeDamaged).map(toStepID(fileName) -> _))
         .pipe(EventStream.safeSequence)
-        .map(_.collect { case (fileName, Right(encoding)) => toStepID(fileName) -> encoding }.toMap)
-        .map(Right(_))
+        .map { results =>
+          // A listed file may not exist if the app closed before a new step was saved. There's nothing
+          // of it to include, so it doesn't stop the rest of the plan being downloaded.
+          val failure = results.collectFirst {
+            case (_, Left(error)) if !error.isInstanceOf[FileSystemError.FileDoesNotExist] => error
+          }
+          val steps = results.collect { case (id, Right(encoding)) => id -> encoding }.toMap
+          failure.filter(_ => includeDamaged).toLeft(steps)
+        }
     )
 }
