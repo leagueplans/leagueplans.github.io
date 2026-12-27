@@ -17,7 +17,7 @@ import com.leagueplans.uicommon.wrappers.floatingui.FloatingConfig
 import com.raquo.airstream.core.{EventStream, Signal}
 import com.raquo.airstream.state.Var
 import com.raquo.laminar.api.{L, StringValueMapper, enrichSource, eventPropToProcessor, seqToModifier, textToTextNode}
-import org.scalajs.dom.{KeyValue, document}
+import org.scalajs.dom.{HTMLElement, HTMLTextAreaElement, KeyValue, document}
 
 import scala.concurrent.duration.DurationInt
 import scala.scalajs.js
@@ -217,7 +217,7 @@ object StepElement {
       L.onMountCallback[L.HtmlElement] { ctx =>
         if (focusPending) {
           focusPending = false
-          js.timers.setTimeout(0)(ctx.thisNode.ref.focus()): Unit
+          js.timers.setTimeout(0)(takeFocus(ctx.thisNode.ref)): Unit
         }
       },
       L.onClick.handledAs(stepID) --> focusController.toggle,
@@ -227,12 +227,19 @@ object StepElement {
         // take focus once the superstep has started to open. Both directions are deferred to
         // keep them in order.
         isFocused.changes.delay(ms = 0) --> {
-          case true => ctx.ref.focus()
+          case true => takeFocus(ctx.ref)
           case false => ctx.ref.blur()
         }
       )
     )
   }
+
+  /** Not from a text box, which the user may have opened, and be typing in, since the step was selected */
+  private def takeFocus(element: HTMLElement): Unit =
+    document.activeElement match {
+      case _: HTMLTextAreaElement => ()
+      case _ => element.focus()
+    }
 
   private def toHoverListeners(isHovering: Var[Boolean]): L.Modifier[L.HtmlElement] =
     List(

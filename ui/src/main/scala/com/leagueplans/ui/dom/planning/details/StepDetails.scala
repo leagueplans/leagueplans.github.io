@@ -29,6 +29,8 @@ import scala.scalajs.js.annotation.JSImport
 object StepDetails {
   /** @param settings the plan's settings, which say how effects apply
     * @param stepEditor changes the step's effects and requirements
+    * @param takeWaitingEditRequest whether a field was asked for before the details were there to hear
+    *                               it. Once taken, it's no longer waiting.
     * @param tips whether to show the hints for newcomers
     * @param planHasEffects whether any step in the plan has an effect
     * @param openSection switches the planning page to a section, as if its icon in the rail were clicked
@@ -48,6 +50,7 @@ object StepDetails {
     stepEditor: StepEditor,
     playersAround: Signal[Option[(Player, Player)]],
     fieldEditRequests: EventStream[EditRequest],
+    takeWaitingEditRequest: EditRequest => Boolean,
     contextMenu: ContextMenu,
     popover: Popover,
     undoToasts: UndoToasts,
@@ -138,7 +141,12 @@ object StepDetails {
       L.div(
         L.cls(Styles.header),
         Breadcrumbs(stepSignal, forester.signal, focusController, tooltip),
-        DescriptionField(stepSignal, forester, fieldEditRequests.filter(_ == EditRequest.Description).mapToUnit),
+        DescriptionField(
+          stepSignal,
+          forester,
+          fieldEditRequests.filter(_ == EditRequest.Description).mapToUnit,
+          takeWaitingRequest = () => takeWaitingEditRequest(EditRequest.Description)
+        ),
         NotRunNotice(stepSignal, forester.signal, loops.all, focusController),
         TimingRows(
           stepSignal,
