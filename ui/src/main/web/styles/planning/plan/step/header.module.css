@@ -120,7 +120,7 @@
   padding: 0.35rem 0;
   line-height: 1.35;
   overflow-wrap: anywhere;
-  white-space-collapse: preserve-breaks;
+  white-space: pre-line;
 }
 
 /* Like the timing in the step details */
