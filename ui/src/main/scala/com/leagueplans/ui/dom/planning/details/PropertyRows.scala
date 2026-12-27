@@ -100,18 +100,18 @@ object PropertyRows {
       tooltip
     ).amend(
       commits.events.withCurrentValueOf(stepSignal) --> { (duration, step) =>
-        if (duration != step.duration) forester.update(step.id, _.deepCopy(duration = duration))
+        forester.update(step.id, _.deepCopy(duration = duration))
       }
     )
   }
 
-  private def describeDuration(duration: Duration): String =
+  private[details] def describeDuration(duration: Duration): String =
     if (duration.length == 0)
       "No duration"
     else
       duration.unit match {
         case Duration.Unit.Ticks =>
-          s"${duration.length} ticks (${DurationText.format(Duration.seconds((duration.length * 3 + 2) / 5))})"
+          s"${duration.length} ${if (duration.length == 1) "tick" else "ticks"} (${DurationText.format(Duration.seconds((duration.length * 3 + 2) / 5))})"
         case Duration.Unit.Seconds =>
           DurationText.format(duration)
       }

@@ -29,5 +29,19 @@ final class DurationTest extends CodecSpec {
           Array[Byte](0b1100, 0b100) ++ Encoder.encode(Duration.Unit.Seconds).getBytes
       )
     }
+
+    "comparing" - {
+      "ignores the unit when both lengths are zero" in {
+        Duration.ticks(0) shouldEqual Duration.seconds(0)
+        Duration.ticks(0).hashCode() shouldEqual Duration.seconds(0).hashCode()
+      }
+
+      "compares the units of any other lengths" in {
+        Duration.ticks(5) shouldEqual Duration.ticks(5)
+        Duration.ticks(5) should not equal Duration.ticks(6)
+        Duration.ticks(5) should not equal Duration.seconds(5)
+        Duration.ticks(5) should not equal Duration.seconds(3)
+      }
+    }
   }
 }
