@@ -192,10 +192,15 @@ object ItemActions {
   ): Option[Action] =
     EquipPlan(holding.item, holding.place, player, quantity).map { move =>
       val displaced = EquipPlan.displaced(move, player, items).map(moved => items(moved.item).fullName).mkString(" and ")
+      // A whole stack goes by its name alone, as it does when it's taken off
+      val what = move.quantity match {
+        case ItemQuantity.Exact(_) => describe(holding.item, move.quantity)
+        case ItemQuantity.Max => holding.item.fullName
+      }
       Action(
         List(move),
-        s"Equipped ${holding.item.fullName}",
-        s"Equip ${holding.item.fullName}${if (displaced.isEmpty) "" else s", unequipping $displaced"}",
+        s"Equipped $what",
+        s"Equip $what${if (displaced.isEmpty) "" else s", unequipping $displaced"}",
         Option.when(displaced.nonEmpty)(s"Unequipped $displaced.")
       )
     }

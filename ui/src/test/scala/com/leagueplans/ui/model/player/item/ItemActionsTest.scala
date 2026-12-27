@@ -170,6 +170,19 @@ final class ItemActionsTest extends AnyFreeSpec with Matchers {
         Some(List(MoveItem(scimitar.id, Exact(1), Kind.Inventory, notedInSource = false, EquipmentSlot.Weapon, noteInTarget = false)))
     }
 
+    "says how many it equips from a stack, unless it's all of them" in {
+      val holding = Holding(arrows, noted = false, Kind.Bank)
+      val archer = player.copy(depositories =
+        player.depositories + (Kind.Bank -> Depository(Map((arrows.id, false) -> 250), Kind.Bank))
+      )
+      def words(quantity: ItemQuantity) =
+        ItemActions.equip(holding, archer, items, quantity).map(action => (action.preview, action.report))
+
+      words(Exact(10)) shouldBe Some(("Equip 10 × Bronze arrow", "Equipped 10 × Bronze arrow"))
+      words(Exact(1)) shouldBe Some(("Equip Bronze arrow", "Equipped Bronze arrow"))
+      words(ItemQuantity.Max) shouldBe Some(("Equip Bronze arrow", "Equipped Bronze arrow"))
+    }
+
     "only offers what suits the stack" in {
       ItemActions.canBank(Holding(book, noted = false, Kind.Inventory)) shouldBe false
       ItemActions.canBank(Holding(logs, noted = false, Kind.Bank)) shouldBe false
