@@ -4,7 +4,7 @@ import com.leagueplans.ui.dom.planning.forest.Forester
 import com.leagueplans.ui.model.common.forest.Forest
 import com.leagueplans.ui.model.plan.Step
 import com.leagueplans.uicommon.utils.dom.InputMethod
-import com.raquo.airstream.core.Signal
+import com.raquo.airstream.core.{EventStream, Signal}
 import com.raquo.airstream.state.{StrictSignal, Var}
 import com.raquo.laminar.api.{L, eventPropToProcessor, textToTextNode}
 import org.scalajs.dom.{HTMLTextAreaElement, KeyValue, KeyboardEvent, document}
@@ -35,6 +35,12 @@ final class NewStepDraft(forester: Forester[Step.ID, Step]) {
 
   private val positionState = Var(Option.empty[NewStepPosition])
   val position: StrictSignal[Option[NewStepPosition]] = positionState.signal
+
+  /** The steps that have to be open for the row to be seen, each time it opens or moves */
+  val shownIn: EventStream[List[Step.ID]] =
+    position.changes.collect { case Some(NewStepPosition(Some(parent), _)) =>
+      parent +: forester.signal.now().ancestors(parent)
+    }
 
   private val text = Var("")
   // The row is rebuilt whenever it moves, so this tracks the box that's currently shown
@@ -113,9 +119,14 @@ final class NewStepDraft(forester: Forester[Step.ID, Step]) {
         L.onMountCallback { ctx =>
           val input = ctx.thisNode.ref
           currentInput = Some(input)
-          fitHeight(input)
-          input.focus()
-          input.setSelectionRange(input.value.length, input.value.length)
+          // A box inside a collapsed step is hidden until the step starts to open, which is after this,
+          // and can't take the focus before. A timer would be too late: when Tab moves the box, the
+          // old one's onBlur would go first, and add the step.
+          js.Promise.resolve[Unit](()).`then`[Unit] { _ =>
+            fitHeight(input)
+            input.focus()
+            input.setSelectionRange(input.value.length, input.value.length)
+          }: Unit
         }
       ),
       L.div(
