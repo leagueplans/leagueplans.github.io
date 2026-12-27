@@ -2,7 +2,7 @@ package com.leagueplans.ui.model.player.skill
 
 import com.leagueplans.common.model.Skill
 import com.leagueplans.ui.model.plan.ExpTarget
-import com.leagueplans.uicommon.utils.scala.IntOps.withCommas
+import com.leagueplans.uicommon.utils.scala.IntOps.{withCommas, withoutCommas}
 
 /** Works out the base exp a skill card's form adds, and what it comes to after the multiplier.
   *
@@ -121,7 +121,7 @@ object ExpGain {
 
   /** Exp each action gives, to the tenth that exp is kept to. Blank is none. */
   private def expEach(text: String, skill: Skill): Either[Problem, Option[Exp]] =
-    cleaned(text) match {
+    decimal(text).flatMap {
       case "" => Right(None)
       case text =>
         text.toDoubleOption.map(each => math.round(each * 10)).filter(_ > 0) match {
@@ -132,23 +132,23 @@ object ExpGain {
     }
 
   private def actionCount(text: String): Either[Problem, Int] =
-    cleaned(text).toIntOption.filter(_ >= 1).toRight(Problem.Invalid("Type a number of actions from 1."))
+    withoutCommas(text.trim).flatMap(_.toIntOption).filter(_ >= 1).toRight(Problem.Invalid("Type a number of actions from 1."))
 
   /** The target, as typed. Blank is no target. Targets that every skill starts at are refused, as
     * no change to the plan could make them gain anything. */
   private def target(draft: Draft): Either[Problem, Option[ExpTarget]] = {
-    val text = cleaned(draft.target)
+    val text = draft.target.trim
     if (text.isEmpty) Right(None)
     else
       draft.targetKind match {
         case TargetKind.Level =>
-          text.toIntOption match {
+          withoutCommas(text).flatMap(_.toIntOption) match {
             case Some(n) if n > 99 => Left(Problem.Invalid("Levels stop at 99. Switch the target to xp to aim past it."))
             case Some(n) if n >= 2 => Right(Some(ExpTarget.AtLevel(Level(n))))
             case _ => Left(Problem.Invalid("Type a level from 2 to 99, such as 30."))
           }
         case TargetKind.Exp =>
-          text.toDoubleOption match {
+          decimal(text).map(_.toDoubleOption).flatMap {
             case Some(xp) if xp > Exp.max.raw / 10 => Left(Problem.Invalid(s"A skill can have at most ${(Exp.max.raw / 10).withCommas} xp."))
             case Some(xp) if math.round(xp * 10) > 0 => Right(Some(ExpTarget.AtExp(Exp.tenths(math.round(xp * 10).toInt))))
             case _ => Left(Problem.Invalid("Type an amount of xp, such as 13034431."))
@@ -179,6 +179,6 @@ object ExpGain {
   private def pastMax(skill: Skill): Problem =
     Problem.Invalid(s"That would take $skill past ${(Exp.max.raw / 10).withCommas} xp, the most a skill can have.")
 
-  private def cleaned(text: String): String =
-    text.trim.replace(",", "")
+  private def decimal(text: String): Either[Problem, String] =
+    withoutCommas(text.trim).toRight(Problem.Invalid("Use a point for decimals, as in 17.5."))
 }

@@ -1,6 +1,6 @@
 package com.leagueplans.uicommon.utils.scala
 
-import com.leagueplans.uicommon.utils.scala.IntOps.{ordinal, withCommas}
+import com.leagueplans.uicommon.utils.scala.IntOps.{ordinal, withCommas, withoutCommas}
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -9,6 +9,19 @@ final class IntOpsTest extends AnyFreeSpec with Matchers {
     "withCommas" - {
       "separates thousands" in {
         1234567.withCommas shouldBe "1,234,567"
+      }
+    }
+
+    "withoutCommas" - {
+      "takes out commas that mark thousands" in {
+        List("1,000", "12,345,678", "1,234.5", "+1,250", "1,000k", "1,000.5k", "250", "1.5k", "").map(withoutCommas) shouldBe
+          List("1000", "12345678", "1234.5", "+1250", "1000k", "1000.5k", "250", "1.5k", "").map(Some(_))
+      }
+
+      "refuses any others" in {
+        List("17,5", "1,5k", "12,50", "0,500", "1.234,5", "1,0000", "1234,567", "1,,000", ",500", "1,000,", "1,000.5,5").foreach(text =>
+          withClue(text)(withoutCommas(text) shouldBe None)
+        )
       }
     }
 

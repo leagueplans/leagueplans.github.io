@@ -34,6 +34,16 @@ final class ConditionFieldsTest extends AnyFreeSpec with Matchers {
       ConditionFields.parse(xp, "13,034,431") shouldBe Right(xp.copy(target = ExpTarget.AtExp(Exp(13034431))))
     }
 
+    "take a comma only where it marks thousands" in {
+      ConditionFields.parse(xp, "1.234,5") shouldBe Left("Use a point for decimals, as in 17.5")
+      ConditionFields.parse(count, "1,250") shouldBe Right(count.copy(quantity = 1250))
+      ConditionFields.parse(count, "12,50") shouldBe Left("Type an amount from 0")
+      ConditionFields.parse(time, "5,400") shouldBe Right(time.copy(atLeast = Duration.seconds(5400)))
+      ConditionFields.parse(time, "5,4").isLeft shouldBe true
+      ConditionFields.parseMax("1,000") shouldBe Right(Some(1000))
+      ConditionFields.parseMax("1,00").isLeft shouldBe true
+    }
+
     "read an amount from 0" in {
       ConditionFields.parse(count, "28") shouldBe Right(count.copy(quantity = 28))
       ConditionFields.parse(count, "-1").isLeft shouldBe true

@@ -3,7 +3,7 @@ package com.leagueplans.ui.dom.planning.details
 import com.leagueplans.ui.model.plan.Effect
 import com.leagueplans.ui.model.player.skill.Exp
 import com.leagueplans.uicommon.dom.{ArrowText, InlineEdit}
-import com.leagueplans.uicommon.utils.scala.IntOps.withCommas
+import com.leagueplans.uicommon.utils.scala.IntOps.{withCommas, withoutCommas}
 import com.raquo.airstream.core.{Observer, Signal}
 import com.raquo.laminar.api.{L, nodeSeqToModifier, textToTextNode}
 
@@ -51,7 +51,7 @@ object ExpDetail {
   def withActions(effect: Effect, text: String): Either[String, Effect] =
     effect match {
       case e: Effect.GainExp =>
-        text.trim.replace(",", "").toIntOption match {
+        withoutCommas(text.trim).flatMap(_.toIntOption) match {
           case Some(n) if n >= 1 => withinLimit(e.expEach, n).map(_ => e.copy(actions = n))
           case _ => Left("Type a number of actions from 1")
         }

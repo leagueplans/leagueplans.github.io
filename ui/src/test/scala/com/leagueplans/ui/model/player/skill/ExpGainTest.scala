@@ -45,6 +45,17 @@ final class ExpGainTest extends AnyFreeSpec with Matchers with EitherValues {
       gain(target = "30.5") shouldBe a[Left[Problem.Invalid, ?]]
     }
 
+    "takes a comma only where it marks thousands" in {
+      gain(each = "1,250.5").value.base shouldBe Exp(1250.5)
+      gain(actions = "1,000", each = "2").value.actions shouldBe 1000
+      gain(target = "1,000", kind = TargetKind.Exp).value.target shouldBe Some(ExpTarget.AtExp(Exp(1000)))
+      val usePoint = Left(Problem.Invalid("Use a point for decimals, as in 17.5."))
+      gain(each = "17,5") shouldBe usePoint
+      gain(target = "1.234,5", kind = TargetKind.Exp) shouldBe usePoint
+      gain(actions = "12,50", each = "2") shouldBe Left(Problem.Invalid("Type a number of actions from 1."))
+      gain(target = "3,0") shouldBe Left(Problem.Invalid("Type a level from 2 to 99, such as 30."))
+    }
+
     "with a target level" - {
       "counts the actions that reach it, with the multiplier" in {
         // 1,154 exp to level 10 at 10 exp each and 5× is 23.08 actions

@@ -12,7 +12,7 @@ import com.leagueplans.uicommon.dom.{ArrowText, Button, IconButtonModifiers, Pop
 import com.leagueplans.uicommon.facades.floatingui.Placement
 import com.leagueplans.uicommon.utils.dom.CommandKey
 import com.leagueplans.uicommon.utils.laminar.EventProcessorOps.{handled, handledWith}
-import com.leagueplans.uicommon.utils.scala.IntOps.withCommas
+import com.leagueplans.uicommon.utils.scala.IntOps.{withCommas, withoutCommas}
 import com.leagueplans.uicommon.wrappers.floatingui.FloatingConfig
 import com.raquo.airstream.core.{EventStream, Observer, Signal}
 import com.raquo.airstream.eventbus.EventBus
@@ -60,7 +60,7 @@ object PropertyRows {
   }
 
   def parseRepetitions(text: String): Either[String, Int] =
-    text.trim.stripPrefix("×").stripPrefix("x").trim.toIntOption match {
+    withoutCommas(text.trim.stripPrefix("×").stripPrefix("x").trim).flatMap(_.toIntOption) match {
       case None => Left("Type a whole number of times")
       case Some(n) if n < 1 => Left("A step must happen at least once")
       case Some(n) if n > maxRepetitions =>
@@ -175,7 +175,7 @@ object PropertyRows {
           L.b(L.cls(Styles.value), DurationText.formatElapsed(total)),
           L.span(
             L.cls(Styles.note),
-            List(Option.when(reps > 1)(s"over $reps times"), Option.when(hasSubsteps)("with substeps")).flatten.mkString(", ")
+            List(Option.when(reps > 1)(s"over ${reps.withCommas} times"), Option.when(hasSubsteps)("with substeps")).flatten.mkString(", ")
           )
         ),
         toTooltip("Total", "How much time this step adds to the plan, counting its substeps and every time it runs."),

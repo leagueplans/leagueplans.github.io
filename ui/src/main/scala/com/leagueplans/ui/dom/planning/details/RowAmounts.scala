@@ -4,7 +4,7 @@ import com.leagueplans.common.model.Item
 import com.leagueplans.ui.model.plan.{Effect, ExpTarget, ItemChange, ItemQuantity, Requirement}
 import com.leagueplans.ui.model.player.item.ItemEffects
 import com.leagueplans.ui.model.player.skill.{Exp, Level}
-import com.leagueplans.uicommon.utils.scala.IntOps.withCommas
+import com.leagueplans.uicommon.utils.scala.IntOps.{withCommas, withoutCommas}
 
 /** The amounts on effect and requirement rows that can be edited in place */
 object RowAmounts {
@@ -96,6 +96,7 @@ object RowAmounts {
   /** @param most the word the error suggests for the most, though "max" and "all" both work */
   private def parseQuantity(text: String, most: String): Either[String, ItemQuantity] =
     ItemQuantity.parse(text).left.map {
+      case ItemQuantity.Problem.Comma => usePoint
       case ItemQuantity.Problem.AboveMax => s"A stack can hold at most ${Int.MaxValue.withCommas}"
       case _ => s"Type an amount from 1, such as 250 or 1.5k, or $most"
     }
@@ -113,7 +114,7 @@ object RowAmounts {
     }
 
   private def parseLevel(text: String): Either[String, Level] =
-    cleaned(text).toIntOption match {
+    cleaned(text).flatMap(_.toIntOption) match {
       case Some(level) if level >= 1 && level <= 99 => Right(Level(level))
       case _ => Left("Type a level from 1 to 99")
     }
@@ -122,11 +123,14 @@ object RowAmounts {
   def formatXp(exp: Exp): String =
     s"$exp\u00a0xp"
 
-  private def cleaned(text: String): String =
-    text.trim.replace(",", "").stripPrefix("+")
+  private def cleaned(text: String): Option[String] =
+    withoutCommas(text.trim).map(_.stripPrefix("+"))
+
+  /** For a comma that doesn't mark thousands, in a box that takes decimals */
+  val usePoint: String = "Use a point for decimals, as in 17.5"
 
   def parseExp(text: String): Either[String, Exp] =
-    toDecimal(cleaned(text)) match {
+    cleaned(text).toRight(usePoint).map(toDecimal).flatMap {
       case Some(exp) if exp <= 0 => Left("Type an amount of xp, such as 1250 or 37.5")
       case Some(exp) if exp > maxExp => Left(s"An effect can hold at most ${maxExp.withCommas} xp")
       case Some(exp) if !(exp * 10).isWhole => Left("Type xp to at most one decimal place, such as 37.5")
