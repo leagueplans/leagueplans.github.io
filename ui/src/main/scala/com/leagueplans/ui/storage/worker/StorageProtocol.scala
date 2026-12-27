@@ -88,6 +88,10 @@ object StorageProtocol {
   sealed trait ToClient
 
   object ToClient {
+    /** Answers [[ToCoordinator.Connect]], naming a lock that the coordinator holds for as long as it
+      * runs. Nothing else tells a tab that it has stopped, as it can't send a last message. */
+    final case class Connected(coordinatorLock: String) extends ToClient
+
     final case class Plans(requestID: Long, plans: PlanList) extends ToClient
     final case class ListPlansFailed(requestID: Long, reason: FileSystemError) extends ToClient
 

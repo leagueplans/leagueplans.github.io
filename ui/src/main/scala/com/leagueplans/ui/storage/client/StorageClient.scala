@@ -4,7 +4,8 @@ import com.leagueplans.codec.decoding.DecodingFailure
 import com.leagueplans.codec.parsing.ParsingFailure
 import com.leagueplans.ui.model.plan.Plan
 import com.leagueplans.ui.model.status.StatusTracker
-import com.leagueplans.ui.storage.model.errors.{DeletionError, FileSystemError, SubscriptionError}
+import com.leagueplans.ui.storage.local.LocalStorage
+import com.leagueplans.ui.storage.model.errors.{DeletionError, FileSystemError, SubscriptionError, UpdateError}
 import com.leagueplans.ui.storage.model.{LoadProgress, PlanExport, PlanID, PlanMetadata}
 import com.leagueplans.ui.storage.worker.StorageProtocol.{ToClient, ToCoordinator}
 import com.leagueplans.ui.wrappers.workers.WorkerFactory
@@ -17,14 +18,42 @@ import org.scalajs.dom.console
 
 import java.util.UUID
 import scala.collection.mutable
+import scala.scalajs.js
+import scala.util.{Failure, Success, Try}
 
 object StorageClient {
   val statusKey = "storage-client"
+  private val answerMillis = 2000.0
 
-  def apply(): StorageClient = {
-    val coordinator = MessagePortClient[ToCoordinator, ToClient](WorkerFactory.storageCoordinator())
-    holdTabLock(coordinator)
-    new StorageClient(coordinator)
+  def apply(): StorageClient =
+    Try(WorkerFactory.storageCoordinator()) match {
+      case Success(worker) =>
+        val coordinator = MessagePortClient[ToCoordinator, ToClient](worker)
+        val client = new StorageClient(coordinator, Locks.web)
+        // Some browsers also send errors here from a worker that carries on running, so it's given time
+        // to answer
+        worker.onerror = _ =>
+          js.timers.setTimeout(answerMillis)(
+            if (!client.isConnected) client.lose(notLoaded("The storage worker didn't load"))
+          ): Unit
+        holdTabLock(coordinator)
+        client
+
+      case Failure(error) =>
+        val client = new StorageClient(Nowhere, Locks.web)
+        client.lose(notLoaded(s"The storage worker couldn't be started: ${error.getMessage}"))
+        client
+    }
+
+  /** The worker doesn't load either if the browser is set to block the site's data, and then
+    * reloading won't help */
+  private def notLoaded(detail: String): FileSystemError =
+    if (LocalStorage.isRefused) FileSystemError.Refused(detail) else FileSystemError.Unexpected(detail)
+
+  private object Nowhere extends MessagePortClient[ToCoordinator, ToClient] {
+    def setMessageHandler(onMessage: ToClient => ?, onUndecodable: (ParsingFailure | DecodingFailure) => ?): Unit = ()
+    def send(message: ToCoordinator): Unit = ()
+    def close(): Unit = ()
   }
 
   /** Takes a lock that's never released, so that the browser releases it when the tab closes. The
@@ -35,7 +64,44 @@ object StorageClient {
   }
 }
 
-final class StorageClient(coordinator: MessagePortClient[ToCoordinator, ToClient]) {
+final class StorageClient(coordinator: MessagePortClient[ToCoordinator, ToClient], locks: Locks = Locks.web) {
+  private var connected = false
+  /** Whether the coordinator is known to have started */
+  def isConnected: Boolean =
+    connected
+
+  // Why the coordinator can't be reached any more
+  private var lost = Option.empty[FileSystemError]
+
+  /** Gives up on the coordinator, as it never started or has stopped. Everything that's waiting for it
+    * fails, as does anything asked for later, and the open plan can't be saved any more. */
+  def lose(reason: FileSystemError): Unit =
+    if (lost.isEmpty) {
+      lost = Some(reason)
+      reason.log("reach storage")
+      failWaiting(reason)
+      tellPlans(reason)
+    }
+
+  private def tellPlans(reason: FileSystemError): Unit =
+    subscriptionBus.writer.onNext(PlanSubscription.Message.Lost(UpdateError.FileSystem(reason)))
+
+  private def send(message: ToCoordinator): Unit =
+    lost match {
+      case None => coordinator.send(message)
+      // Later, as whoever's asking only listens for the answer once they've asked
+      case Some(reason) =>
+        js.Promise.resolve[Unit](()).`then`[Unit] { _ =>
+          failWaiting(reason)
+          // A plan that was still waiting for its page, such as while the game data loads, didn't hear
+          // of this at the time
+          message match {
+            case _: ToCoordinator.Update => tellPlans(reason)
+            case _ => ()
+          }
+        }: Unit
+    }
+
   private var lastRequestID: Long = 0L
   private def nextID(): Long = {
     lastRequestID += 1
@@ -113,7 +179,7 @@ final class StorageClient(coordinator: MessagePortClient[ToCoordinator, ToClient
     val requestID = nextID()
     val promise = Var[Option[Either[FileSystemError, PlanID]]](None)
     requests.creates += requestID -> promise.someWriter
-    coordinator.send(ToCoordinator.Create(requestID, metadata, plan))
+    send(ToCoordinator.Create(requestID, metadata, plan))
     triggerPlansRefresh()
     setBusy()
     promise.signal
@@ -127,7 +193,7 @@ final class StorageClient(coordinator: MessagePortClient[ToCoordinator, ToClient
     val requestID = nextID()
     val promise = Var[Option[Either[FileSystemError, PlanExport]]](None)
     requests.fetches += requestID -> promise.someWriter
-    coordinator.send(ToCoordinator.Fetch(requestID, id, includeDamaged))
+    send(ToCoordinator.Fetch(requestID, id, includeDamaged))
     setBusy()
     promise.signal
   }
@@ -136,7 +202,7 @@ final class StorageClient(coordinator: MessagePortClient[ToCoordinator, ToClient
     val requestID = nextID()
     val promise = Var[Option[Either[DeletionError, Unit]]](None)
     requests.deletes += requestID -> promise.someWriter
-    coordinator.send(ToCoordinator.Delete(requestID, id))
+    send(ToCoordinator.Delete(requestID, id))
     triggerPlansRefresh()
     setBusy()
     promise.signal
@@ -146,7 +212,7 @@ final class StorageClient(coordinator: MessagePortClient[ToCoordinator, ToClient
     val requestID = nextID()
     val request = SubscribeRequest(id, Var(None), Var(None))
     requests.subscriptions += requestID -> request
-    coordinator.send(ToCoordinator.Subscribe(requestID, id))
+    send(ToCoordinator.Subscribe(requestID, id))
     setBusy()
     PendingSubscription(id, request.result.signal, request.progress.signal, () => cancelSubscribe(requestID))
   }
@@ -156,7 +222,7 @@ final class StorageClient(coordinator: MessagePortClient[ToCoordinator, ToClient
   private def cancelSubscribe(requestID: Long): Unit =
     requests.subscriptions.remove(requestID).foreach { request =>
       requests.cancelledSubscriptions += requestID
-      coordinator.send(ToCoordinator.CancelSubscribe(requestID))
+      send(ToCoordinator.CancelSubscribe(requestID))
       request.result.set(Some(Left(SubscriptionError.Cancelled)))
       updateStatus()
     }
@@ -167,8 +233,10 @@ final class StorageClient(coordinator: MessagePortClient[ToCoordinator, ToClient
   // subscribed to, so plans being asked for are given back.
   private def failWaitingRequests(failure: ParsingFailure | DecodingFailure): Unit = {
     console.error(s"Couldn't decode a message from storage: ${failure.getMessage}")
-    val error = FileSystemError.Unexpected(s"Couldn't read a reply from storage: ${failure.getMessage}")
+    failWaiting(FileSystemError.Unexpected(s"Couldn't read a reply from storage: ${failure.getMessage}"))
+  }
 
+  private def failWaiting(error: FileSystemError): Unit = {
     // Taken all at once, since failing a request may lead to new ones
     val refreshPlans = takeAll(requests.refreshPlans)
     val creates = takeAll(requests.creates)
@@ -178,10 +246,10 @@ final class StorageClient(coordinator: MessagePortClient[ToCoordinator, ToClient
 
     subscriptions.foreach { (requestID, _) =>
       requests.cancelledSubscriptions += requestID
-      coordinator.send(ToCoordinator.CancelSubscribe(requestID))
+      send(ToCoordinator.CancelSubscribe(requestID))
     }
     subscriptions.map(_._2.planID).distinct.foreach(planID =>
-      coordinator.send(ToCoordinator.Unsubscribe(nextID(), planID))
+      send(ToCoordinator.Unsubscribe(nextID(), planID))
     )
 
     updateStatus(failureReason = Some(error.message))
@@ -202,7 +270,7 @@ final class StorageClient(coordinator: MessagePortClient[ToCoordinator, ToClient
     val requestID = nextID()
     val promise = Var[Option[Either[FileSystemError, Unit]]](None)
     requests.refreshPlans += requestID -> promise.someWriter
-    coordinator.send(ToCoordinator.ListPlans(requestID))
+    send(ToCoordinator.ListPlans(requestID))
     setBusy()
     promise.signal
   }
@@ -210,6 +278,12 @@ final class StorageClient(coordinator: MessagePortClient[ToCoordinator, ToClient
   coordinator.setMessageHandler(handle, failWaitingRequests)
 
   private def handle(message: ToClient): Unit = message match {
+    case ToClient.Connected(coordinatorLock) =>
+      connected = true
+      locks.whenReleased(coordinatorLock).`then`[Unit](_ =>
+        lose(FileSystemError.Unexpected("The storage worker stopped"))
+      ): Unit
+
     // The plans are updated first, so that they're current for whoever's waiting on the refresh
     case ToClient.Plans(requestID, plans) =>
       unreadablePlansVar.set(plans.unreadable)
@@ -262,7 +336,7 @@ final class StorageClient(coordinator: MessagePortClient[ToCoordinator, ToClient
       // tab, not by request, so it's kept if this tab has asked for the plan again since, such as
       // when switching away and straight back. That request's reply comes after this one.
       if (!requests.subscriptions.valuesIterator.exists(_.planID == planID))
-        coordinator.send(ToCoordinator.Unsubscribe(nextID(), planID))
+        send(ToCoordinator.Unsubscribe(nextID(), planID))
 
     case ToClient.Subscription(requestID, planID, lamport, plan) =>
       requests.subscriptions.remove(requestID).foreach { request =>
@@ -273,8 +347,8 @@ final class StorageClient(coordinator: MessagePortClient[ToCoordinator, ToClient
             case (`planID`, message) => message
             case message: PlanSubscription.Message => message
           },
-          save = (lamport, update) => coordinator.send(ToCoordinator.Update(planID, lamport, update)),
-          unsubscribe = () => coordinator.send(ToCoordinator.Unsubscribe(nextID(), planID))
+          save = (lamport, update) => send(ToCoordinator.Update(planID, lamport, update)),
+          unsubscribe = () => send(ToCoordinator.Unsubscribe(nextID(), planID))
         )
         request.result.set(Some(Right((plan, subscription))))
         updateStatus()

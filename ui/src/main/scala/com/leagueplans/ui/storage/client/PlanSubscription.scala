@@ -17,6 +17,8 @@ object PlanSubscription {
     case Update(lamport: LamportTimestamp, data: StepUpdates | Plan.Settings | Rename)
     case UpdateSuccessful(lamport: LamportTimestamp)
     case UpdateFailed(lamport: LamportTimestamp, reason: UpdateError)
+    /** Nothing more can be saved, whichever plan it's for */
+    case Lost(reason: UpdateError)
   }
 
   /** The plan was opened by another version of the app, which now owns it */
@@ -71,6 +73,10 @@ final class PlanSubscription(
         None
         
       case Message.UpdateFailed(_, reason) =>
+        fail(reason)
+        None
+
+      case Message.Lost(reason) =>
         fail(reason)
         None
     })

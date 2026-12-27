@@ -23,6 +23,10 @@ object LocalStorage {
   def keys(): List[String] =
     attempt((0 until localStorage.length).flatMap(i => Option(localStorage.key(i))).toList).getOrElse(List.empty)
 
+  /** Whether the browser won't let the site keep anything, such as when it's set to block site data */
+  def isRefused: Boolean =
+    attempt(localStorage.length).isEmpty
+
   private def attempt[T](f: => T): Option[T] =
     try Some(f) catch { case NonFatal(_) => None }
 }
