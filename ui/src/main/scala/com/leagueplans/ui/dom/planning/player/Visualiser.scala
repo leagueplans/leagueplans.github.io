@@ -1,7 +1,7 @@
 package com.leagueplans.ui.dom.planning.player
 
 import com.leagueplans.ui.dom.planning.section.{SectionContext, SectionDef, SectionKey, SectionRail}
-import com.leagueplans.uicommon.dom.Tooltip
+import com.leagueplans.uicommon.dom.{KeepScrollPosition, Tooltip}
 import com.raquo.airstream.core.{EventStream, Observer, Signal}
 import com.raquo.airstream.state.Var
 import com.raquo.laminar.api.{L, enrichSource, textToTextNode}
@@ -32,7 +32,9 @@ object Visualiser {
     headerControls: L.Modifier[L.Div],
     tooltip: Tooltip
   ): L.Div = {
-    val contents = sections.flatMap(section => section.render.map(render => section.key -> render(context))).toMap
+    val contents = sections.flatMap(section => section.render.map(render =>
+      section.key -> render(context).amend(L.cls(Styles.content), KeepScrollPosition(), inert <-- locked)
+    )).toMap
     val visibleSections = context.settings.map(settings => sections.filter(_.visibleIn(settings))).distinct
     val selectedKey = Var(initialSection)
     val select = Observer.combine(selectedKey.writer.contramapSome, onSectionSelected)
@@ -62,9 +64,7 @@ object Visualiser {
           L.h1(L.cls(Styles.title), L.text <-- viewedSection.map(_.map(_.title).getOrElse(""))),
           L.div(L.cls(Styles.headerControls), inert <-- locked, headerControls)
         ),
-        L.child.maybe <-- viewedSection.map(_.map(section =>
-          contents(section.key).amend(L.cls(Styles.content), inert <-- locked)
-        ))
+        L.child.maybe <-- viewedSection.map(_.map(section => contents(section.key)))
       ),
       // The sections' menus and cards are built from the focused step's state, such as a stack's
       // quantity or whether a quest is complete, so they'd be wrong for a newly focused step
