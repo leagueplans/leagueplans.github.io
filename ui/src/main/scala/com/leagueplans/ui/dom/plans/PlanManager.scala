@@ -183,11 +183,25 @@ final class PlanManager(val storage: StorageClient, val toasts: ToastHub.Publish
       case _ => false
     }
 
-  /** Saves a new plan and opens it. A name that's already taken has a number added. */
-  def create(metadata: PlanMetadata, plan: Plan): StrictSignal[Option[Either[FileSystemError, PlanID]]] = {
+  /** Tells, when it's called, whether the user has asked to open or leave a plan since now */
+  def movedOn(): () => Boolean = {
+    val request = currentRequest
+    () => request != currentRequest
+  }
+
+  /** Saves a new plan and opens it. A name that's already taken has a number added.
+    *
+    * @param unless whether to leave the user where they are instead, once the plan is saved. That's if
+    *               they've moved on since this was called, unless what led to it started earlier.
+    */
+  def create(
+    metadata: PlanMetadata,
+    plan: Plan,
+    unless: () => Boolean = movedOn()
+  ): StrictSignal[Option[Either[FileSystemError, PlanID]]] = {
     val name = uniqueName(metadata.name)
     val result = storage.create(metadata.copy(name = name), plan.copy(name = name))
-    whenDone(result)(_.foreach(open))
+    whenDone(result)(_.foreach(planID => if (!unless()) open(planID)))
     result
   }
 

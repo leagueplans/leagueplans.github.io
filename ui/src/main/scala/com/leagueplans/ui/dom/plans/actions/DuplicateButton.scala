@@ -37,12 +37,19 @@ object DuplicateButton {
     manager: PlanManager,
     toastPublisher: ToastHub.Publisher
   ): EventStream[Unit] =
+    val movedOn = manager.movedOn()
+    // Whether the copy was opened, once it's been saved
+    var opened = false
+    val leaveSaved = () => {
+      opened = !movedOn()
+      !opened
+    }
     val exportPromise = manager.storage.fetch(id, includeDamaged = false).changes.collectSome
     exportPromise
       .andThen[DecodingFailure | MigrationError | FileSystemError, (PlanMetadata, Plan)](ExportedPlanDecoder.decode)
       .flatMapSwitch {
         case Right((_, plan)) =>
-          report(id, manager.create(PlanMetadata(copyName), plan.copy(name = copyName)), toastPublisher)
+          report(id, manager.create(PlanMetadata(copyName), plan.copy(name = copyName), leaveSaved), () => opened, toastPublisher)
 
         case Left(error) =>
           fail(StoredPlanError.copying(error, id).message, toastPublisher)
@@ -55,6 +62,7 @@ object DuplicateButton {
   private def report(
     originalID: PlanID,
     created: StrictSignal[Option[Either[FileSystemError, PlanID]]],
+    wasOpened: () => Boolean,
     toastPublisher: ToastHub.Publisher
   ): EventStream[Unit] = {
     val owner = new ManualOwner
@@ -63,7 +71,11 @@ object DuplicateButton {
         // The copy opens as the original was left, such as on Settings and with the same steps
         // collapsed. The copy's page reads these when it opens, which is after this.
         PlanLocalStorage.copy(originalID, copyID)
-        toastPublisher.publish(ToastHub.Type.Success, 8.seconds, "Opened the copy. Rename it in Settings.")
+        toastPublisher.publish(
+          ToastHub.Type.Success,
+          8.seconds,
+          if (wasOpened()) "Opened the copy. Rename it in Settings." else "Saved the copy. It's in your list of plans."
+        )
         owner.killSubscriptions()
 
       case Some(Left(error)) =>
