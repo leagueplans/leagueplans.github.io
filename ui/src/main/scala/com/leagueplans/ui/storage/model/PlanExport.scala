@@ -15,4 +15,11 @@ final case class PlanExport(
   settings: Encoding,
   mappings: Encoding,
   steps: Map[Step.ID, Encoding]
-)
+) {
+  /** Whether any of the plan's files couldn't be parsed, and so is only here as the bytes it holds */
+  def isDamaged: Boolean =
+    (List(metadata, settings, mappings) ++ steps.values).exists {
+      case _: Encoding.Len => true
+      case _ => false
+    }
+}

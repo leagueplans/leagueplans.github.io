@@ -483,8 +483,8 @@ final class StorageCoordinatorTest extends AsyncFreeSpec with Matchers with Insp
               for {
                 (files, id, contents) <- damaged(name, damage)
                 exported <- fetch(files, id, includeDamaged = true)
-              } yield exported.map(find) match {
-                case Right(Encoding.Len(bytes)) => bytes.toList shouldEqual contents.toList
+              } yield exported.map(plan => (plan.isDamaged, find(plan))) match {
+                case Right((true, Encoding.Len(bytes))) => bytes.toList shouldEqual contents.toList
                 case other => fail(s"Not the file's bytes: $other")
               }
             }
@@ -522,7 +522,7 @@ final class StorageCoordinatorTest extends AsyncFreeSpec with Matchers with Insp
           without <- fetch(files, id, includeDamaged = false)
           including <- fetch(files, id, includeDamaged = true)
         } yield {
-          without shouldBe a[Right[?, ?]]
+          without.map(_.isDamaged) shouldEqual Right(false)
           toBytes(including) shouldEqual toBytes(without)
         }
       }

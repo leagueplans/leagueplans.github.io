@@ -17,7 +17,8 @@ import scala.scalajs.js.JSConverters.JSRichIterable
 import scala.scalajs.js.typedarray.AB2TA
 
 /** Downloads the plan as a gzipped file, named after the plan as it is when the button is pressed. Any
-  * damaged files are included as they are, as people share plans that won't open to get help. */
+  * damaged files are included as they are, as people share plans that won't open to get help, with a
+  * warning so that nobody takes the download for a working backup. */
 object DownloadButton {
   def apply(
     id: PlanID,
@@ -59,8 +60,21 @@ object DownloadButton {
         EventStream.fromValue(())
 
       case Right(plan) =>
-        compress(plan).map(triggerDownload(name, _))
+        compress(plan).map { data =>
+          triggerDownload(name, data)
+          if (plan.isDamaged) warnOfDamage(name, toastPublisher)
+        }
     }
+
+  // A damaged step that was left behind, and isn't in the plan, doesn't stop the download being
+  // imported, so this can't say for sure that it won't work
+  private def warnOfDamage(name: String, toastPublisher: ToastHub.Publisher): Unit =
+    toastPublisher.publish(
+      ToastHub.Type.Warning,
+      20.seconds,
+      s"“$name” was downloaded, but it's damaged",
+      Some("Importing it may not work, so don't rely on it as a backup. You can still share it when asking for help.")
+    )
 
   private def compress(plan: PlanExport): EventStream[Blob] = {
     val stream =
