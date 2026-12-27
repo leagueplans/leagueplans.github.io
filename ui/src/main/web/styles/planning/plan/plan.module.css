@@ -27,6 +27,5 @@
   z-index: 0;
 
   overflow-y: auto;
-  scroll-behavior: smooth;
   scrollbar-color: var(--navy-border) var(--navy-panel);
 }
