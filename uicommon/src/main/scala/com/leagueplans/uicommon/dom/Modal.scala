@@ -19,6 +19,8 @@ object Modal {
     val element =
       L.dialogTag(
         L.cls(Styles.dialog),
+        // Screen readers announce the dialog when it opens, not the contents, so it takes their name
+        L.aria.labelledBy <-- contents.signal.map(_.flatMap(titleID).getOrElse("")),
         L.div(
           L.cls(Styles.contents),
           L.child.maybe <-- contents,
@@ -53,6 +55,9 @@ object Modal {
 
     (element, new Modal(contents))
   }
+
+  private def titleID(contents: L.Element): Option[String] =
+    Option(contents.ref.getAttribute(L.aria.labelledBy.name))
 
   @js.native @JSImport("/styles/common/modal.module.css", JSImport.Default)
   object Styles extends js.Object {
