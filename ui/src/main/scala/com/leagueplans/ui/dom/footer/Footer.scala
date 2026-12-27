@@ -1,6 +1,7 @@
 package com.leagueplans.ui.dom.footer
 
 import com.leagueplans.ui.dom.DevMode
+import com.leagueplans.ui.model.HelpContact
 import com.leagueplans.ui.model.status.StatusTracker
 import com.leagueplans.ui.projection.client.ProjectionClient
 import com.leagueplans.ui.storage.client.StorageClient
@@ -80,7 +81,7 @@ object Footer {
     L.p(
       L.cls(Styles.feedback),
       FontAwesome.icon(FreeBrands.faDiscord).amend(L.svg.cls(Styles.discordIcon)),
-      L.span(L.cls(Styles.handle), "@granarder"),
+      L.span(L.cls(Styles.handle), HelpContact.discordHandle),
       " for feedback",
       L.a(
         L.cls(Styles.donationLink),

@@ -1,11 +1,12 @@
 package com.leagueplans.ui.storage.model.errors
 
+import com.leagueplans.ui.model.HelpContact
 import org.scalajs.dom.console
 
 object StorageError {
-  /** Plain words, followed by the detail for someone else to diagnose the problem from */
+  /** Plain words, followed by who to ask for help, and the detail for them to diagnose the problem from */
   def explain(plain: String, detail: String): String =
-    s"$plain If you ask for help, include this: $detail"
+    s"$plain For help, message ${HelpContact.description}, and include this: $detail"
 }
 
 /** Something that went wrong with what's saved in the browser.
