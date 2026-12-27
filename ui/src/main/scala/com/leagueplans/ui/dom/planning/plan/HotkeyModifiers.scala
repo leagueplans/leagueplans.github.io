@@ -81,15 +81,20 @@ object HotkeyModifiers {
     Option(window.getSelection()).exists(!_.isCollapsed)
 
   private def toFocusChangeListener(enabled: Signal[Boolean], controller: FocusController): Binder.Base =
-    keyDowns(enabled).filterNot(shouldIgnore).filter(_.ctrlKey) --> (event =>
-      event.key match {
-        case KeyValue.ArrowRight => controller.firstChild()
-        case KeyValue.ArrowLeft => controller.parent()
-        case KeyValue.ArrowDown => controller.next(ignoreChildren = event.shiftKey)
-        case KeyValue.ArrowUp => controller.previous(ignoreChildren = event.shiftKey)
-        case _ => /* Do nothing */
+    keyDowns(enabled).filterNot(shouldIgnore).filter(_.ctrlKey) --> { event =>
+      val maybeMove: Option[() => Unit] = event.key match {
+        case KeyValue.ArrowRight => Some(() => controller.firstChild())
+        case KeyValue.ArrowLeft => Some(() => controller.parent())
+        case KeyValue.ArrowDown => Some(() => controller.next(ignoreChildren = event.shiftKey))
+        case KeyValue.ArrowUp => Some(() => controller.previous(ignoreChildren = event.shiftKey))
+        case _ => None
       }
-    )
+      maybeMove.foreach { move =>
+        // Text selected in the last step would be copied in place of the next one
+        Option(window.getSelection()).foreach(_.removeAllRanges())
+        move()
+      }
+    }
 
   private def toStepMovementListener(
     enabled: Signal[Boolean],
