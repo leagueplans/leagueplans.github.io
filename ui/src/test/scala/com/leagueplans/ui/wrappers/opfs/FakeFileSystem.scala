@@ -52,9 +52,21 @@ final class FakeFileSystem {
 
   /** Changes a file's contents, by its path */
   def damage(path: String)(change: Array[Byte] => Array[Byte]): Unit = {
-    val parts = path.split('/').toList.filter(_.nonEmpty)
-    val file = parts.init.foldLeft(root)((directory, name) => directory.directories(name)).files(parts.last)
+    val (directory, name) = locate(path)
+    val file = directory.files(name)
     file.contents = Int8Array.of(change(file.contents.toArray)*)
+  }
+
+  /** Adds a file to a directory that exists, by its path, as if the browser had made it */
+  def add(path: String, contents: Array[Byte]): Unit = {
+    val (directory, name) = locate(path)
+    directory.files += name -> File(name, Int8Array.of(contents*))
+  }
+
+  /** The directory that a file is in, and the file's name */
+  private def locate(path: String): (Directory, String) = {
+    val parts = path.split('/').toList.filter(_.nonEmpty)
+    (parts.init.foldLeft(root)((directory, name) => directory.directories(name)), parts.last)
   }
 
   private def attempt[T](decide: (String, String) => Outcome, operation: String, name: String)(
