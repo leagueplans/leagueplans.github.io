@@ -281,7 +281,7 @@
 }
 
 .button:enabled:hover, .button:enabled:focus-visible {
-  background-color: var(--navy-accent);
+  background-color: #3d5a9c;
 }
 
 .button:disabled {
