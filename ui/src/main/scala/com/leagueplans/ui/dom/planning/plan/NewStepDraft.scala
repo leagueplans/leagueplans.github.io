@@ -6,7 +6,7 @@ import com.leagueplans.ui.model.plan.Step
 import com.leagueplans.uicommon.utils.dom.InputMethod
 import com.raquo.airstream.core.Signal
 import com.raquo.airstream.state.{StrictSignal, Var}
-import com.raquo.laminar.api.{L, eventPropToProcessor, textToTextNode}
+import com.raquo.laminar.api.{L, enrichSource, eventPropToProcessor, textToTextNode}
 import org.scalajs.dom.{HTMLTextAreaElement, KeyValue, KeyboardEvent, document}
 
 import scala.scalajs.js
@@ -110,6 +110,14 @@ final class NewStepDraft(forester: Forester[Step.ID, Step]) {
             if (positionState.now().isDefined && !currentInput.contains(document.activeElement)) add()
           ): Unit
         ),
+        // When it's the page that's being left, there's no time to wait. Bootstrap has already decided
+        // whether to warn about unsaved changes, so this has to ask for itself.
+        L.windowEvents(_.onBeforeUnload) --> { event =>
+          if (text.now().trim.nonEmpty) {
+            add()
+            event.preventDefault()
+          }
+        },
         L.onMountCallback { ctx =>
           val input = ctx.thisNode.ref
           currentInput = Some(input)

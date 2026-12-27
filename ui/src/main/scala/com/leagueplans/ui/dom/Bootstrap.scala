@@ -10,8 +10,8 @@ import com.leagueplans.ui.storage.client.{PlanSubscription, StorageClient}
 import com.leagueplans.uicommon.dom.{ContextMenu, Modal, Popover, ToastHub, Tooltip}
 import com.leagueplans.uicommon.utils.laminar.HtmlElementOps.trackHeight
 import com.raquo.airstream.core.{EventStream, Observer, Signal}
-import com.raquo.laminar.api.{L, enrichSource}
-import org.scalajs.dom.{console, window}
+import com.raquo.laminar.api.{L, enrichSource, eventPropToProcessor}
+import org.scalajs.dom.{HTMLElement, console, document, window}
 
 import scala.concurrent.duration.{Duration, DurationInt}
 import scala.scalajs.js
@@ -54,6 +54,9 @@ object Bootstrap {
         contextMenuController.close()
       },
       manager.status --> Observer(statusTracker.set(StorageClient.statusKey, _)),
+      // Listeners run in the order they're added, so this has to come before the warning, which then
+      // covers what was being typed
+      L.windowEvents(_.onBeforeUnload) --> (_ => finishTyping()),
       manager.hasUnsavedChanges --> Observer(warnBeforeClosing),
       pageOverride.binder,
       manager.state --> Observer(PlanListAddress.leaveWhenOpening),
@@ -160,6 +163,14 @@ object Bootstrap {
           case Some(planning: PageKey.Planning) => planning
           case _ => PageKey.Loading
         }
+    }
+
+  /** Text boxes save what's in them when they're left, but the browser doesn't tell them when it's
+    * the page that's being left */
+  private def finishTyping(): Unit =
+    document.activeElement match {
+      case element: HTMLElement => element.blur()
+      case _ => ()
     }
 
   /** Asks the browser to warn before the tab is closed while changes are being saved */
