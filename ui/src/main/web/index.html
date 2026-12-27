@@ -19,6 +19,15 @@
     <div id="startup" role="status" style="position: fixed; inset: 0; display: grid; place-items: center; background: #111318; color: #b8ad9b; font: 1rem 'IBM Plex Sans', sans-serif">
       Loading the planner…
     </div>
+    <!-- The build rewrites the tag for the app's script without its other attributes, so an onerror
+         on it would be lost. This hears the same error from the window instead. -->
+    <script>
+      window.addEventListener("error", ({ target }) => {
+        const startup = document.getElementById("startup");
+        if (startup && target instanceof HTMLScriptElement && target.type === "module")
+          startup.textContent = "Couldn't load the planner. Reload the page to try again, or come back in a few minutes.";
+      }, true);
+    </script>
     <script type="module" src="main.js"></script>
   </body>
 </html>
