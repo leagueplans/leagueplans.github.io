@@ -66,6 +66,36 @@ final class StepErrorFinderTest extends AsyncFreeSpec with Matchers {
       }
     }
 
+    "in a step that runs more than once" - {
+      "says which time, when its parent is what repeats" in {
+        val first = completeQuest("a", reps = 1)
+        val parent = step("parent", reps = 3)
+        val child = completeQuest("child", reps = 1)
+        val forest = Forest.from(
+          List(first, parent, child).map(s => s.id -> s).toMap,
+          Map(parent.id -> List(child.id)),
+          List(first.id, parent.id)
+        )
+        new StepErrorFinder(Plan.Settings.Deferred(MainGame), player, resolver, cache)
+          .findAsync(forest, new AbortController().signal)
+          .map(_.get.errors(child.id).map(_.message) shouldBe List("1st time: Cook's Assistant has already been completed"))
+      }
+
+      "says which time, when it has substeps" in {
+        val first = completeQuest("a", reps = 1)
+        val parent = completeQuest("parent", reps = 3)
+        val child = step("child", reps = 1)
+        val forest = Forest.from(
+          List(first, parent, child).map(s => s.id -> s).toMap,
+          Map(parent.id -> List(child.id)),
+          List(first.id, parent.id)
+        )
+        new StepErrorFinder(Plan.Settings.Deferred(MainGame), player, resolver, cache)
+          .findAsync(forest, new AbortController().signal)
+          .map(_.get.errors(parent.id).map(_.message) shouldBe List("1st time: Cook's Assistant has already been completed"))
+      }
+    }
+
     "completing a task or tile" - {
       val completions = List(
         "diary task" -> Effect.CompleteDiaryTask(diaryTask.id),

@@ -47,7 +47,9 @@ final class StepErrorFinder(settings: Plan.Settings, initialPlayer: Player, reso
   /** The step that first completed something, and the position there of the effect that did. A step
     * that repeats completes it again without a problem, but another effect doesn't. */
   private type CompletedBy = (Step.ID, Int)
-  private type Acc = (Map[Step.ID, List[StepError]], Map[Effect, CompletedBy], Map[Step.ID, Int], Player)
+  /** A step's problems, and which of its repetitions they're from */
+  private type Problems = (repetition: Int, errors: List[StepError])
+  private type Acc = (Map[Step.ID, Problems], Map[Effect, CompletedBy], Map[Step.ID, Int], Player)
   private val looping = StepLooping[Acc](resolver, cache, _._4)
   // Most edits are to a step some way into the plan, and everything before it stays as it was
   private val checkpoints = ForestFolder.Checkpoints[Step, Step.ID, Acc](playsTheSame)
@@ -64,7 +66,7 @@ final class StepErrorFinder(settings: Plan.Settings, initialPlayer: Player, reso
   ): Future[Option[Findings]] =
     ForestFolder.foldLeftAsync(
       forest,
-      (Map.empty[Step.ID, List[StepError]], Map.empty[Effect, CompletedBy], Map.empty[Step.ID, Int], initialPlayer),
+      (Map.empty[Step.ID, Problems], Map.empty[Effect, CompletedBy], Map.empty[Step.ID, Int], initialPlayer),
       signal,
       looping,
       checkpoints = Some(checkpoints)
@@ -78,10 +80,7 @@ final class StepErrorFinder(settings: Plan.Settings, initialPlayer: Player, reso
             (errors, owners, resolver.resolveStep(repPlayer, step, reps = 1))
           else {
             val (stepErrors, updatedPlayer, updatedOwners) = validateStep(step.id, repPlayer, step, owners)
-            val prefixedErrors =
-              if (reps > 1 || overallReps > 1) stepErrors.map(e => e.copy(message = s"${overallReps.ordinal} time: ${e.message}"))
-              else stepErrors
-            val newErrors = if (prefixedErrors.isEmpty) errors else errors + (step.id -> prefixedErrors)
+            val newErrors = if (stepErrors.isEmpty) errors else errors + (step.id -> (overallReps, stepErrors))
             (newErrors, updatedOwners, updatedPlayer)
           }
         }
@@ -93,7 +92,7 @@ final class StepErrorFinder(settings: Plan.Settings, initialPlayer: Player, reso
       val conflicts = forest.nodes.map((id, step) => id -> (missingItems(step) ++ unknownTasks(step) ++ targetConflicts(step))).filter(_._2.nonEmpty)
       Findings(
         errors = (errors.keySet ++ loopErrors.keySet ++ conflicts.keySet).iterator.flatMap(id =>
-          Option(loopErrors.getOrElse(id, List.empty) ++ conflicts.getOrElse(id, List.empty) ++ errors.getOrElse(id, List.empty))
+          Option(loopErrors.getOrElse(id, List.empty) ++ conflicts.getOrElse(id, List.empty) ++ errors.get(id).fold(List.empty)(describe(_, timings.get(id))))
             .filter(_.nonEmpty)
             .map(id -> _)
         ).toMap,
@@ -102,6 +101,13 @@ final class StepErrorFinder(settings: Plan.Settings, initialPlayer: Player, reso
         endTime = elapsed.getOrElse(Duration.Zero)
       )
     })
+
+  /** Says which repetition the problems are from, for a step that runs more than once */
+  private def describe(problems: Problems, timing: Option[StepTiming]): List[StepError] =
+    if (timing.exists(_.totalReps > 1))
+      problems.errors.map(e => e.copy(message = s"${problems.repetition.ordinal} time: ${e.message}"))
+    else
+      problems.errors
 
   private def summarise(
     step: Step,
