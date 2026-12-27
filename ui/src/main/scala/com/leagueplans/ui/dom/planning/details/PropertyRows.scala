@@ -129,7 +129,8 @@ object PropertyRows {
             L.typ("button"),
             example,
             // Keeps the focus in the box, so that it isn't saved and closed
-            L.onMouseDown.preventDefault.mapTo(example) --> setText
+            L.onMouseDown.preventDefault --> Observer.empty,
+            L.onClick.mapTo(example) --> setText
           )
         )
       ),
