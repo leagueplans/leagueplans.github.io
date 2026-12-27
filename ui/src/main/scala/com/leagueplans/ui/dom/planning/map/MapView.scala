@@ -189,9 +189,19 @@ final class MapView(
       unpin()
   )
 
-  /** Catches up with a change to the size of the map's element */
-  def resized(): Unit =
-    map.invalidateSize(): Unit
+  /** Catches up with a change to the size of the map's element. The map keeps its centre, so narrowing
+    * it can push the focused step's marker off the side. If so, it's brought back, unless the player
+    * had already moved the map away from it. */
+  def resized(): Unit = {
+    val wasInView = focusIsInView()
+    map.invalidateSize()
+    if (wasInView && !focusIsInView()) follow()
+  }
+
+  private def focusIsInView(): Boolean =
+    focus.flatMap(MapScene.framing(plan, _).headOption).exists(located =>
+      located.view == view && map.getBounds().contains(latLng(located.point.x, located.point.y))
+    )
 
   /** Takes down the markers and cards until the next [[update]]. The tooltips on markers keep hold of
     * them, and so of the map, which would stay in memory if its plan were closed while it's hidden. */
