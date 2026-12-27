@@ -60,6 +60,7 @@ object PlanningPage {
     val displayedState = DisplayedState(focusContext)
     val layout = ColumnLayout.load()
     val fieldEditRequests = EventBus[EditRequest]()
+    var waitingEditRequest = Option.empty[EditRequest]
     val rowSelection = RowSelection()
     val sectionRequests = EventBus[SectionKey]()
     val viewedSection = Var(Option.empty[SectionDef])
@@ -87,9 +88,13 @@ object PlanningPage {
         editingEnabled = Val(true),
         stepsWithErrors.map(_.keySet).distinct,
         editInDetails = request => {
-          if (layout.isDetailsCollapsed) layout.toggleDetails()
-          // Waits for the details to render, in case they were collapsed
-          js.timers.setTimeout(0)(fieldEditRequests.emit(request)): Unit
+          if (layout.isDetailsCollapsed) {
+            // Nothing's listening until the details have rendered, so the field takes it as it appears.
+            // They can still be there, if they're part way through collapsing.
+            waitingEditRequest = Some(request)
+            layout.toggleDetails()
+          }
+          fieldEditRequests.emit(request)
         },
         layout.detailsCollapsed,
         rowSelection,
@@ -171,6 +176,11 @@ object PlanningPage {
             stepEditor,
             focusContext.playersAroundFocusIfCurrent,
             fieldEditRequests.events,
+            takeWaitingEditRequest = request => {
+              val isWaiting = waitingEditRequest.contains(request)
+              if (isWaiting) waitingEditRequest = None
+              isWaiting
+            },
             contextMenu,
             popover,
             undoToasts,

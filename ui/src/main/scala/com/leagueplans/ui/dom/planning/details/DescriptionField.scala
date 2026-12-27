@@ -14,10 +14,12 @@ import scala.scalajs.js.annotation.JSImport
   * Shift+Enter starts a new line; Escape puts the description back.
   */
 object DescriptionField {
+  /** @param takeWaitingRequest whether the focus was asked for before the box was there to hear it */
   def apply(
     stepSignal: Signal[Step],
     forester: Forester[Step.ID, Step],
-    focusRequests: EventStream[Unit]
+    focusRequests: EventStream[Unit],
+    takeWaitingRequest: () => Boolean
   ): L.TextArea = {
     val description = stepSignal.map(_.description).distinct
 
@@ -54,10 +56,17 @@ object DescriptionField {
               forester.update(step.id, _.deepCopy(description = updated))
           },
           focusRequests --> { _ =>
+            takeWaitingRequest()
             ctx.ref.focus()
             ctx.ref.select()
           },
-          L.onMountCallback(_ => fitHeight(ctx.ref))
+          L.onMountCallback { _ =>
+            fitHeight(ctx.ref)
+            if (takeWaitingRequest()) {
+              ctx.ref.focus()
+              ctx.ref.select()
+            }
+          }
         )
       )
     )
