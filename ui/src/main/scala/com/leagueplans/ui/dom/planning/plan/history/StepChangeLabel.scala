@@ -38,7 +38,8 @@ object StepChangeLabel {
       Option.when(before.directEffects != after.directEffects)("Edit effects"),
       Option.when(before.requirements != after.requirements)("Edit requirements"),
       Option.when(before.repetitions != after.repetitions)("Change how many times a step runs"),
-      Option.when(before.duration != after.duration)("Edit duration")
+      Option.when(before.duration != after.duration)("Edit duration"),
+      Option.when(before.location != after.location)("Edit location")
     ).flatten match {
       case List(label) => label
       case _ => "Edit step"
