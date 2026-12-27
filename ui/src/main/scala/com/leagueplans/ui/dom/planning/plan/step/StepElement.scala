@@ -53,8 +53,10 @@ object StepElement {
     val isDraggingSignal = draggingStatus.signal.map(_ != StepDraggingStatus.NotDragging).distinct
     val startOpen = !collapsedSteps.isCollapsed(stepID)
     // The substeps' elements are only built once they're to be shown, which can be never for the
-    // many steps that stay collapsed. They stay built, and attached, once the step has opened.
-    val showSubsteps = Var(startOpen)
+    // many steps that stay collapsed. They stay built, and attached, once the step has opened. Opening
+    // it again mustn't list them afresh, as that detaches them, and one that's about to take the focus
+    // would miss it.
+    val showSubsteps = Var(startOpen).distinct
     val animationController = InvertibleAnimationController(
       startOpen,
       animationDuration = 200.millis,
@@ -92,7 +94,7 @@ object StepElement {
           L.span(L.cls(Styles.tooltip), "Click to focus or unfocus"),
           FloatingConfig.basicAnchoredTooltip(anchor = header, Placement.left, includeArrow = true)
         ),
-        toFocusListeners(stepID, isFocused, focusOnCreation, focusController),
+        toFocusListeners(stepID, header, isFocused, focusOnCreation, focusController),
         substepFocused --> (_ => animationController.open()),
         // A new step being typed in among the substeps must be visible
         newStepDraft.position.changes.filter(_.exists(_.parent.contains(stepID))) --> (_ => animationController.open()),
@@ -206,6 +208,7 @@ object StepElement {
 
   private def toFocusListeners(
     stepID: Step.ID,
+    header: L.Div,
     isFocused: Signal[Boolean],
     focusOnCreation: Boolean,
     focusController: FocusController,
@@ -217,7 +220,7 @@ object StepElement {
       L.onMountCallback[L.HtmlElement] { ctx =>
         if (focusPending) {
           focusPending = false
-          js.timers.setTimeout(0)(takeFocus(ctx.thisNode.ref)): Unit
+          js.timers.setTimeout(0)(takeFocus(ctx.thisNode.ref, header.ref)): Unit
         }
       },
       L.onClick.handledAs(stepID) --> focusController.toggle,
@@ -227,7 +230,7 @@ object StepElement {
         // take focus once the superstep has started to open. Both directions are deferred to
         // keep them in order.
         isFocused.changes.delay(ms = 0) --> {
-          case true => takeFocus(ctx.ref)
+          case true => takeFocus(ctx.ref, header.ref)
           case false => ctx.ref.blur()
         }
       )
@@ -235,10 +238,14 @@ object StepElement {
   }
 
   /** Not from a text box, which the user may have opened, and be typing in, since the step was selected */
-  private def takeFocus(element: HTMLElement): Unit =
+  private def takeFocus(step: HTMLElement, header: HTMLElement): Unit =
     document.activeElement match {
       case _: HTMLTextAreaElement => ()
-      case _ => element.focus()
+      // It was clicked, so it's in view, and shouldn't move from under the pointer
+      case `step` => ()
+      case _ =>
+        step.focus()
+        KeepInView(step, header)
     }
 
   private def toHoverListeners(isHovering: Var[Boolean]): L.Modifier[L.HtmlElement] =
