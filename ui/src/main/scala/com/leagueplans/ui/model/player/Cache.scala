@@ -70,13 +70,13 @@ object Cache {
       retiredItems <- retiredItemsJson.flatMap(decode[List[RetiredItem]]("retired items", _)).map(RetiredItems(_))
       quests <- questsJson.flatMap(decode[Set[Quest]]("quests", _))
       diaryTasks <- diaryTasksJson.flatMap(decode[Set[DiaryTask]]("diary tasks", _))
-      leagueTasks <- leagueTasksJson.flatMap(decode[Set[LeagueTask]]("league tasks", _))
+      leagueTasksJson <- leagueTasksJson
       gridTiles <- gridTilesJson.flatMap(decode[Set[GridTile]]("grid tiles", _))
     } yield Cache(
       LazyItems(itemsJson.asInstanceOf[js.Array[js.Dynamic]], retiredItems),
       quests.map(quest => quest.id -> quest).toMap.withDefault(UnknownTask.quest),
       diaryTasks.map(task => task.id -> task).toMap.withDefault(UnknownTask.diaryTask),
-      leagueTasks.map(task => task.id -> task).toMap.withDefault(UnknownTask.leagueTask),
+      LazyData(leagueTasksJson.asInstanceOf[js.Array[js.Dynamic]], UnknownTask.leagueTask),
       gridTiles.map(tile => tile.id -> tile).toMap.withDefault(UnknownTask.gridTile),
       retiredItems
     ))
