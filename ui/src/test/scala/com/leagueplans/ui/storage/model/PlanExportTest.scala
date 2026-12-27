@@ -5,6 +5,7 @@ import com.leagueplans.codec.decoding.Decoder
 import com.leagueplans.codec.encoding.Encoder
 import com.leagueplans.codec.{BinaryString, Encoding, FieldNumber, MapEquality}
 import com.leagueplans.ui.model.plan.Step
+import com.leagueplans.ui.testutils.readFile
 import org.scalactic.Equality
 
 final class PlanExportTest extends CodecSpec {
@@ -37,6 +38,30 @@ final class PlanExportTest extends CodecSpec {
           Array[Byte](0b11100, 0b1000, 0b11, 0b10) ++ Encoder.encode(stepID).getBytes ++
           Array[Byte](0b1100, 0b10) ++ stepEncoding.getBytes
       )
+    }
+
+    "is damaged" - {
+      def read(name: String): PlanExport =
+        Decoder.decodeMessage[PlanExport](
+          readFile(s"ui/src/test/resources/migration-samples/$name.plan").get
+        ).fold(throw _, identity)
+
+      "if any of its files is only the bytes it holds" in {
+        val plan = read("V10/gain-exp/after")
+        val damaged = Encoding.Len(Array[Byte](3, 5, 1))
+        plan.copy(metadata = damaged).isDamaged shouldBe true
+        plan.copy(settings = damaged).isDamaged shouldBe true
+        plan.copy(mappings = damaged).isDamaged shouldBe true
+        plan.steps.keys.foreach(id => plan.copy(steps = plan.steps + (id -> damaged)).isDamaged shouldBe true)
+      }
+
+      "unless all of them could be parsed, whichever version saved it" in {
+        List(
+          "V2/empty/before", "V3/leagues-2/before", "V4/crystal-of-memories/before", "V5/single-step/before",
+          "V7/removed-items/before", "V8/removed-quest/before", "V9/item-quantities/before",
+          "V10/gain-exp/before", "V10/gain-exp/after"
+        ).foreach(name => withClue(s"$name: ")(read(name).isDamaged shouldBe false))
+      }
     }
   }
 }
