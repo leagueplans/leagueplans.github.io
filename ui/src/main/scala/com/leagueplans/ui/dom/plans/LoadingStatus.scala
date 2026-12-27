@@ -5,6 +5,7 @@ import com.leagueplans.ui.storage.model.LoadProgress
 import com.leagueplans.uicommon.dom.LoadingIcon
 import com.leagueplans.uicommon.facades.fontawesome.freesolid.FreeSolid
 import com.leagueplans.uicommon.utils.laminar.FontAwesome
+import com.leagueplans.uicommon.utils.scala.IntOps.withCommas
 import com.raquo.airstream.core.Signal
 import com.raquo.laminar.api.L
 
@@ -77,7 +78,7 @@ object LoadingStatus {
 
   private def describe(progress: LoadProgress): String =
     if (progress.stepsRead < progress.totalSteps)
-      s"Read ${progress.stepsRead} of ${progress.totalSteps} steps"
+      s"Read ${progress.stepsRead.withCommas} of ${progress.totalSteps.withCommas} steps"
     else
-      s"Read all ${progress.totalSteps} steps. Putting the plan together…"
+      s"Read all ${progress.totalSteps.withCommas} steps. Putting the plan together…"
 }

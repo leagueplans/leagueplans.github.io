@@ -18,6 +18,7 @@ final class AddResultsTest extends AnyFreeSpec with Matchers {
     "says when only some of the matches are shown" in {
       AddResults.summary(98, Depository.Kind.Bank) shouldBe "Add to the bank: 98 items match, showing the first 30."
       AddResults.summary(31, Depository.Kind.Bank) shouldBe "Add to the bank: 31 items match, showing the first 30."
+      AddResults.summary(12754, Depository.Kind.Bank) shouldBe "Add to the bank: 12,754 items match, showing the first 30."
       AddResults.summary(30, Depository.Kind.Bank) shouldBe "Add to the bank: 30 items match."
     }
 
