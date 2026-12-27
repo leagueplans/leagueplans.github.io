@@ -31,11 +31,11 @@ object SettingsSection {
     L.div(
       L.cls(Styles.section),
       // The name and mode can change from elsewhere, such as another tab
-      plan.name --> nameDraft.writer,
-      ctx.settings --> Observer[Plan.Settings] {
+      plan.name --> ignoringRepeats(nameDraft.writer),
+      ctx.settings --> ignoringRepeats(Observer[Plan.Settings] {
         case Plan.Settings.Deferred(mode) => modeDraft.set(mode)
         case _: Plan.Settings.Explicit => ()
-      },
+      }),
       L.div(
         L.cls(Styles.column),
         L.div(
@@ -133,6 +133,20 @@ object SettingsSection {
         )
       )
     )
+  }
+
+  /** Passes a value on only if it differs from the last one. A section that's opened again hears the
+    * plan's name and settings again, though they haven't changed, and they mustn't replace what the
+    * user was part-way through typing or choosing.
+    */
+  private[section] def ignoringRepeats[T](observer: Observer[T]): Observer[T] = {
+    var last = Option.empty[T]
+    Observer { value =>
+      if (!last.contains(value)) {
+        last = Some(value)
+        observer.onNext(value)
+      }
+    }
   }
 
   @js.native @JSImport("/styles/planning/section/settingsSection.module.css", JSImport.Default)
