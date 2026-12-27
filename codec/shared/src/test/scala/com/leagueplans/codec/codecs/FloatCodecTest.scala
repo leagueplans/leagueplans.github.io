@@ -15,14 +15,14 @@ final class FloatCodecTest extends CodecSpec {
 
       "1" in test(1)
       "2" in test(2)
-      "3.14159" in test(3.14159)
+      "3.14159" in test(3.14159f)
       "Float.MinPositiveValue" in test(Float.MinPositiveValue)
       "Float.MaxValue" in test(Float.MaxValue)
       "Float.PositiveInfinity" in test(Float.PositiveInfinity)
 
       "-1" in test(-1)
       "-2" in test(-2)
-      "-0.000001602" in test(-0.000001602)
+      "-0.000001602" in test(-0.000001602f)
       "Float.MinValue" in test(Float.MinValue)
       "Float.NegativeInfinity" in test(Float.NegativeInfinity)
 

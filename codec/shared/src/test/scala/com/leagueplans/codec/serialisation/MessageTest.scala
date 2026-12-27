@@ -32,7 +32,7 @@ final class MessageTest extends SerialisationSpec {
         }
 
         "an I32 field" in {
-          val field = Encoding.I32(643.2375679)
+          val field = Encoding.I32(643.2375679f)
           test(Map(0 -> List(field)), 0x2.toByte +: field.getBytes)
         }
 
@@ -46,7 +46,7 @@ final class MessageTest extends SerialisationSpec {
         }
 
         "a nested message field" in {
-          val field = Encoding.Message(Map(FieldNumber(0) -> List(Encoding.I32(32.8))))
+          val field = Encoding.Message(Map(FieldNumber(0) -> List(Encoding.I32(32.8f))))
           val fieldBytes = field.getBytes
           test(
             Map(0 -> List(field)),
@@ -55,12 +55,12 @@ final class MessageTest extends SerialisationSpec {
         }
 
         "a missing field number" in {
-          val field = Encoding.I32(32.8)
+          val field = Encoding.I32(32.8f)
           test(Map(5 -> List(field)), 0x2a.toByte +: field.getBytes)
         }
 
         "multiple fields" in {
-          val field1 = Encoding.I32(32.8)
+          val field1 = Encoding.I32(32.8f)
           val field2 = Encoding.I64(32.85)
           test(
             Map(0 -> List(field1), 1 -> List(field2)),
@@ -69,7 +69,7 @@ final class MessageTest extends SerialisationSpec {
         }
 
         "a field with multiple values" in {
-          val value1 = Encoding.I32(32.8)
+          val value1 = Encoding.I32(32.8f)
           val value2 = Encoding.I64(32.85)
           test(
             Map(0 -> List(value1, value2)),
@@ -78,7 +78,7 @@ final class MessageTest extends SerialisationSpec {
         }
 
         "a large field number" in {
-          val field = Encoding.I32(32.8)
+          val field = Encoding.I32(32.8f)
           test(
             Map(Int.MaxValue -> List(field)),
             Array[Byte](-0x6, -0x1, -0x1, -0x1, 0x3f) ++ field.getBytes
