@@ -41,7 +41,12 @@
 
 .editable:hover, .editable:focus-visible {
   background-color: var(--navy-bar);
-  outline: none;
+}
+
+.editable:focus-visible {
+  outline: var(--focus-ring);
+  /* The row runs to the edges of its panel, which would hide a ring around it */
+  outline-offset: -2px;
 }
 
 .editable:hover .pencil, .editable:focus-visible .pencil {
