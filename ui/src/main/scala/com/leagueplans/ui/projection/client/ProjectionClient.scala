@@ -9,15 +9,34 @@ import com.leagueplans.ui.projection.model.{Projection, StepError, StepLoop, Ste
 import com.leagueplans.ui.projection.worker.ProjectionProtocol
 import com.leagueplans.ui.projection.worker.ProjectionProtocol.{Inbound, Outbound}
 import com.leagueplans.ui.wrappers.workers.WorkerFactory
+import com.leagueplans.uicommon.facades.workers.Worker
 import com.leagueplans.uicommon.wrappers.workers.MessagePortClient
 import com.raquo.airstream.state.{StrictSignal, Var}
-import org.scalajs.dom.console
+import org.scalajs.dom.{ErrorEvent, console}
 
 import scala.concurrent.duration.Duration
 
 object ProjectionClient {
   val projectionStatusKey = "projection-client-projection"
   val errorDetectionStatusKey = "projection-client-error-detection"
+
+  // Given to the first plan that's opened
+  private var spareWorker = Option.empty[Worker]
+
+  /** Starts the worker for the first plan ahead of time. That takes a while, as it reads its own copy of
+    * the game data, and until it's done the plan shows the character that it starts with. */
+  def prepare(): Unit = {
+    val worker = WorkerFactory.projectionWorker()
+    spareWorker = Some(worker)
+    // Such as when its script couldn't be loaded. The plan then tries again with a new one.
+    worker.addEventListener[ErrorEvent]("error", _ => spareWorker = spareWorker.filterNot(_ == worker))
+  }
+
+  private def takeWorker(): Worker = {
+    val worker = spareWorker.getOrElse(WorkerFactory.projectionWorker())
+    spareWorker = None
+    worker
+  }
 
   /** @param initialAccount what's true of the viewer's account, which applies to every plan */
   def apply(
@@ -26,7 +45,7 @@ object ProjectionClient {
     initialAccount: ViewerAccount,
     retiredItems: RetiredItems
   ): ProjectionClient = {
-    val worker = WorkerFactory.projectionWorker()
+    val worker = takeWorker()
     val port = MessagePortClient[Inbound, Outbound](worker)
     port.send(Inbound.Initialise(id = 0L, initialPlan, initialSettings, initialAccount))
 

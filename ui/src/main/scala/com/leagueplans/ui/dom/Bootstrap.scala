@@ -6,6 +6,7 @@ import com.leagueplans.ui.dom.plans.form.{ImportPlanDialog, NewPlanDialog}
 import com.leagueplans.ui.dom.plans.{LoadingPage, LoadingStatus, PlanListAddress, PlanManager, PlanPicker, WelcomePage}
 import com.leagueplans.ui.model.player.{Cache, LazyItems}
 import com.leagueplans.ui.model.status.StatusTracker
+import com.leagueplans.ui.projection.client.ProjectionClient
 import com.leagueplans.ui.storage.client.{PlanSubscription, StorageClient}
 import com.leagueplans.uicommon.dom.{ContextMenu, Modal, Popover, ToastHub, Tooltip}
 import com.leagueplans.uicommon.utils.laminar.HtmlElementOps.trackHeight
@@ -115,6 +116,7 @@ object Bootstrap {
     val onNewPlan = () => NewPlanDialog.open(manager, modal)
     val onImport = () => ImportPlanDialog.open(manager, modal)
 
+    ProjectionClient.prepare()
     // Read alongside the plans, rather than after them
     val loadedCache = EventStream.fromJsPromise(loadCache(toastPublisher)).map(Some(_)).toSignal(None)
     val cache = loadedCache.map(_.flatten)
