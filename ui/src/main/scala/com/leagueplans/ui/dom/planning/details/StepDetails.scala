@@ -73,16 +73,31 @@ object StepDetails {
         case Kind.Requirements => updateRequirements(edit(_))
       }
 
-    def run(row: Row, command: Command): Unit = {
-      val size = current.fold(0)(step =>
-        if (row.kind == Kind.Effects) step.directEffects.underlying.size else step.requirements.size
-      )
+    // The row being deleted, until the list no longer has it
+    var deleting = Option.empty[Row]
+    def run(row: Row, command: Command): Unit =
       command match {
         case Command.Delete =>
-          update(row.kind)([T] => (list: List[T]) => ListEdits.delete(list, row.index))
-          selection.select(Option.when(size > 1)(row.copy(index = row.index.min(size - 2))))
+          update(row.kind)([T] => (list: List[T]) => {
+            if (list.indices.contains(row.index)) deleting = Some(row)
+            ListEdits.delete(list, row.index)
+          })
         case Command.EditAmount =>
           editRequests.emit(row)
+      }
+
+    /** Keeps the same row selected when the list changes, or after a delete, selects the row that
+      * takes its place */
+    def followSelection[T](kind: Kind, before: List[T], after: List[T]): Unit = {
+      val deleted = deleting.filter(_.kind == kind)
+      deleting = None
+      deleted match {
+        case Some(row) =>
+          selection.select(Option.when(after.nonEmpty)(row.copy(index = row.index.min(after.size - 1))))
+        case None =>
+          selection.selected.now().filter(_.kind == kind).foreach(row =>
+            selection.select(RowSelection.follow(row.index, before, after).map(i => row.copy(index = i)))
+          )
       }
     }
 
@@ -101,7 +116,16 @@ object StepDetails {
 
     L.div(
       L.cls(Styles.details),
-      stepSignal --> (step => current = Some(step)),
+      stepSignal --> { step =>
+        val previous = current.filter(_.id == step.id)
+        current = Some(step)
+        previous.foreach { previous =>
+          if (previous.directEffects != step.directEffects)
+            followSelection(Kind.Effects, previous.directEffects.underlying, step.directEffects.underlying)
+          if (previous.requirements != step.requirements)
+            followSelection(Kind.Requirements, previous.requirements, step.requirements)
+        }
+      },
       // The selection belongs to the step it was made on
       stepSignal.map(_.id).distinct.changes --> (_ => selection.select(None)),
       L.onUnmountCallback(_ => selection.select(None)),
