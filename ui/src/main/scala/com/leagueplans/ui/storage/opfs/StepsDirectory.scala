@@ -67,25 +67,24 @@ final class StepsDirectory[T : DirectoryHandleLike](underlying: T) {
 
   /** The steps that have a file, without reading any */
   def list(): EventStream[Either[FileSystemError, Set[Step.ID]]] =
-    listFiles().map(_.map(_.map(toStepID).toSet))
+    underlying.listFiles().map(_.map(_.map(toStepID).toSet))
 
   /** @param includeDamaged whether steps that can't be parsed are included, as the bytes their files
     *                       hold. A file that the browser can't read at all is then a failure, so that
     *                       no step goes missing without a word. Otherwise, both are left out. */
   def fetch(includeDamaged: Boolean): EventStream[Either[FileSystemError, Map[Step.ID, Encoding]]] =
-    listFiles().andThen(fileNames =>
+    underlying.listFiles().andThen(fileNames =>
       fileNames
         .map(fileName => EncodedFile.read(underlying, fileName, includeDamaged).map(toStepID(fileName) -> _))
         .pipe(EventStream.safeSequence)
         .map { results =>
-          val failure = results.collectFirst { case (_, Left(error)) => error }
+          // A listed file may not exist if the app closed before a new step was saved. There's nothing
+          // of it to include, so it doesn't stop the rest of the plan being downloaded.
+          val failure = results.collectFirst {
+            case (_, Left(error)) if !error.isInstanceOf[FileSystemError.FileDoesNotExist] => error
+          }
           val steps = results.collect { case (id, Right(encoding)) => id -> encoding }.toMap
           failure.filter(_ => includeDamaged).toLeft(steps)
         }
     )
-
-  /** The files that hold steps. Browsers can leave behind files of their own from interrupted writes,
-    * such as Chrome's "<id>.bin.tmp.crswap". */
-  private def listFiles(): EventStream[Either[FileSystemError, List[String]]] =
-    underlying.listFiles().map(_.map(_.filter(fileName => fileName == toFileName(toStepID(fileName)))))
 }

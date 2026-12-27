@@ -516,6 +516,27 @@ final class StorageCoordinatorTest extends AsyncFreeSpec with Matchers with Insp
       }
     }
 
+    "fetching a plan ignores a step that the app closed before saving" in {
+      val files = FakeFileSystem()
+      val tab = Tab()
+      val adding = StepUpdates(List(Update.AddNode(added.id, added)))
+      val closing = Browser(files.open((operation, name) =>
+        if (operation == "createWritable" && name.startsWith(added.id)) Outcome.Crash else Outcome.Succeed
+      ))
+      for {
+        id <- create(files)
+        _ <- closing.ask(tab, ToCoordinator.Subscribe(1, id))
+        _ <- closing.ask(tab, ToCoordinator.Update(id, LamportTimestamp.initial.increment, adding))
+        _ = files.files.keys.count(_.endsWith(s"/${added.id}.bin.tmp")) shouldBe 1
+        replies <- Future.traverse(List(true, false))(includeDamaged =>
+          Browser(files.open()).ask(Tab(), ToCoordinator.Fetch(1, id, includeDamaged))
+        )
+      } yield forAll(replies) {
+        case List(ToClient.FetchSucceeded(_, _, exported)) => exported.steps.keySet shouldEqual Set(parent.id, child.id)
+        case other => fail(s"The plan wasn't fetched: $other")
+      }
+    }
+
     "fetching a plan with a file that the browser can't read" - {
       def fetch(name: String, includeDamaged: Boolean): Future[List[ToClient]] = {
         val files = FakeFileSystem()
