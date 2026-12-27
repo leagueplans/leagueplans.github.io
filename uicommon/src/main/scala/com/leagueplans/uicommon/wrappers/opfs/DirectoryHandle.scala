@@ -29,6 +29,10 @@ object DirectoryHandle {
     else
       name
 
+  /** Chrome writes to a file like this until the write is finished, and leaves it behind if it never is */
+  private def isBrowserSwapFile(name: String): Boolean =
+    name.endsWith(".crswap")
+
   private val doNotCreateDirectory = new FileSystemGetDirectoryOptions { create = false }
   private val createDirectory = new FileSystemGetDirectoryOptions { create = true }
   private val createFile = new FileSystemGetFileOptions { create = true }
@@ -43,10 +47,12 @@ final class DirectoryHandle(underlying: FileSystemDirectoryHandle) {
       }
     ))
     
+  /** Leaves out the files that browsers make for themselves, and gives our own temporary files the name
+    * of the file they're for */
   def listFiles(): EventStream[Either[UnexpectedFileSystemError, List[String]]] =
     listContents(underlying.values()).map(_.map(handles =>
       handles.collect {
-        case handle if handle.kind == FileSystemHandleKind.file =>
+        case handle if handle.kind == FileSystemHandleKind.file && !isBrowserSwapFile(handle.name) =>
           nonTmpFileName(handle.name)
       }.distinct
     ))
