@@ -1,5 +1,8 @@
 .dialog {
   padding: 0;
+  /* What's shown inside has a frame of its own, with rounded corners that this would show around */
+  border: 0;
+  background: none;
   isolation: isolate;
   overflow: visible;
 }

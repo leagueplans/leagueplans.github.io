@@ -1,9 +1,3 @@
-/* The shared dialog's default frame would show around this panel's rounded corners */
-dialog:has(.dialog) {
-  border: 0;
-  background: none;
-}
-
 .dialog {
   width: min(460px, calc(100vw - 32px));
   max-height: calc(100vh - 32px);
