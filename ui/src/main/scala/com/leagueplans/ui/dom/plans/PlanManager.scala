@@ -12,12 +12,16 @@ import com.leagueplans.ui.storage.model.errors.{FileSystemError, StoredPlanError
 import com.leagueplans.ui.storage.model.{LoadProgress, PlanID, PlanMetadata, SchemaVersion}
 import com.leagueplans.uicommon.dom.ToastHub
 import com.leagueplans.uicommon.utils.airstream.EventStreamOps.andThen
+import com.leagueplans.uicommon.wrappers.locks.Locks
 import com.raquo.airstream.core.{EventStream, Signal}
 import com.raquo.airstream.ownership.{ManualOwner, Owner, Subscription}
 import com.raquo.airstream.state.{StrictSignal, Val, Var}
+import org.scalajs.macrotaskexecutor.MacrotaskExecutor.Implicits.global
 
 import scala.collection.mutable
+import scala.concurrent.Future
 import scala.concurrent.duration.DurationInt
+import scala.util.{Failure, Success}
 
 object PlanManager {
   /** What the page shows */
@@ -42,6 +46,8 @@ object PlanManager {
   }
 
   private val lastPlanKey = "last-plan"
+  /** The plan that was brought up to date last, and its copy, for a tab that was waiting to do the same */
+  private val lastUpdateKey = "last-plan-update"
 
   /** The plan to open when the site loads: the plan last open in this browser if it still
     * exists, otherwise the most recently changed plan */
@@ -67,7 +73,7 @@ object PlanManager {
   * Each request to open or leave a plan replaces the one before it. A plan that's still being
   * read when the user picks another is abandoned, and results for replaced requests are dropped.
   */
-final class PlanManager(val storage: StorageClient, val toasts: ToastHub.Publisher) {
+final class PlanManager(val storage: StorageClient, val toasts: ToastHub.Publisher, locks: Locks = Locks.web) {
   private given owner: Owner = new ManualOwner
 
   private val stateVar = Var[State](State.Starting)
@@ -110,6 +116,7 @@ final class PlanManager(val storage: StorageClient, val toasts: ToastHub.Publish
   /** Plans being brought up to date, with the request that last asked to open each. Asking again
     * mid-update waits for the same update, rather than starting another. */
   private val updates = mutable.Map.empty[PlanID, Int]
+  private val updateLock = PlanUpdateLock(locks)
 
   /** Opens the plan last open in this browser, or the most recently changed plan
     *
@@ -272,6 +279,40 @@ final class PlanManager(val storage: StorageClient, val toasts: ToastHub.Publish
   private def update(request: Int, oldID: PlanID, metadata: PlanMetadata): Unit = {
     updates.update(oldID, request)
     leave(State.Updating(oldID, metadata.name))
+    updateLock.take(oldID).onComplete {
+      case Success(PlanUpdateLock.Outcome.Taken(lock)) =>
+        updateNow(request, oldID, metadata, Some(lock))
+      case Success(PlanUpdateLock.Outcome.UpdatedElsewhere) =>
+        whenDone(storage.refreshPlans())(_ => openUpdated(request, oldID, metadata))
+      // Without locks, the worst that can happen is a second copy
+      case Failure(_) =>
+        updateNow(request, oldID, metadata, None)
+    }
+  }
+
+  /** Opens the copy that another tab made of a plan, or makes one here if that tab closed before it
+    * had, or couldn't. Does nothing if the user has asked for another plan since. */
+  private def openUpdated(request: Int, oldID: PlanID, metadata: PlanMetadata): Unit = {
+    val latest = updates.remove(oldID).getOrElse(request)
+    if (latest == currentRequest)
+      copyOf(oldID) match {
+        case Some((newID, updated)) => subscribe(latest, newID, updated.name)
+        case None if plans.now().contains(oldID) => update(latest, oldID, metadata)
+        case None => stateVar.set(State.Picker(None))
+      }
+  }
+
+  private def copyOf(oldID: PlanID): Option[(PlanID, PlanMetadata)] =
+    LocalStorage.get(lastUpdateKey).map(_.split(' ')).collect {
+      case Array(`oldID`, newID) => PlanID.fromString(newID)
+    }.flatMap(newID => plans.now().get(newID).map(newID -> _))
+
+  private def updateNow(
+    request: Int,
+    oldID: PlanID,
+    metadata: PlanMetadata,
+    lock: Option[PlanUpdateLock.Held]
+  ): Unit = {
     val fetched = storage.fetch(oldID, includeDamaged = false).changes.collectSome
     val updated =
       fetched
@@ -283,23 +324,29 @@ final class PlanManager(val storage: StorageClient, val toasts: ToastHub.Publish
       val latest = updates.remove(oldID).getOrElse(request)
       result match {
         case Left(error) =>
+          lock.foreach(_.release())
           val problem = StoredPlanError.updating(error, oldID)
           if (latest == currentRequest)
             stateVar.set(State.Picker(Some(Notice.Problem(s"Couldn't update “${metadata.name}”", problem.message))))
 
         case Right(newID) =>
+          LocalStorage.set(lastUpdateKey, s"$oldID $newID")
           PlanLocalStorage.move(oldID, newID)
           if (LocalStorage.get(lastPlanKey).contains(oldID)) LocalStorage.set(lastPlanKey, newID)
-          whenDone(storage.delete(oldID)) {
-            case Left(error) =>
-              toasts.publish(
-                ToastHub.Type.Warning,
-                15.seconds,
-                s"Updated “${metadata.name}”, but couldn't delete the old copy",
-                Some(error.message)
+          // Other tabs wait until the original has gone, so that they don't update it again
+          lock.fold(Future.unit)(_.releasePlan()).onComplete(_ =>
+            whenDone(storage.delete(oldID)) { deleted =>
+              lock.foreach(_.release())
+              deleted.left.foreach(error =>
+                toasts.publish(
+                  ToastHub.Type.Warning,
+                  15.seconds,
+                  s"Updated “${metadata.name}”, but couldn't delete the old copy",
+                  Some(error.message)
+                )
               )
-            case Right(()) => ()
-          }
+            }
+          )
           if (latest == currentRequest) {
             toasts.publish(
               ToastHub.Type.Success,
