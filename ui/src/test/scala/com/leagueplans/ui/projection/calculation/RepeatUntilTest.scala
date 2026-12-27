@@ -39,7 +39,8 @@ final class RepeatUntilTest extends AsyncFreeSpec with Matchers with LoneElement
     )
 
   private val feathers = item(314, "Feather", stackable = true)
-  private val cache = Cache(Set(feathers) ++ TestShops.items, Set.empty, Set.empty, Set.empty, Set.empty)
+  private val logs = item(1511, "Logs", stackable = false)
+  private val cache = Cache(Set(feathers, logs) ++ TestShops.items, Set.empty, Set.empty, Set.empty, Set.empty)
   private val resolver = EffectResolver(List.empty, _ => 0, cache, TestShops.purchases)
   private val player = Player(Stats(), Map.empty, Set.empty, Set.empty, LeagueStatus(0, Set.empty, Skill.values.toSet), GridStatus(Set.empty))
 
@@ -213,6 +214,15 @@ final class RepeatUntilTest extends AsyncFreeSpec with Matchers with LoneElement
         findings.errors shouldBe Map.empty
         featherCount(projection.playerBeforeStep) shouldBe 1
         fishingXp(projection.playerBeforeStep) shouldBe 30
+      }
+    }
+
+    "stops before a repetition that would overfill the inventory" in {
+      val full = StopCondition.FreeInventorySlots(Comparison.AtMost, 0, stopBefore = true)
+      val loop = step("loop", until(full), Effect.AddItem(logs.id, ItemChange.By(5), Depository.Kind.Inventory, note = false))
+      find(forest(loop -> None)).map { findings =>
+        findings.loops(loop.id).first shouldBe List(LoopRun(5, LoopRun.Outcome.StoppedBefore(List(full)), List.empty))
+        findings.errors shouldBe Map.empty
       }
     }
 
