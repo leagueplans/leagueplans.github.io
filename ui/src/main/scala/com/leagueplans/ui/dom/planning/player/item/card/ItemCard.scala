@@ -41,21 +41,26 @@ object ItemCard {
       close()
     }
 
-    def wholeButton(button: CardButton.Whole): L.Span =
+    def wholeButton(button: CardButton.Whole): L.Span = {
+      val problem = runner.playerAtInsertion.map(button.problem(ItemQuantity.Max, _))
       Card.withTooltip(
         L.button(
           L.cls(Card.Styles.button),
           L.tpe("button"),
           button.label,
-          L.disabled <-- runner.canRun.map(!_),
+          L.disabled <-- Signal.combine(runner.canRun, problem).map(!_ || _.nonEmpty),
           L.onClick.compose(_.sample(runner.run, runner.playerAtInsertion).collect { case (Some(runAction), player) => (runAction, player) }) -->
             ((runAction, player) => button.act(player).foreach(run(runAction, _)))
         ),
-        noFocusTip(runner.run),
+        Signal.combine(noFocusTip(runner.run), problem).map((noFocus, problem) =>
+          if (noFocus.nonEmpty) noFocus else problem.getOrElse("")
+        ),
         tooltip
       )
+    }
 
-    def amountButton(button: CardButton.WithAmount): L.Span =
+    def amountButton(button: CardButton.WithAmount): L.Span = {
+      val problem = Signal.combine(amount, runner.playerAtInsertion).map((amount, player) => amount.flatMap(button.problem(_, player)))
       Card.withTooltip(
         L.button(
           L.cls(if (button.secondary) Card.Styles.ghost else Card.Styles.button),
@@ -65,18 +70,19 @@ object ItemCard {
             case Some(ItemQuantity.Exact(n)) => List(L.textToTextNode(s"${button.label} "), L.span(L.cls(Card.Styles.amount), n.withCommas))
             case None => List(L.textToTextNode(s"${button.label} "), L.span(L.cls(Card.Styles.amount), "?"))
           },
-          L.disabled <-- Signal.combine(runner.canRun, amount).map((canRun, amount) =>
-            !canRun || amount.forall(button.unavailable(_).nonEmpty)
+          L.disabled <-- Signal.combine(runner.canRun, amount, problem).map((canRun, amount, problem) =>
+            !canRun || amount.isEmpty || problem.nonEmpty
           ),
           L.onClick.compose(
             _.sample(runner.run, amount, runner.playerAtInsertion).collect { case (Some(runAction), Some(n), player) => (runAction, n, player) }
           ) --> ((runAction, n, player) => button.act(n, player).foreach(run(runAction, _)))
         ),
-        Signal.combine(noFocusTip(runner.run), amount).map((noFocus, amount) =>
-          if (noFocus.nonEmpty) noFocus else amount.flatMap(button.unavailable).getOrElse("")
+        Signal.combine(noFocusTip(runner.run), problem).map((noFocus, problem) =>
+          if (noFocus.nonEmpty) noFocus else problem.getOrElse("")
         ),
         tooltip
       )
+    }
 
     val buttons = ItemActions.cardButtons(holding, cache.items)
     val wholeButtons = buttons.collect { case button: CardButton.Whole => wholeButton(button) }

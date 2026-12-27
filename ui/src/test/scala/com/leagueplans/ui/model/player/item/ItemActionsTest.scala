@@ -86,6 +86,25 @@ final class ItemActionsTest extends AnyFreeSpec with Matchers {
       add.flatMap(_.unavailable(Exact(5))) shouldBe None
     }
 
+    "says why a button would do nothing" in {
+      def problems(holding: Holding, quantity: ItemQuantity): Map[String, String] =
+        ItemActions.cardButtons(holding, items).flatMap { button =>
+          val label = button match {
+            case ItemActions.CardButton.Whole(label, _) => label
+            case button: ItemActions.CardButton.WithAmount => button.label
+          }
+          button.problem(quantity, player).map(label -> _)
+        }.toMap
+
+      problems(Holding(scimitar, noted = false, Kind.Inventory), Exact(1)) shouldBe Map.empty
+      // The card can be open on a stack that an earlier effect of the step has moved. Only equipping
+      // needs one to be held: the plan shows a problem for the others.
+      problems(Holding(helm, noted = false, Kind.Inventory), Exact(1)) shouldBe Map("Equip" -> ItemActions.notHeldReason)
+      problems(Holding(helm, noted = false, Kind.Bank), Exact(1)) shouldBe Map("Equip" -> ItemActions.notHeldReason)
+      problems(Holding(arrows, noted = false, Kind.Bank), Exact(5)) shouldBe Map("Equip" -> ItemActions.notHeldReason)
+      problems(Holding(logs, noted = true, Kind.Inventory), ItemQuantity.Max) shouldBe Map("Add" -> ItemActions.fillReason)
+    }
+
     "counts the stack held where it is, noted and unnoted apart" in {
       ItemActions.held(Holding(logs, noted = false, Kind.Inventory), player) shouldBe 3
       ItemActions.held(Holding(logs, noted = true, Kind.Inventory), player) shouldBe 20
