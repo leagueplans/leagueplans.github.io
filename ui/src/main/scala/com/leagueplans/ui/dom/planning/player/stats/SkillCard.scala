@@ -51,7 +51,7 @@ object SkillCard {
     val multiplier = Signal.combine(playerAtInsertion, multiplierOf).map((player, multiplierOf) => multiplierOf(skill, player)).distinct
 
     L.div(
-      L.cls(Card.Styles.card, Styles.card),
+      L.cls(Card.Styles.card),
       header(skill, displayed, multiplier, close),
       ItemCardParts.noFocusNotice(effectObserver),
       gainForm(skill, draft, current, multiplier, effectObserver, undoToasts, tooltip),
@@ -282,7 +282,7 @@ object SkillCard {
         L.cls(Card.Styles.controls),
         L.label(L.cls(Card.Styles.label), L.forId(requirementID), "Required level"),
         L.input(
-          L.cls(Card.Styles.number, Styles.levelInput),
+          L.cls(Card.Styles.number),
           SelectOnClick(),
           L.idAttr(requirementID),
           L.tpe("text"),
@@ -348,7 +348,6 @@ object SkillCard {
 
   @js.native @JSImport("/styles/planning/player/stats/skillCard.module.css", JSImport.Default)
   private object Styles extends js.Object {
-    val card: String = js.native
     val headWrap: String = js.native
     val disc: String = js.native
     val bar: String = js.native
@@ -358,6 +357,5 @@ object SkillCard {
     val fromTarget: String = js.native
     val tag: String = js.native
     val preview: String = js.native
-    val levelInput: String = js.native
   }
 }
