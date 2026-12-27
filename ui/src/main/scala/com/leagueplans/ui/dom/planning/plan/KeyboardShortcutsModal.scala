@@ -1,6 +1,6 @@
 package com.leagueplans.ui.dom.planning.plan
 
-import com.leagueplans.uicommon.dom.{Button, Modal}
+import com.leagueplans.uicommon.dom.{Button, Modal, StrokedIcon}
 import com.leagueplans.uicommon.utils.dom.CommandKey
 import com.leagueplans.uicommon.utils.laminar.EventProcessorOps.handledAs
 import com.raquo.laminar.api.{L, nodeOptionToModifier, seqToModifier, textToTextNode}
@@ -20,7 +20,7 @@ object KeyboardShortcutsModal {
           Button(_.handledAs(()) --> (_ => modal.close())).amend(
             L.cls(Styles.close),
             L.aria.label("Close"),
-            closeIcon()
+            StrokedIcon.close()
           )
         ),
         L.div(
@@ -150,18 +150,6 @@ object KeyboardShortcutsModal {
         )
       ),
       L.span(L.cls(Styles.description), description)
-    )
-
-  private def closeIcon(): L.SvgElement =
-    L.svg.svg(
-      L.svg.width("14"),
-      L.svg.height("14"),
-      L.svg.viewBox("0 0 16 16"),
-      L.svg.fill("none"),
-      L.svg.stroke("currentColor"),
-      L.svg.strokeWidth("2"),
-      L.svg.strokeLineCap("round"),
-      L.svg.path(L.svg.d("M3 3l10 10M13 3L3 13"))
     )
 }
 
