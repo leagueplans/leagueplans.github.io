@@ -72,7 +72,7 @@ object ExpGain {
       }
       // A target is at most 200M, so reaching it may only pass 200M by rounding up, which the game
       // stops at anyway
-      gain <- withinLimits(skill, base, current, multiplier, checkTotal = target.isEmpty)
+      gain <- withinLimits(skill, base, current, multiplier, mayPassMax = target.nonEmpty)
     } yield gain.copy(
       actions = actions,
       actionsToTarget = fromTarget,
@@ -162,13 +162,13 @@ object ExpGain {
     base: Long,
     current: Exp,
     multiplier: Double,
-    checkTotal: Boolean
+    mayPassMax: Boolean
   ): Either[Problem, Gain] = {
     val total = current.raw + base * multiplier
     Either.cond(
-      base <= Exp.max.raw && (!checkTotal || total <= Exp.max.raw),
+      mayPassMax || (base <= Exp.max.raw && total <= Exp.max.raw),
       {
-        val baseExp = Exp.tenths(base.toInt)
+        val baseExp = Exp.tenths(base.min(Exp.max.raw).toInt)
         val gainedExp = multiplied(base, current, multiplier)
         Gain(baseExp, 1, None, None, None, gainedExp, Level.of(current), Level.of(current + gainedExp), None)
       },
