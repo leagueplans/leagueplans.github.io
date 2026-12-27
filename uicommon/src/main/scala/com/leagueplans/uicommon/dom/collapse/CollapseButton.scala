@@ -22,10 +22,13 @@ object CollapseButton {
     CollapseButton(
       chevron.amend(
         iconModifiers,
-        L.svg.transform.maybe(Option.when(controller.isOpen)("rotate(90)")),
+        L.svg.transform <-- controller.statusSignal.map {
+          case InvertibleAnimationController.Status.Open => "rotate(90)"
+          case _ => "rotate(0)"
+        },
         controller(
-          toOpen = rotate(_, targetRotation = 90),
-          toClose = rotate(_, targetRotation = 0)
+          toOpen = rotate(_, from = 0, to = 90),
+          toClose = rotate(_, from = 90, to = 0)
         )
       ),
       controller,
@@ -64,12 +67,13 @@ object CollapseButton {
       L.svg.path(L.svg.d("M6 4l4 4-4 4"))
     )
 
-  private def rotate(animationDuration: Duration, targetRotation: Double): Animation =
+  private def rotate(animationDuration: Duration, from: Double, to: Double): Animation =
     Animation(
       new KeyframeAnimationOptions {
         duration = animationDuration.toMillis.toDouble
-        fill = FillMode.forwards
+        fill = FillMode.both
       },
-      List(KeyframeProperty.transform(s"rotate(${targetRotation}deg)"))
+      List(KeyframeProperty.transform(s"rotate(${from}deg)")),
+      List(KeyframeProperty.transform(s"rotate(${to}deg)"))
     )
 }

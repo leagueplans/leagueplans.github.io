@@ -1,6 +1,7 @@
 package com.leagueplans.uicommon.dom.collapse
 
 import com.leagueplans.uicommon.dom.collapse.InvertibleAnimationController.Status
+import com.leagueplans.uicommon.facades.animation.AnimationPlayState
 import com.leagueplans.uicommon.wrappers.animation.Animation
 import com.raquo.airstream.state.{StrictSignal, Var}
 import com.raquo.laminar.api.{L, enrichSource, seqToModifier}
@@ -70,6 +71,10 @@ final class InvertibleAnimationController(
   def isClosed: Boolean =
     status.now() == Status.Closed
 
+  /** The animations' effects last only until every member has finished. The member's own styles must
+    * then hold it open or closed, following the status. They have no say while it's animating, as
+    * the animations must set every property they change from start to end.
+    */
   def apply(
     toOpen: Duration => Animation,
     toClose: Duration => Animation,
@@ -91,8 +96,10 @@ final class InvertibleAnimationController(
     L.onMountUnmountCallback(
       mount = member => members += member.thisNode,
       unmount = member => {
-        stopTrackingAnimation(member)
+        activeAnimations.get(member).foreach(_.cancel())
+        activeAnimations -= member
         members -= member
+        settleOnceFinished()
       }
     )
   
@@ -119,20 +126,20 @@ final class InvertibleAnimationController(
   private def animate(member: L.Element, animation: Animation): Unit = {
     val instance = animation.play(member)
     activeAnimations += (member -> instance)
-    instance.onfinish = { _ =>
-      instance.commitStyles()
-      instance.cancel()
-      stopTrackingAnimation(member)
-    }
+    instance.onfinish = _ => settleOnceFinished()
   }
 
-  private def stopTrackingAnimation(member: L.Element): Unit = {
-    activeAnimations -= member
-    if (activeAnimations.isEmpty)
+  private def settleOnceFinished(): Unit = {
+    val animations = activeAnimations.values.toList
+    if (animations.forall(_.playState == AnimationPlayState.finished)) {
+      activeAnimations = Map.empty
       status.update {
         case Status.Opening => Status.Open
         case Status.Closing => Status.Closed
         case idle: Status.Idle => idle
       }
+      // Only now that the members' own styles have caught up with the status, so that nothing jumps
+      animations.foreach(_.cancel())
+    }
   }
 }
