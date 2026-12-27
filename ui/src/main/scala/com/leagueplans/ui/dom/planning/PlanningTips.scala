@@ -23,6 +23,18 @@ object PlanningTips {
   def load(): PlanningTips =
     new PlanningTips(LocalStorage.get(key).contains("true"))
 
+  /** The most steps a plan can have and still be given the tips that lead to its first effect. It's
+    * higher than for the tip about adding more, as a newcomer may list several steps before they
+    * select one. A larger plan without effects belongs to someone who writes theirs as text.
+    */
+  val firstEffectTipsLimit = 20
+
+  /** Whether to show the tips about selecting a step and opening its details: until the plan has an
+    * effect, while it's still small
+    */
+  def showFirstEffectTips(stepCount: Int, hasEffects: Boolean): Boolean =
+    !hasEffects && stepCount > 0 && stepCount <= firstEffectTipsLimit
+
   /** The most steps a plan can have and still be given the tip about adding more. A larger plan
     * belongs to someone who has found their way around.
     */

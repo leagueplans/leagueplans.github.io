@@ -43,7 +43,7 @@ object PlanTips {
     case SelectStep, OpenDetails
   }
 
-  /** Shown under the steps while the plan has steps but no effects: first to select a step, then
+  /** Shown under the steps while the plan is small and has no effects: first to select a step, then
     * to open the step details, which ask what the step does
     */
   def firstStep(
@@ -54,12 +54,14 @@ object PlanTips {
     detailsCollapsed: Signal[Boolean],
     tips: PlanningTips
   ): L.Modifier[L.Div] = {
-    val hasStepsButNoEffects =
-      Signal.combine(forest.map(_.nodes.nonEmpty).distinct, planHasEffects).map(_ && !_)
+    val isStartingOut =
+      Signal.combine(forest.map(_.nodes.size), planHasEffects)
+        .map(PlanningTips.showFirstEffectTips)
+        .distinct
     val tip =
       tips.hidden.flatMapSwitch { hidden =>
         if (hidden) Val(None)
-        else Signal.combine(hasStepsButNoEffects, isDrafting, hasFocus, detailsCollapsed).map {
+        else Signal.combine(isStartingOut, isDrafting, hasFocus, detailsCollapsed).map {
           case (true, false, false, _) => Some(FirstStepTip.SelectStep)
           case (true, false, true, true) => Some(FirstStepTip.OpenDetails)
           case _ => None
