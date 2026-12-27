@@ -147,7 +147,7 @@ object StepDetails {
           RowAmounts.of(_, cache.items),
           RowAmounts.withAmount(cache.items),
           errors = errorsByKind.map(_._1),
-          showMet = false,
+          showMet = Signal.fromValue(false),
           selection,
           editRequests.events.collect { case Row(Kind.Effects, i) => i },
           onReorder = Observer(reordered => updateEffects(_ => reordered)),
@@ -171,7 +171,8 @@ object StepDetails {
           RowAmounts.of,
           RowAmounts.withAmount,
           errors = errorsByKind.map(_._2),
-          showMet = true,
+          // A step that never runs is never checked, nor is any step until the plan has been worked out
+          showMet = timings.get(stepSignal.map(_.id).distinct).map(_.totalReps > 0),
           selection,
           editRequests.events.collect { case Row(Kind.Requirements, i) => i },
           onReorder = Observer(reordered => updateRequirements(_ => reordered)),
