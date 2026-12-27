@@ -51,6 +51,11 @@ final class StorageErrorTest extends AnyFreeSpec with Matchers {
       )
     }
 
+    "says to reload when a plan is from a newer version, rather than that it's damaged" in {
+      StoredPlanError.migrating(MigrationError.FromNewerVersion).message shouldEqual
+        "This plan was made with a newer version of the site. Reload the page, then try again."
+    }
+
     "says to reload when what's needed to bring a plan up to date can't be downloaded" in {
       val error = StoredPlanError.updating(MigrationError.NotDownloaded("TypeError: Failed to fetch"), id)
       error.message should startWith(

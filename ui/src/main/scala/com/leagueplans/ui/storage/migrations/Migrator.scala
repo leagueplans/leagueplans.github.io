@@ -1,7 +1,7 @@
 package com.leagueplans.ui.storage.migrations
 
 import com.leagueplans.codec.Encoding
-import com.leagueplans.codec.decoding.DecodingFailure
+import com.leagueplans.codec.decoding.Decoder
 import com.leagueplans.ui.storage.model.{PlanExport, SchemaVersion}
 import com.leagueplans.uicommon.utils.airstream.EventStreamOps.andThen
 import com.leagueplans.uicommon.utils.airstream.JsPromiseOps.asObservable
@@ -13,13 +13,24 @@ import scala.util.{Failure, Success}
 object Migrator {
   def run(plan: PlanExport): EventStream[MigrationResult[PlanExport]] =
     EventStream
-      .fromValue(plan.metadata.as[(Encoding, Encoding, SchemaVersion)])
-      .andThen((_, _, schemaVersion) =>
+      .fromValue(readVersion(plan))
+      .andThen(schemaVersion =>
         toMigration(schemaVersion) match {
           case Some(importedMigration) => run(importedMigration, withoutDamagedSteps(plan)).andThen(run)
           case None => EventStream.fromValue(Right(plan))
         }
       )
+
+  /** The versions are numbered from 0. One that's past the end is for a format that this page doesn't
+    * know, rather than damage. */
+  private def readVersion(plan: PlanExport): MigrationResult[SchemaVersion] =
+    for {
+      (_, _, version) <- plan.metadata.as[(Encoding, Encoding, Encoding)]
+      (encodedNumber, _) <- version.as[(Encoding, Encoding)]
+      number <- Decoder.decode(encodedNumber)(using Decoder.unsignedIntDecoder)
+      _ <- Either.cond(number < SchemaVersion.values.length, (), MigrationError.FromNewerVersion)
+      known <- version.as[SchemaVersion]
+    } yield known
 
   /** Downloaded plans include the bytes of any files that were damaged. Migrations fail on a step
     * like that, even if it's only one that was left behind and isn't in the plan. If it is in the plan,

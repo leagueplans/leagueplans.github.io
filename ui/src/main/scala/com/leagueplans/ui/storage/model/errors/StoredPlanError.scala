@@ -8,9 +8,11 @@ object StoredPlanError {
   private val notUpdated =
     "This plan was made with an older version of the site, and couldn't be brought up to date."
 
-  /** For a plan made with an older version of the site, that couldn't be brought up to date */
+  /** For a plan made with another version of the site, that couldn't be brought up to date */
   def migrating(error: MigrationError): StoredPlanError =
     error match {
+      case MigrationError.FromNewerVersion =>
+        StoredPlanError("This plan was made with a newer version of the site. Reload the page, then try again.", None)
       case MigrationError.NotDownloaded(cause) =>
         StoredPlanError(s"$notUpdated Reload the page, then try again.", Some(cause))
       case _ => outdated(error.message)

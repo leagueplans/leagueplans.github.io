@@ -12,7 +12,8 @@ import com.raquo.laminar.api.{L, textToTextNode}
   */
 object UnreadablePlans {
   val note: String =
-    "This version of the site couldn't read these plans, but you can still download their files. For" +
+    "This version of the site couldn't read these plans. If they're from a newer one, reloading the page" +
+      " will bring them back. Otherwise, you can still download their files. For" +
       s" help, send them to ${HelpContact.description}."
 
   /** Stands in for a row's text. The plan's name couldn't be read, so it's told apart by its ID. */
