@@ -15,7 +15,8 @@ import com.leagueplans.uicommon.utils.laminar.LaminarOps.onMountAnimate
 import com.leagueplans.uicommon.wrappers.animation.{Animation, KeyframeProperty}
 import com.leagueplans.uicommon.wrappers.floatingui.FloatingConfig
 import com.raquo.airstream.core.{Observer, Signal}
-import com.raquo.laminar.api.{L, enrichSource, eventPropToProcessor, textToTextNode}
+import com.raquo.laminar.api.{L, enrichSource, eventPropToProcessor, seqToModifier, textToTextNode}
+import com.raquo.laminar.codecs.StringAsIsCodec
 
 import scala.concurrent.duration.{Duration, FiniteDuration}
 import scala.scalajs.js
@@ -46,6 +47,8 @@ object StepHeader {
   ): L.Div =
     L.div(
       L.cls(Styles.header),
+      // On the header rather than the step, which holds its substeps too
+      ariaCurrent <-- isFocusedSignal.map(_.toString),
       L.child <-- toSubstepToggle(animationController, hasSubstepsSignal, tooltip),
       L.div(
         L.cls(Styles.title),
@@ -89,6 +92,8 @@ object StepHeader {
     val timingIcon: String = js.native
     val tooltip: String = js.native
   }
+
+  private val ariaCurrent = L.htmlAttr("aria-current", StringAsIsCodec)
 
   private def toSubstepToggle(
     animationController: InvertibleAnimationController,
@@ -166,11 +171,18 @@ object StepHeader {
   /** A completed step's problems aren't shown, as with its background */
   private def toStateIcon(isCompleted: Boolean, hasErrors: Boolean): Option[L.SvgElement] =
     if (isCompleted)
-      Some(FontAwesome.icon(FreeSolid.faCheck).amend(L.svg.cls(Styles.completeIcon)))
+      Some(FontAwesome.icon(FreeSolid.faCheck).amend(L.svg.cls(Styles.completeIcon), named("Completed")))
     else if (hasErrors)
-      Some(FontAwesome.icon(FreeSolid.faTriangleExclamation).amend(L.svg.cls(Styles.errorIcon)))
+      Some(FontAwesome.icon(FreeSolid.faTriangleExclamation).amend(L.svg.cls(Styles.errorIcon), named("Has problems")))
     else
       None
+
+  /** Font Awesome hides its icons from screen readers, so one that says something needs a name */
+  private def named(name: String): L.Modifier[L.SvgElement] =
+    List(
+      L.svg.svgAttr("aria-hidden", StringAsIsCodec, namespace = None)("false"),
+      L.svg.svgAttr("aria-label", StringAsIsCodec, namespace = None)(name)
+    )
 
   private def toTimingInfo(
     stepID: Step.ID,
