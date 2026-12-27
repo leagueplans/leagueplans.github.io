@@ -6,9 +6,9 @@ import com.leagueplans.uicommon.utils.laminar.EventPropOps.ifUnhandled
 import com.leagueplans.uicommon.wrappers.floatingui.{Floating, FloatingConfig}
 import com.raquo.airstream.core.{EventStream, Observer, Signal}
 import com.raquo.airstream.state.Var
-import com.raquo.laminar.api.{L, enrichSource, eventPropToProcessor}
+import com.raquo.laminar.api.{L, enrichSource, eventPropToProcessor, seqToModifier}
 import com.raquo.laminar.modifiers.Binder
-import org.scalajs.dom.{Element, FocusOptions, HTMLElement, KeyValue, MouseEvent, document}
+import org.scalajs.dom.{Element, FocusOptions, HTMLElement, KeyValue, MouseEvent, document, window}
 
 import scala.scalajs.js
 import scala.scalajs.js.annotation.JSImport
@@ -101,6 +101,7 @@ final class ContextMenu private[ContextMenu](status: Observer[Status]) {
       Floating.anchorTo(pageX, pageY, config),
       closeOnClickOutside,
       closeOnEscape,
+      closeOnceOutOfPlace,
       ignoreHeldEnter,
       closeIfAnotherMenuIsOpened
     )
@@ -124,6 +125,28 @@ final class ContextMenu private[ContextMenu](status: Observer[Status]) {
       _.onKeyDown.useCapture.filter(_.key == KeyValue.Escape).preventDefault.stopPropagation.mapToStrict(Status.Closed)
     ) --> status
 
+  // A menu stays at the point where it was opened, so once the page moves under it, it would sit
+  // beside something other than what it acts on
+  private def closeOnceOutOfPlace: L.Modifier[L.HtmlElement] = {
+    // A browser reports a scroll at the start of its next frame. So the first frame can still report
+    // one from before the menu opened, such as when the menu key brings the focused row into view.
+    var isPastFirstFrame = false
+    L.inContext(node =>
+      List(
+        L.onMountCallback(_ => window.requestAnimationFrame(_ => isPastFirstFrame = true): Unit),
+        L.documentEvents(_.onScroll.useCapture)
+          .filter(event =>
+            isPastFirstFrame && (event.target match {
+              case target: Element => !node.ref.contains(target)
+              case _ => true
+            })
+          )
+          .mapToStrict(Status.Closed) --> status,
+        L.windowEvents(_.onResize).mapToStrict(Status.Closed) --> status
+      )
+    )
+  }
+
   // Holding Enter on the button that opens a menu would otherwise go on to pick its first action
   private val ignoreHeldEnter: Binder.Base =
     L.onKeyDown.useCapture
@@ -145,7 +168,8 @@ final class ContextMenu private[ContextMenu](status: Observer[Status]) {
       },
       // If the focus has gone somewhere else, the user has moved it
       unmount = menu =>
-        if (document.activeElement == document.body || menu.ref.contains(document.activeElement)) previous.foreach(_.focus())
+        if (document.activeElement == document.body || menu.ref.contains(document.activeElement))
+          previous.foreach(_.focus(new FocusOptions { preventScroll = true }))
     )
   }
 
