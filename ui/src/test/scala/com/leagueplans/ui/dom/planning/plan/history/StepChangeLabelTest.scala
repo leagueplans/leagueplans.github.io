@@ -99,6 +99,11 @@ final class StepChangeLabelTest extends AnyFreeSpec with Matchers {
           "Edit description on \"Travel to the Kalphite Lair a…\""
       }
 
+      "a long description with an emoji where it's shortened" in {
+        edit(_.deepCopy(description = "Fish at the Fishing Platform🎣 until the inventory is full")) shouldEqual
+          "Edit description on \"Fish at the Fishing Platform…\""
+      }
+
       "several steps" in {
         label(interpreter =>
           interpreter.update(stepB.id, _.deepCopy(repetitions = Repetitions.Fixed(2))) ++
