@@ -39,17 +39,17 @@ git clone https://github.com/leagueplans/game-data.git ../game-data
 
 If you keep the items elsewhere, set `GAME_DATA_DIR` to their folder. The build uses that checkout as it is, so pull it from time to time.
 
-Then keep two terminals open. The first compiles the Scala each time a file is saved, and the second serves the app at `http://localhost:5173`:
+Then keep two terminals open. The first compiles the Scala each time a file is saved, and the second serves the app at `http://localhost:5173`. Keep the quotes, as some shells, such as a Mac's, give `~` a meaning of its own:
 
 ```bash
-sbt ~ui/fastLinkJS
+sbt "~ui/fastLinkJS"
 ```
 
 ```bash
 npm run dev
 ```
 
-The two tools with pages work the same way: `sbt ~taskimporter/fastLinkJS` with `npm run taskimporter`, on port 5175, and `sbt ~scrapereviewer/fastLinkJS` with `npm run scrapereviewer`, on port 5174.
+The two tools with pages work the same way: `sbt "~taskimporter/fastLinkJS"` with `npm run taskimporter`, on port 5175, and `sbt "~scrapereviewer/fastLinkJS"` with `npm run scrapereviewer`, on port 5174.
 
 ## Testing
 

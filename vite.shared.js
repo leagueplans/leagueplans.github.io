@@ -23,7 +23,7 @@ export function uicommonAliases() {
 /** Returns where the Scala.js linker puts one project's output.
  *
  * For a build, this runs the linker first. The dev server doesn't, as it relies on
- * `sbt ~<project>/fastLinkJS` running alongside it. Starting sbt from here would fail
+ * `sbt "~<project>/fastLinkJS"` running alongside it. Starting sbt from here would fail
  * whenever that other sbt was still loading.
  */
 export function linkOutputDir(project, command) {
@@ -34,7 +34,7 @@ export function linkOutputDir(project, command) {
 function fastLinkOutputDir(project) {
   const dir = resolve(repoRoot, project, "target/fastopt");
   if (!existsSync(resolve(dir, "main.js")))
-    console.warn(`No Scala.js output in ${dir} yet. Start \`sbt ~${project}/fastLinkJS\`, then reload the page once it has linked.`);
+    console.warn(`No Scala.js output in ${dir} yet. Start \`sbt "~${project}/fastLinkJS"\`, then reload the page once it has linked.`);
   return dir;
 }
 
