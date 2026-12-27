@@ -3,6 +3,8 @@ package com.leagueplans.ui.dom.plans
 import com.leagueplans.ui.dom.plans.PlanManager.State
 import com.leagueplans.ui.storage.model.LoadProgress
 import com.leagueplans.uicommon.dom.LoadingIcon
+import com.leagueplans.uicommon.facades.fontawesome.freesolid.FreeSolid
+import com.leagueplans.uicommon.utils.laminar.FontAwesome
 import com.raquo.airstream.core.Signal
 import com.raquo.laminar.api.L
 
@@ -11,42 +13,65 @@ import scala.scalajs.js.annotation.JSImport
 
 /** A card saying what's being read while a plan loads: the plan list, a plan, or the game data */
 object LoadingStatus {
-  /** @param gameDataLoaded whether the game data has been read, which plans can't be shown without */
-  def apply(state: Signal[State], gameDataLoaded: Signal[Boolean]): L.Div =
+  /** How far reading the game data has got */
+  enum GameData {
+    case Loading, Loaded
+    /** Some of it couldn't be read. It isn't asked for again until the page is reloaded. */
+    case Missing
+  }
+
+  /** @param gameData how far reading the game data has got, which plans can't be shown without */
+  def apply(state: Signal[State], gameData: Signal[GameData]): L.Div = {
+    val isStuck = Signal.combine(state, gameData).map(isWaitingForMissingData).distinct
+
     L.div(
       L.cls(Styles.card),
       L.role("status"),
-      LoadingIcon().amend(L.svg.cls(Styles.icon)),
+      L.child <-- isStuck.map {
+        case true => FontAwesome.icon(FreeSolid.faTriangleExclamation).amend(L.svg.cls(Styles.warningIcon))
+        case false => LoadingIcon().amend(L.svg.cls(Styles.icon))
+      },
       L.div(
         L.cls(Styles.text),
-        L.p(L.cls(Styles.title), L.text <-- Signal.combine(state, gameDataLoaded).map(describeState)),
+        L.p(L.cls(Styles.title), L.text <-- Signal.combine(state, gameData).map(describeState)),
         L.p(
           L.cls(Styles.detail),
-          L.text <-- state.flatMapSwitch {
-            case State.Opening(_, _, progress) => progress.map(_.map(describe).getOrElse(""))
-            case State.Updating(_, _) =>
+          L.text <-- Signal.combine(state, isStuck).flatMapSwitch {
+            case (State.Opening(_, _, progress), _) => progress.map(_.map(describe).getOrElse(""))
+            case (State.Updating(_, _), _) =>
               Signal.fromValue("It was made with an older version of the site. This can take a few seconds.")
+            case (_, true) =>
+              Signal.fromValue("The game data couldn't be loaded. Reload the page to try again.")
             case _ => Signal.fromValue("")
           }
         )
       )
     )
+  }
 
   @js.native @JSImport("/styles/plans/loadingStatus.module.css", JSImport.Default)
   private object Styles extends js.Object {
     val card: String = js.native
     val icon: String = js.native
+    val warningIcon: String = js.native
     val text: String = js.native
     val title: String = js.native
     val detail: String = js.native
   }
 
-  private def describeState(state: State, gameDataLoaded: Boolean): String =
+  private def isWaitingForMissingData(state: State, gameData: GameData): Boolean =
+    (state, gameData) match {
+      case (State.Open(_, _), GameData.Missing) => true
+      case _ => false
+    }
+
+  private def describeState(state: State, gameData: GameData): String =
     state match {
       case State.Starting => "Finding your plans…"
       case State.Opening(_, name, _) => s"Opening “$name”…"
       case State.Updating(_, name) => s"Bringing “$name” up to date…"
-      case State.Open(plan, _) if !gameDataLoaded => s"Loading game data for “${plan.name}”…"
+      case State.Open(plan, _) if gameData == GameData.Loading => s"Loading game data for “${plan.name}”…"
+      case State.Open(plan, _) if gameData == GameData.Missing => s"Couldn't show “${plan.name}”"
       case _ => "Loading…"
     }
 

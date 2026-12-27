@@ -19,6 +19,11 @@
   color: var(--text-muted);
 }
 
+.warningIcon {
+  composes: icon;
+  color: var(--warning);
+}
+
 .text {
   min-width: 0;
 }

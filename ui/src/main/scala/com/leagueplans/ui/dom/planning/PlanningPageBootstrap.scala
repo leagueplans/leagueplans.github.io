@@ -80,7 +80,7 @@ object PlanningPageBootstrap {
       planStorage,
       PlanSwitcher(manager, current, popover, tooltip, onNewPlan, onImport),
       locked,
-      LoadingStatus(manager.state, gameDataLoaded = Val(true)),
+      LoadingStatus(manager.state, Val(LoadingStatus.GameData.Loaded)),
       settings.signal,
       account,
       forester,

@@ -3,7 +3,7 @@ package com.leagueplans.ui.dom
 import com.leagueplans.ui.dom.footer.Footer
 import com.leagueplans.ui.dom.planning.PlanningPageBootstrap
 import com.leagueplans.ui.dom.plans.form.{ImportPlanDialog, NewPlanDialog}
-import com.leagueplans.ui.dom.plans.{LoadingPage, PlanListAddress, PlanManager, PlanPicker, WelcomePage}
+import com.leagueplans.ui.dom.plans.{LoadingPage, LoadingStatus, PlanListAddress, PlanManager, PlanPicker, WelcomePage}
 import com.leagueplans.ui.model.player.{Cache, LazyItems}
 import com.leagueplans.ui.model.status.StatusTracker
 import com.leagueplans.ui.storage.client.{PlanSubscription, StorageClient}
@@ -11,7 +11,7 @@ import com.leagueplans.uicommon.dom.{ContextMenu, Modal, Popover, ToastHub, Tool
 import com.leagueplans.uicommon.utils.laminar.HtmlElementOps.trackHeight
 import com.raquo.airstream.core.{EventStream, Observer, Signal}
 import com.raquo.laminar.api.{L, enrichSource}
-import org.scalajs.dom.window
+import org.scalajs.dom.{console, window}
 
 import scala.concurrent.duration.{Duration, DurationInt}
 import scala.scalajs.js
@@ -113,8 +113,13 @@ object Bootstrap {
     val onImport = () => ImportPlanDialog.open(manager, modal)
 
     // Read alongside the plans, rather than after them
-    val cache = EventStream.fromJsPromise(loadCache(toastPublisher)).map(Some(_)).toSignal(None)
-    val gameDataLoaded = cache.map(_.nonEmpty).distinct
+    val loadedCache = EventStream.fromJsPromise(loadCache(toastPublisher)).map(Some(_)).toSignal(None)
+    val cache = loadedCache.map(_.flatten)
+    val gameData = loadedCache.map {
+      case None => LoadingStatus.GameData.Loading
+      case Some(None) => LoadingStatus.GameData.Missing
+      case Some(Some(_)) => LoadingStatus.GameData.Loaded
+    }
     Signal.combine(state, cache)
       .scanLeft(next => (toPageKey(None, next), next))((previous, next) => (toPageKey(Some(previous._1), next), next))
       .splitOne((key, _) => key) {
@@ -141,7 +146,7 @@ object Bootstrap {
         WelcomePage(manager, cache, tooltipController, contextMenu, onStart)
 
       case (_, _, signal) =>
-        LoadingPage(manager, signal.map { case (_, (state, _)) => state }, gameDataLoaded, popover, tooltipController, onNewPlan, onImport)
+        LoadingPage(manager, signal.map { case (_, (state, _)) => state }, gameData, popover, tooltipController, onNewPlan, onImport)
     }
   }
 
@@ -184,20 +189,22 @@ object Bootstrap {
       case _ => ()
     }
 
-  private def loadCache(toastPublisher: ToastHub.Publisher): js.Promise[Cache] =
+  /** Gives nothing if the game data can't be read, so that the pages that don't need it still work */
+  private def loadCache(toastPublisher: ToastHub.Publisher): js.Promise[Option[Cache]] =
     js.async(
       js.await(Cache.load()) match {
         case Right(cache) =>
           decodeItemsInBackground(cache, toastPublisher)
-          cache
+          Some(cache)
         case Left((key, error)) =>
+          console.error(s"Couldn't load the $key: ${error.getMessage}")
           toastPublisher.publish(
             ToastHub.Type.Error,
             Duration.Inf,
             "Couldn't load game data",
-            Some(s"Failed to load $key")
+            Some(s"The $key couldn't be read, so plans can't be shown. Reload the page to try again.")
           )
-          throw error
+          None
       }
     )
 }
