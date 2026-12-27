@@ -9,6 +9,10 @@ import com.raquo.laminar.modifiers.Binder
 import org.scalajs.dom.{Element, HTMLElement, HTMLInputElement, KeyValue, KeyboardEvent, document, window}
 
 object HotkeyModifiers {
+  /** Marks something that keys pressed in it are for, such as an open menu, so that they don't reach
+    * the step behind it as well */
+  val ownKeysAttribute: String = "data-own-keys"
+
   /** @param enabled whether the shortcuts act, which they shouldn't while the plan is hidden */
   def apply(
     enabled: Signal[Boolean],
@@ -180,9 +184,6 @@ object HotkeyModifiers {
   private val ignoredTags = Set("textarea", "select")
   /** Inputs that keep the focus once clicked, but that nothing can be typed into */
   private val untypedInputs = Set("radio", "checkbox")
-  /** Roles of elements that take typed keys themselves: the shared dropdown types ahead, as a
-    * native select does */
-  private val ignoredRoles = Set("combobox")
 
   private def shouldIgnore(event: KeyboardEvent): Boolean =
     event.target match {
@@ -190,11 +191,18 @@ object HotkeyModifiers {
         ignoredTags.contains(e.tagName.toLowerCase) ||
           isTypedInput(e) ||
           isContentEditable(e) ||
-          ignoredRoles.contains(e.getAttribute("role")) ||
+          isUsedByDropdown(event, e) ||
+          e.closest(s"[$ownKeysAttribute]") != null ||
           modalIsOpen()
       case _ =>
         modalIsOpen()
     }
+
+  /** The shared dropdown types ahead, as a native select does. It keeps the focus once something's
+    * picked, and has no use for shortcuts while it's closed. */
+  private def isUsedByDropdown(event: KeyboardEvent, element: Element): Boolean =
+    element.getAttribute("role") == "combobox" &&
+      (element.getAttribute("aria-expanded") == "true" || !(event.ctrlKey || event.metaKey))
 
   private def isTypedInput(element: Element): Boolean =
     element match {
