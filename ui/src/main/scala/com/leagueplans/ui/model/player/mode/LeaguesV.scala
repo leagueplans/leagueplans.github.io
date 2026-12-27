@@ -48,6 +48,7 @@ object LeaguesV extends Mode.League {
           81, // Tears of Guthix
           83, // The Lost Tribe
           105, // Fairytale I
+          117, // A Soul's Bane
           121, // Death to the Dorgeshuun
           122, // Fairytale II
           152, // Bone Voyage
