@@ -32,8 +32,7 @@ object EquipmentSlotElement {
   ): L.Div =
     L.div(
       L.cls(Styles.slot),
-      L.cls(ItemDrag.Styles.slotTarget) <-- itemDrag.slotHighlights.map(_.get(slot).contains(ItemDrag.SlotHighlight.Target)),
-      L.cls(ItemDrag.Styles.slotDisplaced) <-- itemDrag.slotHighlights.map(_.get(slot).contains(ItemDrag.SlotHighlight.Displaced)),
+      L.cls(ItemDrag.Styles.slotHighlight) <-- itemDrag.highlightedSlots.map(_.contains(slot)),
       L.img(
         L.cls(Styles.background),
         L.src(toBackground(slot, stacks.isEmpty)),

@@ -60,13 +60,8 @@
   color: var(--red);
 }
 
-.slotTarget {
+/* A slot that a drop will change: where the item goes, or one that it empties */
+.slotHighlight {
   box-shadow: 0 0 0 2px #ff981f;
   border-radius: 3px;
-}
-
-.slotDisplaced {
-  box-shadow: 0 0 0 2px var(--warning);
-  border-radius: 3px;
-  opacity: 0.7;
 }

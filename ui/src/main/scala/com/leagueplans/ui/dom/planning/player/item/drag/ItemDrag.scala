@@ -8,7 +8,8 @@ import com.leagueplans.ui.model.plan.Effect
 import com.leagueplans.ui.model.plan.Effect.MoveItem
 import com.leagueplans.ui.model.player.item.Depository.Kind.EquipmentSlot
 import com.leagueplans.ui.model.player.item.ItemActions.{Action, Holding}
-import com.leagueplans.ui.model.player.item.ItemTransfer
+import com.leagueplans.ui.model.player.Player
+import com.leagueplans.ui.model.player.item.{EquipPlan, ItemTransfer}
 import com.leagueplans.ui.model.player.item.ItemTransfer.{Rejection, Settings, Target}
 import com.leagueplans.uicommon.dom.{Popover, Tooltip}
 import com.raquo.airstream.core.Signal
@@ -48,21 +49,12 @@ final class ItemDrag(
       dragged.map(ItemTransfer.plan(_, target, player, items, settings))
     )
 
-  /** Slots the equipment panel highlights while a stack is dragged over it: where the item will go,
-    * and what it will unequip */
-  val slotHighlights: Signal[Map[EquipmentSlot, ItemDrag.SlotHighlight]] =
-    verdict(Target.Equipment).map {
-      case Some(Right(action)) =>
-        action.effects.collect {
-          case move: MoveItem =>
-            (move.target, move.source) match {
-              case (slot: EquipmentSlot, _) => slot -> ItemDrag.SlotHighlight.Target
-              case (_, slot: EquipmentSlot) => slot -> ItemDrag.SlotHighlight.Displaced
-              case _ => throw IllegalStateException("Equipping an item only moves items in or out of slots")
-            }
-        }.toMap
-      case _ =>
-        Map.empty
+  /** Slots the equipment panel highlights while a stack that can be equipped is dragged: where the
+    * item will go, and those it will empty */
+  val highlightedSlots: Signal[Set[EquipmentSlot]] =
+    Signal.combine(verdict(Target.Equipment), runner.playerAtInsertion).map {
+      case (Some(Right(action)), player) => ItemDrag.changedSlots(action, player, items)
+      case _ => Set.empty
     }
 
   /** Makes a stack draggable, and shift-clicking it moves the whole stack */
@@ -165,11 +157,11 @@ final class ItemDrag(
 }
 
 object ItemDrag {
-  enum SlotHighlight {
-    /** Where the dragged item will be equipped */
-    case Target
-    /** What equipping it will unequip */
-    case Displaced
+  /** The slots that equipping an item changes: the one it goes into, and any it empties */
+  private[drag] def changedSlots(action: Action, player: Player, items: Item.ID => Item): Set[EquipmentSlot] = {
+    val moves = action.effects.collect { case move: MoveItem => move }
+    val emptied = moves.flatMap(EquipPlan.displaced(_, player, items)).map(_.source)
+    (moves.map(_.target) ++ emptied).collect { case slot: EquipmentSlot => slot }.toSet
   }
 
   @js.native @JSImport("/styles/planning/player/item/drag/itemDrag.module.css", JSImport.Default)
@@ -183,7 +175,6 @@ object ItemDrag {
     val dropRejected: String = js.native
     val caption: String = js.native
     val rejectedCaption: String = js.native
-    val slotTarget: String = js.native
-    val slotDisplaced: String = js.native
+    val slotHighlight: String = js.native
   }
 }
