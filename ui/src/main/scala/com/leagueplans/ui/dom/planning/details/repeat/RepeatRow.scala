@@ -439,7 +439,7 @@ object RepeatRow {
               whenFalse = _ =>
                 Button(_.handledWith(_.sample(count)) --> draft.start).amend(
                   L.cls(Styles.countButton),
-                  L.aria.label("Change how many times this step repeats"),
+                  L.aria.label <-- Signal.combine(count, timing).map(countLabel),
                   L.b(L.cls(Styles.value), L.text <-- count.map(n => s"×$n")),
                   L.child.maybe <-- timing.map(timing =>
                     Option.when(timing.insideLoop && timing.totalReps > 1)(
@@ -448,7 +448,7 @@ object RepeatRow {
                   )
                 ),
               whenTrue = _ =>
-                L.input(L.cls(Styles.countInput), L.inputMode("numeric"), L.aria.label("Times to repeat"), draft.input)
+                L.input(L.cls(Styles.countInput), L.inputMode("numeric"), L.aria.label(countName), draft.input)
             )
           )
         ))
@@ -465,6 +465,13 @@ object RepeatRow {
         )
       )
     )
+  }
+
+  /** The button's label is read in place of what's in it, so it gives the numbers too. It starts with the name of
+    * the field that the button opens. */
+  private[repeat] def countLabel(count: Int, timing: StepTiming): String = {
+    val inLoop = if (timing.insideLoop && timing.totalReps > 1) s", making ${timing.totalReps.withCommas} in its loop" else ""
+    s"$countName: ${count.withCommas}$inLoop"
   }
 
   private def toCombinatorLine(combinator: Combinator, onPick: Combinator => Unit): L.Div =
@@ -487,6 +494,9 @@ object RepeatRow {
       ),
       "are true"
     )
+
+  /** What the number of repeats is called, for screen readers */
+  private val countName = "Times to repeat"
 
   /** How the loop ended, or how many problems it has, styled as the effects' count of them. The
     * problems of the loop as a whole, rather than of a condition, follow, such as reaching the limit.
