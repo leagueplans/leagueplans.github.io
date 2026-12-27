@@ -5,7 +5,7 @@ import com.leagueplans.ui.model.common.forest.Forest
 import com.leagueplans.ui.model.plan.Effect
 import com.leagueplans.ui.model.plan.Effect.{CompleteDiaryTask, CompleteGridTile, CompleteLeagueTask, CompleteQuest}
 import com.leagueplans.ui.model.plan.{ExpTarget, ItemsUsed, Plan, Repetitions, Step, StopCondition}
-import com.leagueplans.ui.model.player.{Cache, Player}
+import com.leagueplans.ui.model.player.{Cache, Player, UnknownTask}
 import com.leagueplans.ui.projection.calculation.StepErrorFinder.Findings
 import com.leagueplans.ui.projection.calculation.loops.{LoopMessages, StopConditions}
 import com.leagueplans.ui.projection.calculation.validation.{EffectValidator, RequirementValidator}
@@ -90,7 +90,7 @@ final class StepErrorFinder(settings: Plan.Settings, initialPlayer: Player, reso
     .map(_.map { case ForestFolder.Result((errors, _, _, _), unplaced, places, timings, elapsed) =>
       val loops = unplaced.map((id, runs) => id -> placed(forest, unplaced, runs, places.getOrElse(id, Vector.empty)))
       val loopErrors = loops.flatMap((id, runs) => forest.get(id).map(step => id -> loopProblems(step, runs)))
-      val conflicts = forest.nodes.map((id, step) => id -> (missingItems(step) ++ targetConflicts(step))).filter(_._2.nonEmpty)
+      val conflicts = forest.nodes.map((id, step) => id -> (missingItems(step) ++ unknownTasks(step) ++ targetConflicts(step))).filter(_._2.nonEmpty)
       Findings(
         errors = (errors.keySet ++ loopErrors.keySet ++ conflicts.keySet).iterator.flatMap(id =>
           Option(loopErrors.getOrElse(id, List.empty) ++ conflicts.getOrElse(id, List.empty) ++ errors.getOrElse(id, List.empty))
@@ -139,6 +139,12 @@ final class StepErrorFinder(settings: Plan.Settings, initialPlayer: Player, reso
         problems(StepError.Source.Effect(index, effect), ItemsUsed.by(effect))
       )
   }
+
+  /** The effects that complete a quest, task, or grid tile there's no data for */
+  private def unknownTasks(step: Step): List[StepError] =
+    step.directEffects.underlying.zipWithIndex.flatMap((effect, index) =>
+      UnknownTask.problemWith(effect, cache).map(StepError(StepError.Source.Effect(index, effect), _))
+    )
 
   /** Effects that take a skill to a target the step repeats until, or past it, in one repetition,
     * which stops the step after its first. Only targets that stop the step on their own count. */
