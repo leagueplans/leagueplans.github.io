@@ -19,7 +19,8 @@ object RowSelection {
   }
 
   /** Where a row has gone after its list changed, such as by being reordered or by another tab.
-    * Equal rows are told apart by how many come before them.
+    * Equal rows are told apart by how many come before them. An edit can merge the row into another,
+    * which is then the list's only new row, and stands for both.
     *
     * @return nothing if the row is no longer in the list, as when it's dragged to another step
     */
@@ -28,9 +29,19 @@ object RowSelection {
 
     before.lift(index).flatMap(row =>
       if (editedInPlace) Some(index)
-      else after.indices.filter(after(_) == row).lift(before.take(index).count(_ == row))
+      else
+        after.indices.filter(after(_) == row).lift(before.take(index).count(_ == row))
+          .orElse(mergedRow(before, after))
     )
   }
+
+  /** Where two rows were replaced by one. Taking a row away can merge those on either side of it, too,
+    * but that leaves two fewer rows. */
+  private def mergedRow[T](before: List[T], after: List[T]): Option[Int] =
+    after.diff(before) match {
+      case List(merged) if after.size == before.size - 1 => Some(after.indexOf(merged))
+      case _ => None
+    }
 }
 
 /** The effect or requirement row selected in the step details. While a row is selected, the
