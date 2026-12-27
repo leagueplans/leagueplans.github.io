@@ -82,6 +82,10 @@ final class FakeFileSystem {
   private def fail[T](exception: String): js.Promise[T] =
     js.Promise.reject(js.Dynamic.newInstance(js.Dynamic.global.DOMException)(s"Fake $exception", exception))
 
+  /** As Safari does. Files are only ever renamed, so it doesn't matter which directory is given. */
+  private def refuseNewNameAlone(): js.Promise[Unit] =
+    js.Promise.reject(js.Dynamic.newInstance(js.Dynamic.global.TypeError)("Not enough arguments"))
+
   private def toHandle(directory: Directory, decide: (String, String) => Outcome): js.Any = {
     val values: js.Function0[js.Any] = () => {
       val entries =
@@ -145,12 +149,14 @@ final class FakeFileSystem {
         js.Dynamic.literal(arrayBuffer = arrayBuffer)
       })
 
-    val move: js.Function1[String, js.Promise[Unit]] = newName =>
-      attempt(decide, "move", file.name)(ifPresent[Unit] {
-        directory.files -= file.name
-        file.name = newName
-        directory.files += newName -> file
-      })
+    val move: js.Function2[js.Any, js.UndefOr[String], js.Promise[Unit]] = (_, maybeNewName) =>
+      maybeNewName.fold(refuseNewNameAlone())(newName =>
+        attempt(decide, "move", file.name)(ifPresent[Unit] {
+          directory.files -= file.name
+          file.name = newName
+          directory.files += newName -> file
+        })
+      )
 
     val createWritable: js.Function1[js.Any, js.Promise[js.Any]] = _ =>
       attempt(decide, "createWritable", file.name)(ifPresent[js.Any] {
