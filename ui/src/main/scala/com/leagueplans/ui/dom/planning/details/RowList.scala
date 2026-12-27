@@ -79,6 +79,17 @@ object RowList {
       (acc :+ (item, n), seen + (item -> (n + 1)))
     }._1
 
+  /** Holds back changes to a row's content, such as from the player's state being worked out again, so
+    * that what's being typed in it isn't replaced. A change to the value itself still goes through, as
+    * saving an edit of the old one would undo it. */
+  private[details] def heldWhile[T, C](isHeld: Signal[Boolean], value: Signal[T], content: Signal[C]): Signal[C] =
+    Signal.combine(isHeld, value, content)
+      .scanLeft { case (_, value, content) => (value, content) } { case ((shownFor, shown), (isHeld, value, content)) =>
+        if (isHeld && value == shownFor) (shownFor, shown) else (value, content)
+      }
+      .map(_._2)
+      .distinct
+
   private def toRow[T](
     kind: RowSelection.Kind,
     value: Signal[T],
@@ -106,6 +117,8 @@ object RowList {
     val editStatus = Var(Option.empty[Either[String, T]])
     // The same for an edit in the detail, which shows under it, so as not to replace the edit
     val detailStatus = Var(Option.empty[Either[String, T]])
+
+    val detailContent = heldWhile(detailStatus.signal.map(_.nonEmpty), value, rowContent)
 
     List(
       L.cls(Styles.row),
@@ -151,7 +164,7 @@ object RowList {
             L.child.maybe <-- rowErrors.map(e => Option.when(e.isEmpty)(L.span(L.cls(Styles.met), "✓ met")))
           )
         ),
-        L.child <-- Signal.combine(editStatus, rowContent).map {
+        L.child <-- Signal.combine(editStatus, detailContent).map {
           case (Some(Right(edited)), _) =>
             val label = amount(edited).map(_.label).getOrElse("")
             L.div(L.cls(Styles.detail, Styles.valid), s"✓ $label · Enter to save, Esc to cancel")

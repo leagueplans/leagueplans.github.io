@@ -1,0 +1,50 @@
+package com.leagueplans.ui.dom.planning.details
+
+import com.raquo.airstream.ownership.ManualOwner
+import com.raquo.airstream.state.Var
+import org.scalatest.Assertion
+import org.scalatest.freespec.AnyFreeSpec
+import org.scalatest.matchers.should.Matchers
+
+import scala.collection.mutable
+import scala.util.Using
+
+final class RowListTest extends AnyFreeSpec with Matchers {
+  "RowList" - {
+    "a row's content while it's being edited" - {
+      def test(f: (Var[Boolean], Var[Int], Var[String], mutable.ListBuffer[String]) => Assertion): Assertion =
+        Using(new ManualOwner) { owner =>
+          val (isHeld, value, content) = (Var(false), Var(1), Var("first"))
+          val seen = mutable.ListBuffer.empty[String]
+          RowList.heldWhile(isHeld.signal, value.signal, content.signal).foreach(seen += _)(using owner)
+          f(isHeld, value, content, seen)
+        }(using _.killSubscriptions()).get
+
+      "changes as usual when nothing's being typed" in test { (_, _, content, seen) =>
+        content.set("second")
+        seen.toList shouldBe List("first", "second")
+      }
+
+      "stays as it was, then catches up" in test { (isHeld, _, content, seen) =>
+        isHeld.set(true)
+        content.set("second")
+        content.set("third")
+        seen.toList shouldBe List("first")
+        isHeld.set(false)
+        seen.toList shouldBe List("first", "third")
+      }
+
+      "isn't built again if nothing changed meanwhile" in test { (isHeld, _, _, seen) =>
+        isHeld.set(true)
+        isHeld.set(false)
+        seen.toList shouldBe List("first")
+      }
+
+      "changes if the value does, as saving over the old one would undo that" in test { (isHeld, value, content, seen) =>
+        isHeld.set(true)
+        Var.set(value -> 2, content -> "second")
+        seen.toList shouldBe List("first", "second")
+      }
+    }
+  }
+}
