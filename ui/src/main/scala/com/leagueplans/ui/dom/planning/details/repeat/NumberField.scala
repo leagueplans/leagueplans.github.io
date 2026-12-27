@@ -21,7 +21,7 @@ final class NumberField[T](
   placeholder: Signal[String],
   parse: String => Either[String, T],
   onCommit: Observer[T],
-  blank: Option[() => T],
+  blank: => Option[() => T],
   onEscape: () => Unit
 ) {
   private val typed = Var(Option.empty[String])

@@ -41,8 +41,6 @@ object RepeatRow {
     case All, Any
   }
 
-  private final case class Draft(id: Int, condition: Leaf)
-
   /** The step's conditions as one flat group, or None if they're nested in a way the row can't edit */
   private def flatten(condition: StopCondition): Option[(List[Leaf], Combinator)] =
     condition match {
@@ -84,10 +82,9 @@ object RepeatRow {
     val stepID = stepSignal.map(_.id).distinct
     // The details are reused as the focus moves between steps, so these say which step they're for
     val chosenUntil = Var(Option.empty[Step.ID])
-    val drafts = Var(Option.empty[(Step.ID, List[Draft])])
+    val conditions = ConditionEntries()
     val limitDraft = Var(Option.empty[Step.ID])
     val lastCounts = mutable.Map.empty[Step.ID, Int]
-    var nextDraftID = 0
     var current = Option.empty[Step]
     var player = Option.empty[Player]
     lazy val matcher = ItemMatcher(cache.items.values)
@@ -96,8 +93,6 @@ object RepeatRow {
       Signal.combine(stepSignal, chosenUntil.signal).map((step, chosen) =>
         step.repetitions.isInstanceOf[Repetitions.Until] || chosen.contains(step.id)
       ).distinct
-    val stepDrafts =
-      Signal.combine(stepID, drafts.signal).map((id, drafts) => drafts.filter(_._1 == id).fold(List.empty)(_._2))
     val group =
       stepSignal.map(_.repetitions match {
         case Repetitions.Until(condition, max) => (flatten(condition), max)
@@ -163,18 +158,18 @@ object RepeatRow {
     def add(leaf: Leaf): Unit =
       editGroup((leaves, combinator, max) => (leaves :+ leaf, combinator, max))
 
-    def editDrafts(f: List[Draft] => List[Draft]): Unit =
-      current.foreach(step =>
-        drafts.update(existing => Some((step.id, f(existing.filter(_._1 == step.id).fold(List.empty)(_._2)))))
-      )
+    def saveDraft(id: Int, leaf: Leaf): Unit =
+      current.foreach { step =>
+        val saved = step.repetitions match {
+          case Repetitions.Until(condition, _) => flatten(condition).fold(0)(_._1.size)
+          case Repetitions.Fixed(_) => 0
+        }
+        conditions.saveDraft(step.id, id, leaf, saved)(add(leaf))
+      }
 
     def start(start: ConditionDefaults.Start): Unit =
       if (start.complete) add(start.condition)
-      else {
-        nextDraftID += 1
-        val draft = Draft(nextDraftID, start.condition)
-        editDrafts(_ :+ draft)
-      }
+      else current.foreach(step => conditions.addDraft(step.id, start.condition))
 
     def switchTo(until: Boolean): Unit =
       current.foreach { step =>
@@ -184,7 +179,7 @@ object RepeatRow {
           case (false, Repetitions.Until(_, _)) =>
             val count = lastCounts.getOrElse(step.id, 1)
             chosenUntil.set(None)
-            drafts.set(None)
+            conditions.clearDrafts()
             limitDraft.set(None)
             forester.update(step.id, _.deepCopy(repetitions = Repetitions.Fixed(count)))
             undoToasts.report(
@@ -193,7 +188,7 @@ object RepeatRow {
             )
           case (false, Repetitions.Fixed(_)) =>
             chosenUntil.set(None)
-            drafts.set(None)
+            conditions.clearDrafts()
             limitDraft.set(None)
         }
       }
@@ -254,49 +249,43 @@ object RepeatRow {
       }
 
     // Each step has rows of its own, so that text that can't be read stays with the step it was typed for
-    val savedRows =
-      Signal.combine(stepID, group).map { case (id, (group, _)) =>
-        group.fold(List.empty)(_._1).zipWithIndex.map((leaf, index) => (id, index, leaf))
-      }.split((id, index, leaf) => (id, index, kind(leaf))) {
-        case ((id, index, _), (_, _, initial), row) =>
-          val leaf = row.map(_._3)
+    val rows =
+      conditions.of(stepID, group.map(_._1.fold(List.empty)(_._1))).split(entry =>
+        (entry.step, entry.id, kind(entry.condition))
+      ) {
+        case ((id, rowID, _), initial, entry) =>
+          // None while it's a draft
+          var place = initial.index
+          val leaf = entry.map(_.condition)
           // The box can save as it goes, by when another step can have the focus
           def edit(f: (List[Leaf], Combinator, Option[Int]) => (List[Leaf], Combinator, Option[Int])): Unit =
             if (current.exists(_.id == id)) editGroup(f)
-          val replace = Observer[Leaf](leaf => edit((leaves, c, max) => (leaves.updated(index, leaf), c, max)))
-          ConditionRow(
-            initial,
-            leaf,
-            isDraft = false,
-            cache.items,
-            onChange = replace,
-            onCommit = replace,
-            onRemove = () => edit((leaves, c, max) => (leaves.patch(index, Nil, 1), c, max)),
-            subjectPicker(replace.onNext),
-            problemsOf(leaf),
-            popover
+          val change = Observer[Leaf](leaf =>
+            place match {
+              case None => current.foreach(step => conditions.changeDraft(step.id, rowID, leaf))
+              case Some(index) => edit((leaves, c, max) => (leaves.updated(index, leaf), c, max))
+            }
           )
-      }
-
-    val draftRows =
-      stepDrafts.split(_.id) { (id, initial, draft) =>
-        val change = Observer[Leaf](leaf => editDrafts(_.map(d => if (d.id == id) d.copy(condition = leaf) else d)))
-        val drop = () => editDrafts(_.filterNot(_.id == id))
-        ConditionRow(
-          initial.condition,
-          draft.map(_.condition),
-          isDraft = true,
-          cache.items,
-          onChange = change,
-          onCommit = Observer(leaf => {
-            drop()
-            add(leaf)
-          }),
-          onRemove = drop,
-          subjectPicker(change.onNext),
-          problems = Signal.fromValue(None),
-          popover
-        )
+          ConditionRow(
+            initial.condition,
+            leaf,
+            isDraft = entry.map(_.index.isEmpty).distinct,
+            autofocus = initial.index.isEmpty,
+            cache.items,
+            onChange = change,
+            onCommit = Observer(leaf => if (place.isEmpty) saveDraft(rowID, leaf) else change.onNext(leaf)),
+            onRemove = () =>
+              place match {
+                case None => current.foreach(step => conditions.removeDraft(step.id, rowID))
+                case Some(index) =>
+                  conditions.removeSaved(id, index)
+                  edit((leaves, c, max) => (leaves.patch(index, Nil, 1), c, max))
+              },
+            subjectPicker(change.onNext),
+            // A draft isn't played, though it can be the same as a condition that is
+            Signal.combine(problemsOf(leaf), entry).map((problems, entry) => problems.filter(_ => entry.index.nonEmpty)),
+            popover
+          ).amend(entry --> (entry => place = entry.index))
       }
 
     L.div(
@@ -333,8 +322,7 @@ object RepeatRow {
             case _ =>
               None
           },
-          L.children <-- savedRows,
-          L.children <-- draftRows,
+          L.children <-- rows,
           L.child.maybe <-- Signal.combine(stepSignal, limitDraft.signal).map((step, draft) =>
             step.repetitions match {
               case Repetitions.Until(_, Some(_)) => Some((step.id, false))
