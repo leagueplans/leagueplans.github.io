@@ -6,6 +6,7 @@ import com.leagueplans.ui.dom.planning.details.repeat.ConditionDefaults.{OwnItem
 import com.leagueplans.ui.model.player.Player
 import com.leagueplans.ui.model.player.item.{Depository, ItemMatcher, ItemStack}
 import com.leagueplans.ui.model.player.skill.Level
+import com.leagueplans.uicommon.utils.dom.ElementOps.scrollToNearest
 import com.leagueplans.uicommon.utils.dom.InputMethod
 import com.leagueplans.uicommon.utils.scala.IntOps.withCommas
 import com.raquo.airstream.core.Signal
@@ -165,9 +166,7 @@ object ConditionPicker {
     def move(by: Int, list: HTMLElement): Unit =
       if (current.nonEmpty) {
         highlighted.update(i => (i + by + current.size) % current.size)
-        Option(list.querySelector(s".${Styles.highlighted}")).foreach(
-          _.asInstanceOf[js.Dynamic].scrollIntoView(js.Dynamic.literal(block = "nearest"))
-        )
+        Option(list.querySelector(s".${Styles.highlighted}")).foreach(_.scrollToNearest())
       }
 
     L.div(
