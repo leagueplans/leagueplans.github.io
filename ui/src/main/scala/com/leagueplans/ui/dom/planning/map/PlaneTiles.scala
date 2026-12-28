@@ -3,9 +3,6 @@ package com.leagueplans.ui.dom.planning.map
 import com.leagueplans.common.model.{GameMaps, TileIndex, TileKey}
 import com.leagueplans.ui.dom.DevMode
 import com.leagueplans.uicommon.facades.leaflet.{TileCoords, TileLayer, TileLayerOptions}
-import org.scalajs.macrotaskexecutor.MacrotaskExecutor.Implicits.global
-
-import scala.concurrent.Future
 
 object PlaneTiles {
   /** Where the map tiles are published: a subdomain of their own, so that nothing published with
@@ -22,16 +19,17 @@ object PlaneTiles {
   private val blank = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
 
   /** The tiles that exist, by layer, or nothing if the index can't be loaded */
-  type Available = Option[Map[TileIndex.Layer, Set[TileIndex.Position]]]
+  type Available = Option[Tiles]
+
+  type Tiles = Map[TileIndex.Layer, Set[TileIndex.Position]]
 
   /** Where a view's tiles are: its own, each showing only that view, or the world's while there
     * are no game maps */
   def base(view: Int, atlas: Atlas): String =
     if (atlas.hasMaps) s"$root/${GameMaps.directory(view)}" else root
 
-  def loadIndex(base: String): Future[Available] =
-    FetchJson(s"$base/${TileIndex.fileName}")
-      .map(_.flatMap(_.as[TileIndex].toOption).map(_.tiles.view.mapValues(_.toSet).toMap))
+  private[map] def index(base: String): MapFile[Tiles] =
+    MapFile.from(s"$base/${TileIndex.fileName}")(Floors.readIndex)
 }
 
 /** The map's imagery for one plane of a view.

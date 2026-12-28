@@ -1,0 +1,12 @@
+.unavailable {
+  composes: intro from "/styles/planning/map/mapIntro.module.css";
+  align-items: flex-start;
+}
+
+.title {
+  composes: title from "/styles/planning/map/mapIntro.module.css";
+}
+
+.button {
+  composes: button from "/styles/planning/shared/card.module.css";
+}
