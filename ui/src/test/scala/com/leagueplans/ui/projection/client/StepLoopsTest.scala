@@ -4,7 +4,7 @@ import com.leagueplans.common.model.Skill
 import com.leagueplans.ui.model.plan.{ExpTarget, Repetitions, Step, StepDetails, StopCondition}
 import com.leagueplans.ui.model.player.skill.Level
 import com.leagueplans.ui.projection.client.StepLoops.Known
-import com.leagueplans.ui.projection.model.{LoopRun, StepLoop}
+import com.leagueplans.ui.projection.model.{LoopPasses, LoopRun, StepLoop}
 import com.raquo.airstream.ownership.ManualOwner
 import com.raquo.airstream.state.Var
 import org.scalatest.Assertion
@@ -18,8 +18,13 @@ final class StepLoopsTest extends AnyFreeSpec with Matchers {
     def until(level: Int): Repetitions =
       Repetitions.Until(StopCondition.SkillReaches(Skill.Hunter, ExpTarget.AtLevel(Level(level)), stopBefore = false), None)
 
+    def passes(reps: Int): LoopPasses =
+      LoopPasses(
+        count = 1, reps, reps, List(LoopRun(reps, LoopRun.Outcome.Met(List.empty), List.empty)), List.empty, hasMoreProblems = false
+      )
+
     val step = Step(Step.ID.fromString("step"), StepDetails("step").copy(repetitions = until(60)))
-    val loop = StepLoop(until(60), List(LoopRun(412, LoopRun.Outcome.Met(List.empty), List.empty)))
+    val loop = StepLoop(until(60), passes(412))
 
     def test(f: (Var[Step], Var[Map[Step.ID, StepLoop]]) => ManualOwner ?=> Assertion): Assertion = {
       val stepVar = Var(step)
@@ -35,7 +40,7 @@ final class StepLoopsTest extends AnyFreeSpec with Matchers {
       val known = StepLoops(all.signal).get(stepVar.signal).observe
       stepVar.update(_.deepCopy(repetitions = until(70)))
       known.now() shouldBe Some(Known(loop, current = false))
-      val updated = StepLoop(until(70), List(LoopRun(600, LoopRun.Outcome.Met(List.empty), List.empty)))
+      val updated = StepLoop(until(70), passes(600))
       all.set(Map(step.id -> updated))
       known.now() shouldBe Some(Known(updated, current = true))
     }

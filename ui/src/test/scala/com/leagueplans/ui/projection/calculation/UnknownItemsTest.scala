@@ -15,8 +15,8 @@ import com.leagueplans.ui.model.player.league.LeagueStatus
 import com.leagueplans.ui.model.player.mode.MainGame
 import com.leagueplans.ui.model.player.skill.{Level, Stats}
 import com.leagueplans.ui.model.player.{Cache, GridStatus, LazyItems, Player}
-import com.leagueplans.ui.projection.calculation.loops.LoopMessages
-import com.leagueplans.ui.projection.model.{LoopRun, StepError}
+import com.leagueplans.ui.projection.calculation.loops.{LoopMessages, LoopTally}
+import com.leagueplans.ui.projection.model.{LoopProblem, LoopRun, StepError}
 import io.circe.scalajs.convertJsonToJs
 import io.circe.syntax.EncoderOps
 import org.scalajs.dom.AbortController
@@ -142,8 +142,9 @@ final class UnknownItemsTest extends AsyncFreeSpec with Matchers {
 
     "in a repeat condition are named by the row that shows it, even if the step stops as it should" in {
       val count = ItemCount(unknown, ItemLocation.Inventory, ItemForms.Unnoted, Comparison.AtLeast, 3, stopBefore = false)
-      LoopMessages.forPasses(List(LoopRun(3, LoopRun.Outcome.Met(List(count)), List.empty)), count, "step", cache) shouldBe
-        List(LoopMessages.Problem(problem, List.empty, List(count)))
+      val tally = LoopTally.empty[Step.ID].add(LoopRun(3, LoopRun.Outcome.Met(List(count)), List.empty), path = List.empty)
+      LoopMessages.summarise(tally, count, "step", _ => None, cache).problems shouldBe
+        List(LoopProblem(problem, List.empty, places = 0, List(count)))
     }
 
     "are taken to belong in the slot that the plan has them in" - {

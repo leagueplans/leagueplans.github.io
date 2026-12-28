@@ -52,7 +52,7 @@ object NotRunNotice {
     ancestors.findLast(ancestor =>
       ancestor.repetitions match {
         case _: Repetitions.Until =>
-          loops.get(ancestor.id).exists(loop => loop.passes.nonEmpty && loop.passes.forall(_.reps == 0))
+          loops.get(ancestor.id).exists(loop => loop.passes.count > 0 && loop.passes.most == 0)
         case _: Repetitions.Fixed =>
           false
       }

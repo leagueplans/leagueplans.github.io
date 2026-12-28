@@ -9,7 +9,7 @@ import com.leagueplans.ui.model.player.ViewerAccount
 import com.leagueplans.ui.model.player.mode.MainGame
 import com.leagueplans.ui.model.player.skill.{Exp, Level, Stats}
 import com.leagueplans.ui.model.status.StatusTracker.Status
-import com.leagueplans.ui.projection.model.{LoopRun, Projection, StepError, StepLoop, StepTiming}
+import com.leagueplans.ui.projection.model.{LoopPasses, LoopProblem, LoopRun, Projection, StepError, StepLoop, StepTiming}
 import com.leagueplans.ui.projection.worker.ProjectionProtocol.{Inbound, Outbound}
 import com.leagueplans.uicommon.wrappers.workers.MessagePortClient
 import com.raquo.airstream.ownership.ManualOwner
@@ -108,7 +108,16 @@ final class ProjectionClientTest extends AnyFreeSpec with Matchers {
     }
 
     "passes on everything that's worked out alongside the problems" in test { (client, port, _) =>
-      val loops = Map(step.id -> StepLoop(Repetitions.once, List(LoopRun(3, LoopRun.Outcome.NoProgress, List.empty))))
+      val passes =
+        LoopPasses(
+          count = 2,
+          fewest = 1,
+          most = 3,
+          first = List(LoopRun(3, LoopRun.Outcome.NoProgress, List.empty), LoopRun(1, LoopRun.Outcome.TooSlow(9), List.empty)),
+          problems = List(LoopProblem("Problem", List("Trip (1st time)"), places = 1, List.empty)),
+          hasMoreProblems = true
+        )
+      val loops = Map(step.id -> StepLoop(Repetitions.once, passes))
       val timing = StepTiming(Some(1.minute), Some(2.minutes), Some(2.minutes), Some(2.minutes), totalReps = 1, insideLoop = false)
       port.receive(Outbound.ErrorsComputed(0, Map.empty, loops, Map(step.id -> timing), 3.minutes))
       client.loops.all.observe.now() shouldBe loops

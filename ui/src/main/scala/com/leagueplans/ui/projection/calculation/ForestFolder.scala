@@ -2,7 +2,7 @@ package com.leagueplans.ui.projection.calculation
 
 import com.leagueplans.ui.model.common.forest.Forest
 import com.leagueplans.ui.model.plan.{Repetitions, StopCondition}
-import com.leagueplans.ui.projection.calculation.loops.{LoopContext, Shortfalls, StopConditions}
+import com.leagueplans.ui.projection.calculation.loops.{LoopContext, LoopTally, Shortfalls, StopConditions}
 import com.leagueplans.ui.projection.model.{LoopRun, StepTiming}
 import com.leagueplans.uicommon.utils.scala.DurationOps.{safeAdd, safeMul}
 import org.scalajs.dom
@@ -32,18 +32,14 @@ private[calculation] object ForestFolder {
     def shortfalls(acc: Acc, value: T, reps: Int): Shortfalls
   }
 
-  /** @param loops each pass of each step that repeats until a condition is met, in the order
-    *              they were played
-    * @param loopPlaces where each of those passes was played: the steps it was part of, outermost
-    *                   first, with the repetition each was on
+  /** @param loops the passes of each step that repeats until a condition is met
     * @param timings when each step happens and how long it takes, apart from whether it's inside a
     *                loop, which isn't worked out here
     * @param elapsed how far into the plan the fold ended
     */
   final case class Result[ID, Acc](
     acc: Acc,
-    loops: Map[ID, Vector[LoopRun]],
-    loopPlaces: Map[ID, Vector[List[(ID, Int)]]],
+    loops: Map[ID, LoopTally[ID]],
     timings: Map[ID, StepTiming],
     elapsed: Option[Duration]
   )
@@ -79,11 +75,11 @@ private[calculation] object ForestFolder {
     val recorder = checkpoints.map(_.startOn(forest))
     val runner = Runner(forest, looping, withholdLastRepOf, yieldInterval, recorder, f)
     val (from, remaining) = recorder.flatMap(runner.resumeFrom).getOrElse((
-      State[ID, Acc](initialAcc, Map.empty, List.empty, elapsed, List.empty, Map.empty, Map.empty),
+      State[ID, Acc](initialAcc, Map.empty, List.empty, elapsed, List.empty, Map.empty),
       forest.roots.flatMap(runner.framesFor)
     ))
     runner.run(from, remaining, signal).map(_.map(state =>
-      Result(state.acc, state.loops, state.loopPlaces, state.timings, state.elapsed)
+      Result(state.acc, state.loops, state.timings, state.elapsed)
     ))
   }
 
@@ -104,7 +100,7 @@ private[calculation] object ForestFolder {
     }
     val runner = Runner[Iteration[ID, T], ID, Acc](forest, looping, None, yieldInterval, None, (acc, it, n) => f(acc, it.value, n))
     val remaining = initialRemaining.flatMap(it => runner.framesFor(it.id, it, Repetitions.Fixed(it.reps)))
-    val initialState = State[ID, Acc](initialAcc, Map.empty, List.empty, None, List.empty, Map.empty, Map.empty)
+    val initialState = State[ID, Acc](initialAcc, Map.empty, List.empty, None, List.empty, Map.empty)
     runner.run(initialState, remaining, signal).map(_.map(_.acc))
   }
 
@@ -132,24 +128,19 @@ private[calculation] object ForestFolder {
     *                innermost first, alongside whether its condition needs them
     * @param elapsed how far into the plan the fold is, outside of any open pass
     * @param open the passes in progress, innermost first
-    * @param loopPlaces where each pass in [[loops]] was played
     */
   private final case class State[ID, Acc](
     acc: Acc,
-    loops: Map[ID, Vector[LoopRun]],
+    loops: Map[ID, LoopTally[ID]],
     tallies: List[(Boolean, Shortfalls)],
     elapsed: Option[Duration],
     open: List[Open[ID]],
-    timings: Map[ID, StepTiming],
-    loopPlaces: Map[ID, Vector[List[(ID, Int)]]]
+    timings: Map[ID, StepTiming]
   ) {
     /** Records a pass of the step whose pass is the innermost one open */
     def record(id: ID, run: LoopRun): State[ID, Acc] = {
-      val place = open.drop(1).reverse.map(pass => (pass.id, pass.rep))
-      copy(
-        loops = loops.updated(id, loops.getOrElse(id, Vector.empty) :+ run),
-        loopPlaces = loopPlaces.updated(id, loopPlaces.getOrElse(id, Vector.empty) :+ place)
-      )
+      val path = open.drop(1).reverse.map(pass => (pass.id, pass.rep))
+      copy(loops = loops.updated(id, loops.getOrElse(id, LoopTally.empty).add(run, path)))
     }
 
     /** Moves the innermost open pass on to a repetition */
@@ -588,7 +579,7 @@ private[calculation] object ForestFolder {
       val (pass, outer) = (state.open.head, state.open.tail)
       val reps = repetitions match {
         case Repetitions.Fixed(count) => math.max(count, 0)
-        case Repetitions.Until(_, _) => state.loops.get(id).flatMap(_.lastOption).fold(0)(_.reps)
+        case Repetitions.Until(_, _) => state.loops.get(id).fold(0)(_.latestReps)
       }
       val duration = Option.when(timed(id))(pass.taken.getOrElse(Duration.Zero))
       val finish = add(pass.start, duration)
