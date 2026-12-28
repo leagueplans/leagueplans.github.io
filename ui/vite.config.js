@@ -76,7 +76,12 @@ export default defineConfig(({ command }) => ({
     ]
   },
   json: { stringify: true },
-  worker: { format: "es" },
+  worker: {
+    format: "es",
+    // Keeps each worker in one file. A part split off to load later would import the worker's own
+    // file, and Safari's engine then runs that file a second time, which loses the worker's state.
+    rolldownOptions: { output: { codeSplitting: false } }
+  },
   server: {
     port: 5173,
     strictPort: true,
