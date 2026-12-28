@@ -80,6 +80,7 @@ object PlanningPage {
 
     val planElement =
       PlanElement(
+        openPlan.id,
         hotkeysEnabled,
         tips,
         planHasEffects,

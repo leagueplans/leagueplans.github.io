@@ -7,6 +7,7 @@ import com.leagueplans.ui.dom.planning.forest.Forester
 import com.leagueplans.ui.model.common.forest.Forest
 import com.leagueplans.ui.model.plan.{Requirement, Step}
 import com.leagueplans.ui.model.player.item.RetiredItems
+import com.leagueplans.ui.storage.model.PlanID
 import com.leagueplans.uicommon.dom.ToastHub
 import com.leagueplans.uicommon.wrappers.Clipboard
 import com.raquo.airstream.core.Observer
@@ -78,6 +79,7 @@ final class StepClipboardTest extends AsyncFreeSpec with Matchers with BeforeAnd
     toasts.events.foreach(toast => titles += toast.title)(using owner)
 
     f(new StepClipboard(
+      PlanID.generate(),
       forester,
       RetiredItems.none,
       ToastHub.Publisher(toasts.writer),
@@ -97,7 +99,7 @@ final class StepClipboardTest extends AsyncFreeSpec with Matchers with BeforeAnd
 
   /** Stands in for the browser's clipboard, after a step has been copied to it */
   private def clipboardHolding(step: Step): Clipboard[StepClipboard.Contents] = {
-    val contents: StepClipboard.Contents = (Clipboard.Operation.Copy, forest(step))
+    val contents: StepClipboard.Contents = (Clipboard.Operation.Copy, forest(step), PlanID.generate())
     val blob = new dom.Blob(js.Array(Encoder.encode(contents).getBytes.toTypedArray))
     val item = js.Dynamic.literal(
       getType = (_ => js.Promise.resolve(blob)): js.Function1[String, js.Promise[dom.Blob]]
@@ -114,6 +116,19 @@ final class StepClipboardTest extends AsyncFreeSpec with Matchers with BeforeAnd
     "pastes a copy of what was copied" in {
       resultOf(browserClipboard())(clipboard =>
         clipboard.copy(chop.id).`then`[Unit](_ => clipboard.paste(burn.id))
+      ).map(_ shouldEqual (List("Chop logs" -> List.empty, "Burn logs" -> List("Chop logs")), List.empty))
+    }
+
+    "moves what was cut from the same plan" in {
+      resultOf(browserClipboard())(clipboard =>
+        clipboard.cut(chop.id).`then`[Unit](_ => clipboard.paste(burn.id))
+      ).map(_ shouldEqual (List("Burn logs" -> List("Chop logs")), List.empty))
+    }
+
+    "leaves the plan's own step alone when pasting the same one cut from a copy of the plan" in {
+      val shared = browserClipboard()
+      resultOf(shared)(_.cut(chop.id)).flatMap(_ =>
+        resultOf(shared)(_.paste(burn.id))
       ).map(_ shouldEqual (List("Chop logs" -> List.empty, "Burn logs" -> List("Chop logs")), List.empty))
     }
 
@@ -148,6 +163,7 @@ final class StepClipboardTest extends AsyncFreeSpec with Matchers with BeforeAnd
       val forester = Forester(forest(target), Observer.empty)
       forester.signal.foreach(_ => ())(using owner)
       val clipboard = new StepClipboard(
+        PlanID.generate(),
         forester,
         RetiredItems(List(RetiredItem.MergedInto(old, current))),
         ToastHub.Publisher(EventBus[ToastHub.Toast]().writer),
