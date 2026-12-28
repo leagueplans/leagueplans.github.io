@@ -2,7 +2,7 @@ package com.leagueplans.scrapeapplier.items
 
 import cats.data.NonEmptyList
 import com.leagueplans.common.model.AcceptedItems.Retirement
-import com.leagueplans.common.model.{AcceptedItems, InfoboxKey, Item, ItemChangeset, ItemData, RetiredItem}
+import com.leagueplans.common.model.{AcceptedItems, InfoboxKey, Item, ItemChangeset, ItemData}
 import com.leagueplans.scrapeapplier.items.ReviewDecisions.Removal
 
 object OutputResolver {
@@ -28,18 +28,10 @@ object OutputResolver {
   final case class Resolution(
     idMap: IDMap,
     baseline: Vector[(InfoboxKey, ItemData)],
-    items: Vector[Item],
     imagesToCopy: List[ImageCopy],
     imagesToDelete: List[Item.ID],
     retired: Map[Item.ID, Retirement]
   ) {
-    /** The retired items as the app reads them */
-    def retiredItems: Vector[RetiredItem] =
-      retired.toVector.sortBy((id, _) => id: Int).map {
-        case (id, Retirement.MergedInto(into)) => RetiredItem.MergedInto(id, into)
-        case (id, Retirement.Gone(key, data)) => RetiredItem.Gone(toItem(id, key, data))
-      }
-
     /** The accepted data and its IDs, as they're saved together. Every accepted item has an ID,
       * since an item is only accepted along with the ID it's given.
       */
@@ -116,7 +108,6 @@ object OutputResolver {
     Resolution(
       idMap = newIDMap,
       baseline = newBaseline,
-      items = toItems(newBaseline, newMappings),
       imagesToCopy = imagesToCopy(changeset, addedByKey, idsForAdded, newMappings, decisions),
       imagesToDelete = mergedIDs(decisions, idMap),
       retired = retire(retired, decisions, idMap, accepted)
@@ -142,29 +133,6 @@ object OutputResolver {
         // by every scrape from here on.
         reimaged.get(key).fold(accepted(key))(images => accepted(key).copy(images = images))
     }
-
-  private def toItems(
-    baseline: Vector[(InfoboxKey, ItemData)],
-    mappings: Map[InfoboxKey, Item.ID]
-  ): Vector[Item] =
-    baseline
-      .flatMap((key, data) => mappings.get(key).map(toItem(_, key, data)))
-      .sorted
-
-  private def toItem(id: Item.ID, key: InfoboxKey, data: ItemData): Item =
-    Item(
-      id = id,
-      gameID = data.gameID,
-      name = data.name,
-      examine = data.examine,
-      // The app addresses images by item ID, while the scrape addresses them by wiki page.
-      images = data.images.map(image => (image.bin, Item.Image.Path(s"$id/${image.fileName}"))),
-      bankable = data.bankable,
-      stackable = data.stackable,
-      noteable = data.noteable,
-      equipmentType = data.equipmentType,
-      infobox = key
-    )
 
   /** The icons that changed, for every item whose new icons are being accepted: new
     * items, moved ones, accepted modifications, and items whose icons alone changed.

@@ -51,6 +51,7 @@ jobs:
           - 'common/shared/src/main/**'
           - 'scrapeapplier/jvm/src/main/**'
           - 'scrapeapplier/shared/src/main/**'
+          - 'appdatabuilder/src/main/**'
           - 'uicommon/src/main/**'
           - 'uicommon/package.json'
           - 'ui/src/main/**'
@@ -112,12 +113,12 @@ jobs:
     # rather than depending on the Test workflow keeps that guarantee in one workflow: if this
     # step fails, the bundle is never built and nothing is deployed.
     #
-    # Only the modules that reach the bundle, or work out what goes in it, as scrapeapplier does
-    # with the items. The scraper and the dev tools are covered by the Test workflow, and a
-    # regression in one of those should not hold up a release.
+    # Only the modules that reach the bundle, or work out what goes in it, as appdatabuilder does
+    # with the items, using scrapeapplier's checks. The scraper and the dev tools are covered by the
+    # Test workflow, and a regression in one of those should not hold up a release.
     - name: Test deployed modules
       if: steps.decide.outputs.build == 'true'
-      run: sbt codecJS/test commonJS/test scrapeapplierJVM/test uicommon/test ui/test
+      run: sbt codecJS/test commonJS/test scrapeapplierJVM/test appdatabuilder/test uicommon/test ui/test
 
     - name: Bundle javascript
       id: bundle-js

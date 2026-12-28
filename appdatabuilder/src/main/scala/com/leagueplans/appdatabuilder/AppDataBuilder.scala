@@ -1,7 +1,8 @@
-package com.leagueplans.scrapeapplier.items
+package com.leagueplans.appdatabuilder
 
 import com.leagueplans.common.model.AcceptedItems.Retirement
 import com.leagueplans.common.model.{AcceptedItems, ItemChangeset}
+import com.leagueplans.scrapeapplier.items.{ApplyPreview, IDMap, ItemFiles, LinePerEntryPrinter, OutputResolver, ReviewDecisions}
 import io.circe.parser.decode
 
 import java.nio.charset.StandardCharsets
@@ -35,35 +36,32 @@ object AppDataBuilder {
       .left
       .map(error => List(s"items.json could not be understood: ${error.getMessage}"))
       .flatMap { accepted =>
-        val resolution = unchanged(accepted)
-        val problems = sharedInfoboxes(accepted) ++ check(accepted, resolution) ++ missingIcons(accepted, resolve(checkout, ItemFiles.icons))
+        val problems = sharedInfoboxes(accepted) ++ check(accepted) ++ missingIcons(accepted, resolve(checkout, ItemFiles.icons))
 
         Either.cond(
           problems.isEmpty,
           AppData(
-            items = LinePerEntryPrinter.print(resolution.items),
-            retiredItems = LinePerEntryPrinter.print(resolution.retiredItems)
+            items = LinePerEntryPrinter.print(AppItems.items(accepted)),
+            retiredItems = LinePerEntryPrinter.print(AppItems.retiredItems(accepted))
           ),
           problems
         )
       }
   }
 
-  /** What applying a scrape that found no changes would give */
-  private def unchanged(accepted: AcceptedItems): OutputResolver.Resolution =
-    OutputResolver.resolve(ItemChangeset.empty, IDMap.from(accepted), accepted.data, accepted.retired, noDecisions)
-
-  /** Only one item is kept for each infobox, so the others would be left out without a word */
+  /** Applying a scrape keeps one item for each infobox, so the others would be lost without a word */
   private def sharedInfoboxes(accepted: AcceptedItems): List[String] =
     accepted.items.groupBy((key, _, _) => key).toList.collect {
       case (key, holders) if holders.size > 1 =>
         s"Items ${holders.map((_, id, _) => id: Int).sorted.mkString(", ")} are all from the same infobox, on page ${key.pageID}"
     }.sorted
 
-  private def check(accepted: AcceptedItems, resolution: OutputResolver.Resolution): List[String] =
-    ApplyPreview
-      .from(ItemChangeset.empty, IDMap.from(accepted), accepted.data, noDecisions, resolution)
-      .problems
+  /** The same checks as when a scrape is applied, for one that found no changes */
+  private def check(accepted: AcceptedItems): List[String] = {
+    val idMap = IDMap.from(accepted)
+    val unchanged = OutputResolver.resolve(ItemChangeset.empty, idMap, accepted.data, accepted.retired, noDecisions)
+    ApplyPreview.from(ItemChangeset.empty, idMap, accepted.data, noDecisions, unchanged).problems
+  }
 
   private val noDecisions: ReviewDecisions =
     ReviewDecisions(Map.empty, Set.empty)
