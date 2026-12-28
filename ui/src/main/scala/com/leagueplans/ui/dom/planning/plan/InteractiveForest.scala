@@ -3,7 +3,7 @@ package com.leagueplans.ui.dom.planning.plan
 import com.leagueplans.ui.dom.planning.StepEditor
 import com.leagueplans.ui.dom.planning.drag.DragSession
 import com.leagueplans.ui.dom.planning.forest.{ForestUpdateConsumer, Forester}
-import com.leagueplans.ui.dom.planning.plan.step.StepElement
+import com.leagueplans.ui.dom.planning.plan.step.{KeepInView, StepElement}
 import com.leagueplans.ui.dom.planning.plan.step.drag.{PlanDropZone, StepDraggingStatus, StepDropLocationIndicator}
 import com.leagueplans.ui.model.plan.Step
 import com.leagueplans.ui.model.player.FocusContext
@@ -14,7 +14,7 @@ import com.raquo.airstream.core.{EventStream, Signal}
 import com.raquo.airstream.state.Var
 import com.raquo.laminar.api.{L, enrichSource}
 import com.raquo.laminar.nodes.ReactiveHtmlElement
-import org.scalajs.dom.document
+import org.scalajs.dom.{HTMLElement, document}
 import org.scalajs.dom.html.OList
 
 import scala.scalajs.js
@@ -116,16 +116,23 @@ object InteractiveForest {
     )
   }
 
-  /** Moving a step re-inserts its element, which drops the browser's focus. Once the DOM has
-    * settled, this returns focus to the moved step, unless something else has taken it. */
+  /** Moving a step can re-insert its element, which drops the browser's focus, or those that it moved
+    * past, which doesn't. Once the DOM has settled, this returns focus to the moved step, unless something
+    * else has taken it, and scrolls to it. */
   private def refocusMovedSteps(
     stepMover: StepMover,
     dom: ForestUpdateConsumer[Step.ID, Step, (L.HtmlElement, Signal[Int])]
   ): L.Modifier[L.HtmlElement] =
     stepMover.moves.delay(ms = 0) --> { step =>
-      val active = document.activeElement
-      if (active == null || active == document.body)
-        dom.get(step).foreach((element, _) => element.ref.focus())
+      dom.get(step).foreach { (element, _) =>
+        val active = document.activeElement
+        if (active == null || active == document.body) element.ref.focus()
+        // A step's element starts with its header
+        element.ref.firstElementChild match {
+          case header: HTMLElement => KeepInView(element.ref, header)
+          case _ => ()
+        }
+      }
     }
 
   private final case class FocusChange(focus: Option[Step.ID], ancestors: Set[Step.ID])
