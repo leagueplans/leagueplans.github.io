@@ -39,7 +39,7 @@ final class TextDraft[T](
     Observer(text => draft.update(_.map(d => (d.original, text))))
 
   /** Makes a text box show and edit the draft, and take the focus when it appears */
-  val input: L.Modifier[L.Input] =
+  def input: L.Modifier[L.Input] =
     List(
       L.typ("text"),
       L.value <-- draft.signal.map(_.map(_.text).getOrElse("")),
@@ -59,7 +59,7 @@ final class TextDraft[T](
           case _ => ()
         }
       },
-      L.onBlur --> (_ => finish(save = true)),
+      OnLeave(() => finish(save = true)),
       L.onMountCallback[L.Input] { ctx =>
         ctx.thisNode.ref.focus()
         ctx.thisNode.ref.select()
