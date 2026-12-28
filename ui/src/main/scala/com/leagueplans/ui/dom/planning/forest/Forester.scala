@@ -4,7 +4,7 @@ import com.leagueplans.ui.model.common.forest.Forest.Update
 import com.leagueplans.ui.model.common.forest.ForestHistory.{Entry, Result}
 import com.leagueplans.ui.model.common.forest.{Forest, ForestHistory, ForestInterpreter, ForestResolver, Touched}
 import com.leagueplans.uicommon.utils.HasID
-import com.raquo.airstream.core.{EventStream, Observer}
+import com.raquo.airstream.core.{EventStream, Observer, Transaction}
 import com.raquo.airstream.eventbus.EventBus
 import com.raquo.airstream.state.{StrictSignal, Var}
 
@@ -156,6 +156,20 @@ final class Forester[ID, T](
         setHistory(history.record(forest, batch.forest, Touched.from(updates)))
       }
       batch.forest
+    }
+
+  /** Makes an edit through this forester, then passes on the entry it recorded in the undo
+    * history, or `None` if it made no difference. An edit of several batches gives the last one's.
+    *
+    * An edit only counts if it's made by the time any transactions that it starts have ended. Like
+    * [[batch]], this is deferred when called from within an Airstream transaction. */
+  def track(edit: => Unit)(onComplete: Option[Entry[ID, T]] => Unit): Unit =
+    // Transactions started inside another run in order, each with those that it starts in turn. So
+    // batches made before this are already in the history, and ones made after it aren't yet.
+    Transaction { _ =>
+      val previous = history.undoStack.headOption
+      edit
+      Transaction(_ => onComplete(history.undoStack.headOption.filterNot(entry => previous.exists(_ eq entry))))
     }
 
   /** Undoes the most recent recorded batch. Like [[batch]], the undo is deferred when called

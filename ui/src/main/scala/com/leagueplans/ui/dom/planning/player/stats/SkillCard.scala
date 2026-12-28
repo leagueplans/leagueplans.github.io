@@ -144,11 +144,13 @@ object SkillCard {
         // A target's actions are worked out where the effect applies, so they follow earlier changes
         gain.target match {
           case Some(target) =>
-            observer.onNext(Effect.GainExpToTarget(skill, target, gain.expEach))
-            undoToasts.report(s"Gaining $skill xp until ${describe(target)}", duration = UndoToasts.brief)
+            undoToasts.report(s"Gaining $skill xp until ${describe(target)}", duration = UndoToasts.brief)(
+              observer.onNext(Effect.GainExpToTarget(skill, target, gain.expEach))
+            )
           case None =>
-            observer.onNext(Effect.GainExp(skill, gain.actions, gain.expEach.getOrElse(gain.base)))
-            undoToasts.report(s"Gained ${plain(gain.base)} base $skill xp", duration = UndoToasts.brief)
+            undoToasts.report(s"Gained ${plain(gain.base)} base $skill xp", duration = UndoToasts.brief)(
+              observer.onNext(Effect.GainExp(skill, gain.actions, gain.expEach.getOrElse(gain.base)))
+            )
         }
         clear()
       }
@@ -294,9 +296,10 @@ object SkillCard {
       event.handled.compose(_.sample(level, requirementObserver).collect {
         case (Right(level), Some(observer)) => (level, observer)
       }) --> { (level, observer) =>
-        observer.onNext(Requirement.SkillLevel(skill, level))
+        undoToasts.report(s"Required $skill level $level", Some("A requirement of the focused step"), duration = UndoToasts.brief)(
+          observer.onNext(Requirement.SkillLevel(skill, level))
+        )
         close()
-        undoToasts.report(s"Required $skill level $level", Some("A requirement of the focused step"), duration = UndoToasts.brief)
       }
 
     L.div(
@@ -343,8 +346,7 @@ object SkillCard {
       L.span(L.cls(Card.Styles.note), s"$skill is locked."),
       Card.withTooltip(
         Button(_.handled.compose(_.sample(effectObserver).collectSome) --> { observer =>
-          observer.onNext(Effect.UnlockSkill(skill))
-          undoToasts.report(s"Unlocked $skill", duration = UndoToasts.brief)
+          undoToasts.report(s"Unlocked $skill", duration = UndoToasts.brief)(observer.onNext(Effect.UnlockSkill(skill)))
         }).amend(
           L.cls(Card.Styles.button),
           s"Unlock $skill",

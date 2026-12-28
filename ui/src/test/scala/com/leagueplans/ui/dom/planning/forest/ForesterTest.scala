@@ -3,7 +3,7 @@ package com.leagueplans.ui.dom.planning.forest
 import com.leagueplans.ui.model.common.forest.Forest
 import com.leagueplans.ui.model.common.forest.Forest.Update
 import com.leagueplans.ui.model.plan.Step
-import com.raquo.airstream.core.Observer
+import com.raquo.airstream.core.{Observer, Transaction}
 import com.raquo.airstream.eventbus.EventBus
 import com.raquo.airstream.ownership.ManualOwner
 import org.scalatest.Assertion
@@ -38,6 +38,49 @@ final class ForesterTest extends AnyFreeSpec with Matchers {
   }
 
   "Forester" - {
+    "track" - {
+      /** Tracks edits, giving the IDs of the steps that each one's entry added */
+      def track(operations: (Forester[Step.ID, Step], (=> Unit) => Unit) => Unit): List[Option[Set[Step.ID]]] = {
+        var tracked = List.empty[Option[Set[Step.ID]]]
+        run(forester =>
+          operations(forester, edit =>
+            forester.track(edit)(entry => tracked :+= entry.map(_.after.nodes.keySet.toSet))
+          )
+        )
+        tracked
+      }
+
+      "gives the entry that the edit recorded" in {
+        track { (forester, track) =>
+          forester.add(parent)
+          track(forester.add(child))
+        } shouldEqual List(Some(Set(child.id)))
+      }
+
+      "gives nothing when the edit made no difference" in {
+        track { (forester, track) =>
+          forester.add(parent)
+          track(forester.update(parent))
+        } shouldEqual List(None)
+      }
+
+      "waits for an edit made several transactions deep" in {
+        track((forester, track) =>
+          Transaction(_ => track(Transaction(_ => Transaction(_ => forester.add(child)))))
+        ) shouldEqual List(Some(Set(child.id)))
+      }
+
+      "ignores edits made before and after it in the same transaction" in {
+        track((forester, track) =>
+          Transaction { _ =>
+            forester.add(parent)
+            track(forester.update(parent))
+            forester.add(child)
+          }
+        ) shouldEqual List(None)
+      }
+    }
+
     "batch" - {
       "emits the updates of all its operations as a single batch" in {
         val (_, emitted, external) = run(_.batch { batch =>
