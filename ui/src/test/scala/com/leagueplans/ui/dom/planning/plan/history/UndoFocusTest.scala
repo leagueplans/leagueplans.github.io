@@ -1,8 +1,7 @@
 package com.leagueplans.ui.dom.planning.plan.history
 
 import com.leagueplans.ui.model.common.forest.Forest.Update
-import com.leagueplans.ui.model.common.forest.ForestHistory.Entry
-import com.leagueplans.ui.model.common.forest.{Forest, ForestHistory, ForestInterpreter, ForestResolver, Touched}
+import com.leagueplans.ui.model.common.forest.{Forest, ForestChange, ForestInterpreter, ForestResolver, Touched}
 import com.leagueplans.ui.model.plan.{Repetitions, Step}
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should.Matchers
@@ -29,12 +28,10 @@ final class UndoFocusTest extends AnyFreeSpec with Matchers {
   /** The entry, and the forest after the change */
   private def change(
     f: ForestInterpreter[Step.ID, Step] => List[Update[Step.ID, Step]]
-  ): (Entry[Step.ID, Step], Forest[Step.ID, Step]) = {
+  ): (ForestChange[Step.ID, Step], Forest[Step.ID, Step]) = {
     val updates = f(ForestInterpreter(initial))
     val updated = ForestResolver.resolve(initial, updates)
-    val history = ForestHistory.empty[Step.ID, Step](maxEntries = 1, maxWeight = Int.MaxValue)
-      .record(initial, updated, Touched.from(updates))
-    (history.undoStack.head, updated)
+    (ForestChange.between(initial, updated, Touched.from(updates)).get, updated)
   }
 
   /** The focus after undoing the change */
