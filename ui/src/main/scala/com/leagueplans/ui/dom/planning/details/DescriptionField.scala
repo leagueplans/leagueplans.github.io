@@ -4,9 +4,10 @@ import com.leagueplans.ui.dom.planning.forest.Forester
 import com.leagueplans.ui.model.plan.Step
 import com.leagueplans.uicommon.dom.form.IgnoreHeldKey
 import com.leagueplans.uicommon.utils.dom.InputMethod
+import com.leagueplans.uicommon.utils.laminar.LaminarOps.withResizeObserver
 import com.raquo.airstream.core.{EventStream, Signal}
 import com.raquo.laminar.api.{L, enrichSource, eventPropToProcessor, seqToModifier}
-import org.scalajs.dom.{HTMLTextAreaElement, KeyValue}
+import org.scalajs.dom.{HTMLTextAreaElement, KeyValue, ResizeObserverBoxOption, ResizeObserverOptions, window}
 
 import scala.scalajs.js
 import scala.scalajs.js.annotation.JSImport
@@ -23,6 +24,7 @@ object DescriptionField {
     takeWaitingRequest: () => Boolean
   ): L.TextArea = {
     val description = stepSignal.map(_.description).distinct
+    var fittedWidth = 0.0
 
     L.textArea(
       L.cls(Styles.description),
@@ -37,6 +39,15 @@ object DescriptionField {
         List(
           description --> (_ => fitHeight(ctx.ref)),
           L.onInput --> (_ => fitHeight(ctx.ref)),
+          // A narrower column wraps the text onto more lines. The box is fitted in the next frame, as
+          // browsers report an error when an observer resizes what it's watching.
+          L.withResizeObserver(new ResizeObserverOptions { box = ResizeObserverBoxOption.`content-box` }) { entry =>
+            if (entry.contentRect.width != fittedWidth) {
+              fittedWidth = entry.contentRect.width
+              window.requestAnimationFrame(_ => fitHeight(ctx.ref))
+              ()
+            }
+          },
           L.onKeyDown.compose(_.withCurrentValueOf(description)) --> { (event, current) =>
             event.key match {
               case _ if InputMethod.isUsing(event) => ()
@@ -45,18 +56,18 @@ object DescriptionField {
                 ctx.ref.blur()
               case KeyValue.Escape =>
                 event.preventDefault()
-                ctx.ref.value = current
-                fitHeight(ctx.ref)
+                show(current, ctx.ref)
                 ctx.ref.blur()
               case _ => ()
             }
           },
           L.onBlur.compose(_.withCurrentValueOf(stepSignal)) --> { (_, step) =>
             val updated = ctx.ref.value.trim
-            if (updated.isEmpty)
-              ctx.ref.value = step.description
-            else if (updated != step.description)
+            if (updated.nonEmpty && updated != step.description)
               forester.update(step.id, _.deepCopy(description = updated))
+            else
+              // There's nothing to save, so whatever was typed goes, such as blank lines at the end
+              show(step.description, ctx.ref)
           },
           focusRequests --> { _ =>
             takeWaitingRequest()
@@ -73,6 +84,11 @@ object DescriptionField {
         )
       )
     )
+  }
+
+  private def show(description: String, area: HTMLTextAreaElement): Unit = {
+    area.value = description
+    fitHeight(area)
   }
 
   // Grows the box to fit its text, so that long descriptions don't scroll inside it
