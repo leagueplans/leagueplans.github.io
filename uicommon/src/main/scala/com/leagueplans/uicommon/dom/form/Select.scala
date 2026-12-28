@@ -201,6 +201,8 @@ object Select {
       val printable = SelectKeys.isPrintable(event.key, event.ctrlKey, event.metaKey, event.altKey)
       if (!isOpen.now())
         event.key match {
+          // Left to the page's shortcuts, as nothing here needs it while the list is closed
+          case "ArrowDown" | "ArrowUp" if event.ctrlKey || event.metaKey => ()
           case "Enter" | " " | "ArrowDown" | "ArrowUp" =>
             event.preventDefault()
             open(currentSelected, byKeyboard = true)

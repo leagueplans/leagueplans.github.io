@@ -3,6 +3,7 @@ package com.leagueplans.ui.dom.planning.details.repeat
 import com.leagueplans.common.model.{Item, Skill}
 import com.leagueplans.ui.dom.planning.details.RowContent
 import com.leagueplans.ui.dom.planning.details.repeat.ConditionDefaults.{OwnItem, Use}
+import com.leagueplans.ui.dom.planning.plan.HotkeyModifiers
 import com.leagueplans.ui.model.player.Player
 import com.leagueplans.ui.model.player.item.{Depository, ItemMatcher, ItemStack}
 import com.leagueplans.ui.model.player.skill.Level
@@ -11,6 +12,7 @@ import com.leagueplans.uicommon.utils.dom.InputMethod
 import com.leagueplans.uicommon.utils.scala.IntOps.withCommas
 import com.raquo.airstream.core.Signal
 import com.raquo.airstream.state.Var
+import com.raquo.laminar.codecs.StringAsIsCodec
 import com.raquo.laminar.api.{L, enrichSource, eventPropToProcessor, nodeOptionToModifier, seqToModifier, textToTextNode}
 import org.scalajs.dom.{HTMLElement, KeyValue}
 
@@ -172,6 +174,7 @@ object ConditionPicker {
     L.div(
       L.cls(Styles.list),
       L.tabIndex(-1),
+      L.htmlAttr(HotkeyModifiers.ownKeysAttribute, StringAsIsCodec)(""),
       entries --> { entries =>
         current = entries
         highlighted.set(0)
