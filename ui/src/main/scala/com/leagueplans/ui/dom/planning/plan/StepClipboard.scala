@@ -6,6 +6,7 @@ import com.leagueplans.ui.model.common.forest.Forest
 import com.leagueplans.ui.model.plan.Step
 import com.leagueplans.ui.model.player.item.RetiredItems
 import com.leagueplans.uicommon.dom.ToastHub
+import com.leagueplans.uicommon.utils.dom.DOMException
 import com.leagueplans.uicommon.wrappers.Clipboard
 
 import scala.concurrent.duration.DurationInt
@@ -41,12 +42,23 @@ final class StepClipboard(
 
   /** Adds the steps on the clipboard as the last substeps of the parent */
   def paste(parent: Step.ID): js.Promise[Unit] =
-    js.async {
-      js.await(clipboard.read()).foreach((operation, forest) => handlePaste(parent, forest, operation))
-    }
+    js.async(
+      try js.await(clipboard.read()).foreach((operation, forest) => handlePaste(parent, forest, operation))
+      catch { case DOMException.NotAllowed(_) =>
+        reportRefusal("Couldn't paste the step", "The browser didn't allow it. Let this site use the clipboard, then try again.")
+      }
+    )
 
   private def write(step: Step.ID, operation: Clipboard.Operation): js.Promise[Unit] =
-    clipboard.write((operation, forester.signal.now().subtree(step)))
+    js.async(
+      try js.await(clipboard.write((operation, forester.signal.now().subtree(step))))
+      catch { case DOMException.NotAllowed(_) =>
+        reportRefusal("Couldn't copy to the clipboard", "The browser didn't allow it. Try again after clicking on the page.")
+      }
+    )
+
+  private def reportRefusal(title: String, detail: String): Unit =
+    toastPublisher.publish(ToastHub.Type.Error, 6.seconds, title, Some(detail))
 
   private def handlePaste(
     parent: Step.ID,
