@@ -15,13 +15,14 @@ final class StepDeleter(
     val forest = forester.signal.now()
     forest.nodes.get(step).foreach { deleted =>
       val substeps = forest.subtree(step).nodes.size - 1
-      focusController.moveOutOf(step)
-      forester.remove(step)
       undoToasts.report(
         s"Deleted “${shorten(deleted.description)}”",
         detail = Option.when(substeps > 0)(if (substeps == 1) "and its substep" else s"and its $substeps substeps"),
         change = "the deletion"
-      )
+      ) {
+        focusController.moveOutOf(step)
+        forester.remove(step)
+      }
     }
   }
 

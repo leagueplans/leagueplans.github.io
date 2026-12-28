@@ -18,10 +18,9 @@ final class ItemActionRunner(
 ) {
   /** Runs an action, while a step is focused. Sample it where the action is triggered. */
   val run: Signal[Option[Action => Unit]] =
-    effectObserver.map(_.map(observer => action => {
-      observer.onNext(action.effects)
-      undoToasts.report(action.report, action.detail, duration = UndoToasts.brief)
-    }))
+    effectObserver.map(_.map(observer => action =>
+      undoToasts.report(action.report, action.detail, duration = UndoToasts.brief)(observer.onNext(action.effects))
+    ))
 
   /** Whether a step is focused, for actions to run on */
   val canRun: Signal[Boolean] =
