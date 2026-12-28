@@ -1,8 +1,7 @@
 package com.leagueplans.ui.dom.planning.plan
 
-import com.leagueplans.uicommon.dom.{Button, Modal, StrokedIcon}
+import com.leagueplans.uicommon.dom.{DialogFrame, Modal}
 import com.leagueplans.uicommon.utils.dom.CommandKey
-import com.leagueplans.uicommon.utils.laminar.EventProcessorOps.handledAs
 import com.raquo.laminar.api.{L, nodeOptionToModifier, seqToModifier, textToTextNode}
 
 import scala.scalajs.js
@@ -11,18 +10,8 @@ import scala.scalajs.js.annotation.JSImport
 object KeyboardShortcutsModal {
   def apply(modal: Modal): KeyboardShortcutsModal = {
     val content =
-      L.div(
+      DialogFrame(L.div, titleID, "Keyboard shortcuts", modal)(
         L.cls(Styles.modal),
-        L.aria.labelledBy(titleID),
-        L.div(
-          L.cls(Styles.titleBar),
-          L.h2(L.cls(Styles.title), L.idAttr(titleID), "Keyboard shortcuts"),
-          Button(_.handledAs(()) --> (_ => modal.close())).amend(
-            L.cls(Styles.close),
-            L.aria.label("Close"),
-            StrokedIcon.close()
-          )
-        ),
         L.div(
           L.cls(Styles.columns),
           L.div(
@@ -87,9 +76,6 @@ object KeyboardShortcutsModal {
   @js.native @JSImport("/styles/planning/plan/keyboardShortcutsModal.module.css", JSImport.Default)
   private object Styles extends js.Object {
     val modal: String = js.native
-    val titleBar: String = js.native
-    val title: String = js.native
-    val close: String = js.native
 
     val columns: String = js.native
     val column: String = js.native
