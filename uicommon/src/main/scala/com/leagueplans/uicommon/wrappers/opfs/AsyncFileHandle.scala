@@ -1,6 +1,6 @@
 package com.leagueplans.uicommon.wrappers.opfs
 
-import com.leagueplans.uicommon.facades.opfs.{FileSystemCreateWritableOptions, FileSystemFileHandle, FileSystemWritableFileStream}
+import com.leagueplans.uicommon.facades.opfs.{FileSystemCreateWritableOptions, FileSystemDirectoryHandle, FileSystemFileHandle, FileSystemWritableFileStream}
 import com.leagueplans.uicommon.utils.airstream.JsPromiseOps.asObservable
 import com.leagueplans.uicommon.utils.dom.DOMException
 import com.leagueplans.uicommon.utils.js.TypeError
@@ -12,7 +12,10 @@ import scala.util.{Failure, Success}
 
 // Uses the asynchronous file API rather than sync access handles, since sync access
 // handles are only available in dedicated workers
-final class AsyncFileHandle(fileName: String, underlying: FileSystemFileHandle) {
+/** @param directory the directory that the file is in */
+final class AsyncFileHandle(fileName: String, underlying: FileSystemFileHandle)(using
+  directory: FileSystemDirectoryHandle
+) {
   def read(): EventStream[Either[FileSystemError, Array[Byte]]] =
     underlying
       .getFile()
@@ -63,7 +66,7 @@ final class AsyncFileHandle(fileName: String, underlying: FileSystemFileHandle) 
 
   def rename(newName: String): EventStream[Either[FileSystemError, AsyncFileHandle]] =
     underlying
-      .move(newName)
+      .move(directory, newName)
       .asObservable
       .recoverToTry
       .map {

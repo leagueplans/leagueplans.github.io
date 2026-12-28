@@ -39,6 +39,9 @@ object DirectoryHandle {
 }
 
 final class DirectoryHandle(underlying: FileSystemDirectoryHandle) {
+  // For the files in this directory, which need it to be renamed
+  private given FileSystemDirectoryHandle = underlying
+
   def listSubDirectories(): EventStream[Either[UnexpectedFileSystemError, List[(String, DirectoryHandle)]]] =
     listContents(underlying.values()).map(_.map(handles =>
       handles.collect {

@@ -23,7 +23,10 @@ trait FileSystemFileHandle extends FileSystemHandle {
   // The author of this issue is a Chrome developer, who mentions they added support
   // for OPFS moves in this comment:
   // https://github.com/whatwg/fs/pull/10#issuecomment-1385992738
-  def move(newEntryName: String): js.Promise[Unit] = js.native
+  //
+  // Other browsers also take a new name alone, but Safari's engine refuses that with a TypeError, so
+  // always give the directory, even if it's the one that the file is already in
+  def move(directory: FileSystemDirectoryHandle, newEntryName: String): js.Promise[Unit] = js.native
 
   def createWritable(
     options: js.UndefOr[FileSystemCreateWritableOptions]
