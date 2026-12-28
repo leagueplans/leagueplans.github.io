@@ -1,10 +1,9 @@
 package com.leagueplans.uicommon.dom
 
-import com.leagueplans.uicommon.utils.dom.InputMethod
+import com.leagueplans.uicommon.utils.dom.ArrowStep
 import com.leagueplans.uicommon.utils.laminar.EventProcessorOps.handledWith
 import com.raquo.airstream.core.{EventStream, Observer, Signal}
 import com.raquo.laminar.api.{L, enrichSource, eventPropToProcessor}
-import org.scalajs.dom.KeyValue
 
 import scala.scalajs.js
 import scala.scalajs.js.annotation.JSImport
@@ -53,13 +52,7 @@ object InlineEdit {
             draft.input,
             L.inContext(node =>
               L.onKeyDown.compose(_.withCurrentValueOf(value)) --> { (event, original) =>
-                val by = event.key match {
-                  case _ if InputMethod.isUsing(event) => 0
-                  case KeyValue.ArrowUp => 1
-                  case KeyValue.ArrowDown => -1
-                  case _ => 0
-                }
-                if (by != 0) step(original, node.ref.value, by).foreach { text =>
+                ArrowStep.of(event).flatMap(step(original, node.ref.value, _)).foreach { text =>
                   event.preventDefault()
                   draft.setText.onNext(text)
                 }
