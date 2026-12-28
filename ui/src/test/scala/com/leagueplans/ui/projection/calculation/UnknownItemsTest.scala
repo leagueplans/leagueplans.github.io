@@ -96,6 +96,11 @@ final class UnknownItemsTest extends AsyncFreeSpec with Matchers {
         ))
       }
 
+      "adding to the bank, which may be possible" in {
+        val bank = AddItem(unknown, ItemChange.By(1), Kind.Bank, note = false)
+        errors(step(bank)()).map(_ shouldBe List(StepError(StepError.Source.Effect(0, bank), problem)))
+      }
+
       "requirements, even if another choice is met" in {
         val requirement = Requirement.Or(Requirement.SkillLevel(Skill.Agility, Level(1)), Holds(unknown, Where.Inventory))
         errors(step()(requirement)).map(_ shouldBe List(StepError(StepError.Source.Requirement(0, requirement), problem)))

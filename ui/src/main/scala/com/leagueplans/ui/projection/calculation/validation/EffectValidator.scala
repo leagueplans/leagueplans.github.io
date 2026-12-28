@@ -63,10 +63,14 @@ object EffectValidator extends EffectValidator[Effect] {
 
   private val addItemValidator: EffectValidator[AddItem] =
     from(
-      pre = add => add.change match {
-        case ItemChange.By(n) if n < 0 => List(Validator.hasItem(add.target, add.item, add.note, -n))
-        case ItemChange.By(_) => List.empty
-        case ItemChange.Fill | ItemChange.Empty => List(Validator.allComesToSome(add))
+      pre = add => {
+        // Taking such an item out of the bank is how a plan would put it right
+        val toBank = add.target == Depository.Kind.Bank && !add.change.removes
+        Option.when(toBank)(Validator.isBankable(add.item)).toList ++ (add.change match {
+          case ItemChange.By(n) if n < 0 => List(Validator.hasItem(add.target, add.item, add.note, -n))
+          case ItemChange.By(_) => List.empty
+          case ItemChange.Fill | ItemChange.Empty => List(Validator.allComesToSome(add))
+        })
       },
       post = add => if (add.change.removes) List.empty else List(Validator.depositorySize(add.target))
     )

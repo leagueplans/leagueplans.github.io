@@ -89,6 +89,23 @@ final class EffectValidatorTest extends AnyFreeSpec with Matchers {
         List("The inventory has no room for Logs at this step")
     }
 
+    "adding items to the bank needs them to be bankable" in {
+      def change(item: Item.ID, change: ItemChange, note: Boolean = false) = AddItem(item, change, Kind.Bank, note)
+      val problem = "A big present can't be banked"
+      problems(change(logs.id, ItemChange.By(1)), player()) shouldBe empty
+      problems(change(present.id, ItemChange.By(1)), player()) shouldBe List(problem)
+      problems(change(present.id, ItemChange.By(1), note = true), player()) shouldBe List(problem)
+      problems(change(present.id, ItemChange.Fill), player()) should contain(problem)
+      problems(AddItem(present.id, ItemChange.By(1), Kind.Inventory, note = false), player()) shouldBe empty
+    }
+
+    "removing items that can't be banked from the bank is how to put that right" in {
+      def remove(change: ItemChange) = AddItem(present.id, change, Kind.Bank, note = false)
+      val holding = player((Kind.Bank, present) -> 2)
+      problems(remove(ItemChange.By(-1)), holding) shouldBe empty
+      problems(remove(ItemChange.Empty), holding) shouldBe empty
+    }
+
     "removing items needs them to be held" in {
       def remove(change: ItemChange) = AddItem(logs.id, change, Kind.Inventory, note = false)
       problems(remove(ItemChange.By(-2)), player((Kind.Inventory, logs) -> 2)) shouldBe empty
