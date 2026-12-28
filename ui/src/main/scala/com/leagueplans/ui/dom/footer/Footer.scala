@@ -62,7 +62,7 @@ object Footer {
   private val wikiAttribution: ReactiveHtmlElement[HTMLParagraphElement] =
     L.p(
       L.cls(Styles.attribution),
-      "All game data sourced from the ",
+      "Game data adapted from the ",
       attributionLink("https://oldschool.runescape.wiki/", "OSRS Wiki"),
       ", licensed under ",
       attributionLink("https://creativecommons.org/licenses/by-nc-sa/3.0/", "CC BY-NC-SA 3.0"),
