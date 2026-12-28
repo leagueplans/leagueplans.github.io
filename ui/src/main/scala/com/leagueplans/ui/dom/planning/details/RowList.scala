@@ -91,6 +91,20 @@ object RowList {
       .map(_._2)
       .distinct
 
+  /** The content to draw a row's detail from. It only changes when the detail would read differently, as
+    * drawing it again replaces its buttons, and a click on one that's just been replaced does nothing.
+    *
+    * @param isEdited whether something's being typed in the detail
+    */
+  private[details] def detailContent[T](
+    isEdited: Signal[Boolean],
+    value: Signal[T],
+    content: Signal[RowContent[T]]
+  ): Signal[RowContent[T]] =
+    heldWhile(isEdited, value, Signal.combine(value, content))
+      .distinctByFn { case ((oldValue, old), (newValue, current)) => oldValue == newValue && old.detail == current.detail }
+      .map(_._2)
+
   private def toRow[T](
     kind: RowSelection.Kind,
     value: Signal[T],
@@ -119,7 +133,7 @@ object RowList {
     // The same for an edit in the detail, which shows under it, so as not to replace the edit
     val detailStatus = Var(Option.empty[Either[String, T]])
 
-    val detailContent = heldWhile(detailStatus.signal.map(_.nonEmpty), value, rowContent)
+    val shownDetail = detailContent(detailStatus.signal.map(_.nonEmpty), value, rowContent)
 
     List(
       L.cls(Styles.row),
@@ -162,7 +176,7 @@ object RowList {
             L.child.maybe <-- rowErrors.map(e => Option.when(e.isEmpty)(L.span(L.cls(Styles.met), "✓ met")))
           )
         ),
-        L.child <-- Signal.combine(editStatus, detailContent).map {
+        L.child <-- Signal.combine(editStatus, shownDetail).map {
           case (Some(Right(edited)), _) =>
             val label = amount(edited).map(_.label).getOrElse("")
             L.div(L.cls(Styles.detail, Styles.valid), s"✓ $label · Enter to save, Esc to cancel")

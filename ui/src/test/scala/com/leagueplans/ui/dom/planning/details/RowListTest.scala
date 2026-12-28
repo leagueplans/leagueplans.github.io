@@ -1,7 +1,8 @@
 package com.leagueplans.ui.dom.planning.details
 
 import com.raquo.airstream.ownership.ManualOwner
-import com.raquo.airstream.state.Var
+import com.raquo.airstream.state.{Val, Var}
+import com.raquo.laminar.api.L
 import org.scalatest.Assertion
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should.Matchers
@@ -45,6 +46,21 @@ final class RowListTest extends AnyFreeSpec with Matchers {
         Var.set(value -> 2, content -> "second")
         seen.toList shouldBe List("first", "second")
       }
+    }
+
+    "a row's detail is only drawn again when it would read differently" in {
+      // Each has an icon of its own, so no two are equal
+      def content(detail: String): RowContent[Int] = RowContent(() => L.emptyNode, "Gain xp", detail)
+
+      Using(new ManualOwner) { owner =>
+        val shown = Var(content("10 × 25 xp each"))
+        val seen = mutable.ListBuffer.empty[String]
+        RowList.detailContent(Val(false), Val(1), shown.signal).foreach(seen += _.detail)(using owner)
+        shown.set(content("10 × 25 xp each"))
+        seen.toList shouldBe List("10 × 25 xp each")
+        shown.set(content("10 × 30 xp each"))
+        seen.toList shouldBe List("10 × 25 xp each", "10 × 30 xp each")
+      }(using _.killSubscriptions()).get
     }
   }
 }
