@@ -31,6 +31,11 @@
   font-size: 1.05rem;
 }
 
+.text {
+  flex: 1;
+  min-width: 0;
+}
+
 .title {
   font-weight: 500;
 }
@@ -39,4 +44,22 @@
   color: #aab0bb;
   font-size: 0.8rem;
   overflow-wrap: anywhere;
+}
+
+.action {
+  flex-shrink: 0;
+  align-self: center;
+  padding: 0.3rem 0.75rem;
+
+  border: 1px solid color-mix(in srgb, var(--banner-accent) 60%, transparent);
+  border-radius: 5px;
+  background-color: color-mix(in srgb, var(--banner-accent) 25%, var(--bg-base));
+
+  color: inherit;
+  font-family: inherit;
+  font-size: 0.85rem;
+}
+
+.action:hover {
+  background-color: color-mix(in srgb, var(--banner-accent) 40%, var(--bg-base));
 }

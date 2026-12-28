@@ -1,10 +1,13 @@
 package com.leagueplans.ui.dom.planning
 
+import com.leagueplans.ui.dom.plans.actions.{AsyncButton, PlanDownload}
+import com.leagueplans.ui.model.plan.Plan
 import com.leagueplans.ui.model.status.StatusTracker
 import com.leagueplans.ui.storage.client.PlanSubscription
 import com.leagueplans.uicommon.facades.fontawesome.commontypes.IconDefinition
 import com.leagueplans.uicommon.facades.fontawesome.freesolid.FreeSolid
 import com.leagueplans.uicommon.utils.laminar.FontAwesome
+import com.raquo.airstream.core.{EventStream, Signal}
 import com.raquo.laminar.api.{L, textToTextNode}
 
 import scala.scalajs.js
@@ -31,15 +34,18 @@ object PageBanner {
       case StatusTracker.Status.Idle | StatusTracker.Status.Busy => Option.when(siteUpdated)(Reason.SiteUpdated)
     }
 
-  def apply(reason: Reason): L.Div =
+  /** @param plan the plan as it is on the page, for downloading when it can't be saved */
+  def apply(reason: Reason, plan: Signal[Plan]): L.Div =
     reason match {
       case Reason.LostConnection(cause) =>
         apply(
           Styles.error,
           FreeSolid.faCircleExclamation,
           "Lost connection with the file system. Changes to this plan can't be saved.",
-          "Reload the page to reconnect. Changes made since the connection was lost won't be kept." +
-            s" $cause"
+          "Reload the page to reconnect. To keep the changes made since the connection was lost, download the plan" +
+            s" first, then import the file. $cause"
+        ).amend(
+          AsyncButton("Download this plan", () => download(plan)).amend(L.cls(Styles.action))
         )
       // Nothing has gone wrong in these two, so they're styled as warnings rather than errors
       case Reason.TakenOver =>
@@ -58,12 +64,17 @@ object PageBanner {
         )
     }
 
+  // Nothing here goes through the storage worker, which may be gone
+  private def download(plan: Signal[Plan]): EventStream[Unit] =
+    EventStream.fromValue(()).sample(plan).flatMapSwitch(plan => PlanDownload(plan.name, PlanDownload.toExport(plan)))
+
   private def apply(style: String, icon: IconDefinition, title: String, detail: String): L.Div =
     L.div(
       L.cls(style),
       L.role("alert"),
       FontAwesome.icon(icon).amend(L.svg.cls(Styles.icon)),
       L.div(
+        L.cls(Styles.text),
         L.p(L.cls(Styles.title), title),
         L.p(L.cls(Styles.detail), detail)
       )
@@ -74,7 +85,9 @@ object PageBanner {
     val error: String = js.native
     val warning: String = js.native
     val icon: String = js.native
+    val text: String = js.native
     val title: String = js.native
     val detail: String = js.native
+    val action: String = js.native
   }
 }

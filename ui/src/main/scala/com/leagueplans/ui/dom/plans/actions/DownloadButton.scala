@@ -1,9 +1,8 @@
 package com.leagueplans.ui.dom.plans.actions
 
-import com.leagueplans.codec.encoding.Encoder
 import com.leagueplans.ui.model.HelpContact
 import com.leagueplans.ui.storage.client.StorageClient
-import com.leagueplans.ui.storage.model.{PlanExport, PlanID}
+import com.leagueplans.ui.storage.model.PlanID
 import com.leagueplans.uicommon.dom.{IconButtonModifiers, ToastHub, Tooltip}
 import com.leagueplans.uicommon.facades.floatingui.Placement
 import com.leagueplans.uicommon.facades.fontawesome.freesolid.FreeSolid
@@ -11,11 +10,8 @@ import com.leagueplans.uicommon.utils.laminar.FontAwesome
 import com.raquo.airstream.core.EventStream
 import com.raquo.airstream.state.StrictSignal
 import com.raquo.laminar.api.L
-import org.scalajs.dom.*
 
 import scala.concurrent.duration.DurationInt
-import scala.scalajs.js.JSConverters.JSRichIterable
-import scala.scalajs.js.typedarray.AB2TA
 
 /** Downloads the plan as a gzipped file, named after the plan as it is when the button is pressed. Any
   * damaged files are included as they are, as people share plans that won't open to get help, with a
@@ -61,10 +57,7 @@ object DownloadButton {
         EventStream.fromValue(())
 
       case Right(plan) =>
-        compress(plan).map { data =>
-          triggerDownload(name, data)
-          if (plan.isDamaged) warnOfDamage(name, toastPublisher)
-        }
+        PlanDownload(name, plan).map(_ => if (plan.isDamaged) warnOfDamage(name, toastPublisher))
     }
 
   // A damaged step that was left behind, and isn't in the plan, doesn't stop the download being
@@ -76,19 +69,4 @@ object DownloadButton {
       s"“$name” was downloaded, but it's damaged",
       Some(s"Importing it may not work, so don't rely on it as a backup. For help, send it to ${HelpContact.description}.")
     )
-
-  private def compress(plan: PlanExport): EventStream[Blob] = {
-    val stream =
-      new Blob(List(Encoder.encode(plan).getBytes.toTypedArray).toJSIterable)
-        .stream()
-        .pipeThrough(new CompressionStream(CompressionFormat.gzip))
-
-    EventStream.fromJsPromise(new Response(stream).blob())
-  }
-
-  private def triggerDownload(name: String, data: Blob): Unit = {
-    val url = URL.createObjectURL(data)
-    L.a(L.href(url), L.download(s"$name.plan.gz")).ref.click()
-    URL.revokeObjectURL(url)
-  }
 }
