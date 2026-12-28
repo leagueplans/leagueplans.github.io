@@ -104,7 +104,9 @@ object Parser {
 
   private def parseMessageHelper(input: ParserInput): Either[ParsingFailure, Encoding.Message] =
     parseFieldsReversed(input, acc = Map.empty).map(reversed =>
-      Encoding.Message(reversed.view.mapValues(_.reverse).toMap)
+      // Most messages only have one value for each field, which leaves nothing to reverse
+      if (reversed.forall((_, values) => values.tail.isEmpty)) Encoding.Message(reversed)
+      else Encoding.Message(reversed.view.mapValues(_.reverse).toMap)
     )
 
   @tailrec

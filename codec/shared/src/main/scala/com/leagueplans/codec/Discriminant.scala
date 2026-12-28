@@ -5,8 +5,11 @@ private[codec] enum Discriminant {
 }
 
 private[codec] object Discriminant {
+  // `values` copies its array each time, and there's a discriminant to read for every field
+  private val byOrdinal = values.toVector
+
   def from(i: Int): Option[Discriminant] =
-    values.find(_.ordinal == i)
+    byOrdinal.lift(i)
 
   val maxBitLength = 3
 }
