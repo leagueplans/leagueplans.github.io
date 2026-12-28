@@ -14,3 +14,8 @@
   color: var(--text-bright);
   font-family: var(--font-ui);
 }
+
+/* Takes the focus itself only so that Tab goes on to what's in it */
+.card:focus {
+  outline: none;
+}
