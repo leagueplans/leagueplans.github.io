@@ -84,8 +84,11 @@ object HotkeyModifiers {
   private def hasTextSelection: Boolean =
     Option(window.getSelection()).exists(!_.isCollapsed)
 
+  // Macs keep Ctrl with the arrows for themselves, so Cmd does the same. Cmd with Alt moves the step.
   private def toFocusChangeListener(enabled: Signal[Boolean], controller: FocusController): Binder.Base =
-    keyDowns(enabled).filterNot(shouldIgnore).filter(_.ctrlKey) --> { event =>
+    keyDowns(enabled)
+      .filterNot(shouldIgnore)
+      .filter(event => event.ctrlKey || (event.metaKey && !event.altKey)) --> { event =>
       val maybeMove: Option[() => Unit] = event.key match {
         case KeyValue.ArrowRight => Some(() => controller.firstChild())
         case KeyValue.ArrowLeft => Some(() => controller.parent())
@@ -94,6 +97,8 @@ object HotkeyModifiers {
         case _ => None
       }
       maybeMove.foreach { move =>
+        // Cmd + left/right would otherwise navigate the browser's history
+        event.preventDefault()
         // Text selected in the last step would be copied in place of the next one
         Option(window.getSelection()).foreach(_.removeAllRanges())
         move()

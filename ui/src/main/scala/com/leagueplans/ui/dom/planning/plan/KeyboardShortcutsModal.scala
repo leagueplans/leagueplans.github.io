@@ -56,10 +56,10 @@ object KeyboardShortcutsModal {
             toSection(
               "Moving between steps",
               note = None,
-              List("Ctrl", "+", "↑", "/", "↓") -> "Previous or next step",
-              List("Ctrl", "+", "Shift", "+", "↑", "/", "↓") -> "Previous or next, skipping substeps",
-              List("Ctrl", "+", "→") -> "First substep",
-              List("Ctrl", "+", "←") -> "Superstep"
+              List(CommandKey.name, "+", "↑", "/", "↓") -> "Previous or next step",
+              List(CommandKey.name, "+", "Shift", "+", "↑", "/", "↓") -> "Previous or next, skipping substeps",
+              List(CommandKey.name, "+", "→") -> "First substep",
+              List(CommandKey.name, "+", "←") -> "Superstep"
             ),
             toSection(
               "Effects and requirements",
