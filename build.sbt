@@ -71,7 +71,7 @@ lazy val common =
   */
 lazy val scrapeapplier =
   crossProject(JVMPlatform, JSPlatform).in(file("scrapeapplier"))
-    .dependsOn(common % "compile->compile;test->test")
+    .dependsOn(codec % "test->test", common % "compile->compile;test->test")
     .jvmSettings(
       // What `run` starts. The app's build runs AppDataBuilder, in the same place, for `gameData`.
       Compile / mainClass := Some("com.leagueplans.scrapeapplier.items.Main")
