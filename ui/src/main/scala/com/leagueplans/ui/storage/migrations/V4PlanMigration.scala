@@ -1,7 +1,6 @@
 package com.leagueplans.ui.storage.migrations
 
 import com.leagueplans.codec.Encoding
-import com.leagueplans.codec.decoding.DecodingFailure
 import com.leagueplans.codec.encoding.Encoder
 import com.leagueplans.ui.storage.model.{PlanExport, SchemaVersion}
 
@@ -30,16 +29,7 @@ object V4PlanMigration extends PlanMigration {
   private val migrator = ItemIDMigrator(itemIDMigrations, removedIDs = Set.empty)
 
   def apply(plan: PlanExport): MigrationResult[PlanExport] =
-    for {
-      (name, timestamp, schemaVersion) <- plan.metadata.as[(Encoding, Encoding, SchemaVersion)]
-      _ <- validateInputVersion(schemaVersion)
-      updatedSteps <- migrateList(plan.steps.toList)((id, details) =>
-        migrateDetails(details).map((id, _))
-      )
-    } yield plan.copy(
-      metadata = Encoder.encode((name, timestamp, toVersion)),
-      steps = updatedSteps.toMap
-    )
+    migrateSteps(plan)(migrateDetails)
 
   private def migrateDetails(details: Encoding): MigrationResult[Encoding] =
     for {
