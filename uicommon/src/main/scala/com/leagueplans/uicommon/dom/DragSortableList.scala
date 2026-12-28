@@ -87,7 +87,7 @@ object DragSortableList {
     * @param slot the gap the item would be dropped into: 0 is before the first item, and the
     *             list's size is after the last
     */
-  private final case class Dragging(from: Int, slot: Option[Int]) {
+  private[dom] final case class Dragging(from: Int, slot: Option[Int]) {
     /** The slot, unless dropping there would leave the item where it is */
     def visibleSlot: Option[Int] =
       slot.filterNot(s => s == from || s == from + 1)
@@ -178,7 +178,7 @@ object DragSortableList {
   }
 
   /** Moves the item at `from` into the gap `slot`, counted before the item is taken out */
-  private def move[T](order: List[T], from: Int, slot: Int): List[T] = {
+  private[dom] def move[T](order: List[T], from: Int, slot: Int): List[T] = {
     val buffer = order.toBuffer
     val data = buffer.remove(from)
     buffer.insert(if (slot > from) slot - 1 else slot, data)
