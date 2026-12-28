@@ -173,6 +173,18 @@ object Validator {
   private def notBankable(item: Item): String =
     s"${item.fullName} can't be banked"
 
+  /** The item can be noted, for effects that add notes from nowhere */
+  def isNoteable(itemID: Item.ID): Validator =
+    new Validator {
+      def apply(player: Player, league: Option[Mode.League], cache: Cache): Either[String, Unit] = {
+        val item = cache.items(itemID)
+        Either.cond(item.noteable, right = (), left = notNoteable(item))
+      }
+    }
+
+  private def notNoteable(item: Item): String =
+    s"${item.fullName} can't be noted"
+
   /** The item can be moved that way in the game. The message gives the reason where it can. */
   def possibleRoute(move: MoveItem): Validator =
     new Validator {
@@ -192,7 +204,7 @@ object Validator {
                 case Some(_) => fallback(move, item)
               }
             case _ if move.noteInTarget && !item.noteable =>
-              s"${item.fullName} can't be noted"
+              notNoteable(item)
             case _ =>
               fallback(move, item)
           }
