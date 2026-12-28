@@ -1,11 +1,11 @@
 package com.leagueplans.ui.dom.planning.section
 
-import com.leagueplans.ui.dom.planning.player.item.ItemActionRunner
 import com.leagueplans.ui.dom.planning.player.item.bank.{BankElement, BankFooter, BankSpaceCard}
 import com.leagueplans.ui.dom.planning.player.item.card.ItemCards
 import com.leagueplans.ui.dom.planning.player.item.drag.ItemDrag
 import com.leagueplans.ui.dom.planning.player.item.equipment.EquipmentElement
 import com.leagueplans.ui.dom.planning.player.item.inventory.panel.InventoryPanel
+import com.leagueplans.ui.dom.planning.player.item.{ItemActionRunner, ItemQuery}
 import com.leagueplans.ui.model.player.item.ItemActions
 import com.raquo.airstream.state.Var
 import com.raquo.laminar.api.L
@@ -17,7 +17,8 @@ import scala.scalajs.js.annotation.JSImport
 /** The bank sits on the left, taking the space that equipment and the inventory leave it on the
   * right at their in-game sizes. In a narrow section, they go beneath it instead. The bank is as
   * tall as its contents, from the inventory's height up to the view's, and then scrolls on its
-  * own. Clicking any stack opens its card.
+  * own. In a narrow section, it's kept taller during a search, to leave room for the results.
+  * Clicking any stack opens its card.
   *
   * Stacks can be dragged between the panels, and shift-clicked to move a whole stack.
   *
@@ -80,7 +81,10 @@ object ItemsSection {
             ItemActions.depositEquipment(_, ctx.cache.items),
             ctx.tooltip
           )
-        ).amend(L.cls(Styles.bank)),
+        ).amend(
+          L.cls(Styles.bank),
+          L.cls(Styles.searching) <-- bankQuery.signal.map(!ItemQuery.isEmpty(_))
+        ),
         L.div(
           L.cls(Styles.worn),
           EquipmentElement(
@@ -113,5 +117,6 @@ object ItemsSection {
     val equipment: String = js.native
     val inventory: String = js.native
     val bank: String = js.native
+    val searching: String = js.native
   }
 }
