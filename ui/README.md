@@ -8,7 +8,7 @@ It's written in [Scala](https://www.scala-lang.org), and [Scala.js](https://www.
 
 The [repository's README](../README.md) says what to install, and how to run, test, and build the app. Every command runs from the repository's root, including npm's: the packages are shared by all the projects with pages, and `uicommon/package.json` declares most of them.
 
-- **The dev server needs sbt beside it.** `npm run dev` serves whatever `sbt ~ui/fastLinkJS` last compiled. It doesn't start sbt itself, because a second sbt can't start while another is still loading.
+- **The dev server needs sbt beside it.** `npm run dev` serves whatever `sbt "~ui/fastLinkJS"` last compiled. It doesn't start sbt itself, because a second sbt can't start while another is still loading.
 - **A production build runs sbt itself.** `npm run build` asks sbt for an optimised version, then writes the finished site to `ui/target/vite`. The code that calls sbt is in [`vite.shared.js`](../vite.shared.js), and is adapted from [an example](https://github.com/sjrd/scalajs-sbt-vite-laminar-chartjs-example) by [Sébastien Doeraene](https://github.com/sjrd), which his talk [Getting Started with Scala.js and Vite](https://www.youtube.com/watch?v=dv7fPmgFTNA) explains.
 
 ## Item data
@@ -24,6 +24,6 @@ sbt "scraper/run scraper=items full=true target-directory=../game-data/tmp origi
 sbt "scrapeapplierJVM/run ../game-data"
 ```
 
-The first reads every item, which can send the wiki thousands of requests, so it needs `full=true`. To try the scraper on a few pages, replace that with their names, such as `pages=Coins|Logs`. It writes what changed to the checkout's `tmp`, which has to be deleted before the next scrape. The second applies what it can be sure of, and describes it in `tmp/item-changes.md`. If it leaves anything for a person to decide, run `npm run scrapereviewer`, with `sbt ~scrapereviewer/fastLinkJS` alongside it, and pick the checkout there.
+The first reads every item, which can send the wiki thousands of requests, so it needs `full=true`. To try the scraper on a few pages, replace that with their names, such as `pages=Coins|Logs`. It writes what changed to the checkout's `tmp`, which has to be deleted before the next scrape. The second applies what it can be sure of, and describes it in `tmp/item-changes.md`. If it leaves anything for a person to decide, run `npm run scrapereviewer`, with `sbt "~scrapereviewer/fastLinkJS"` alongside it, and pick the checkout there.
 
 The other data files, such as quests and league tasks, are in [`src/main/web/data`](src/main/web/data).
