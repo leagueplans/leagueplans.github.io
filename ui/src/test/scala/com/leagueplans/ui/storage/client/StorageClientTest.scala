@@ -4,7 +4,7 @@ import com.leagueplans.codec.decoding.DecodingFailure
 import com.leagueplans.codec.parsing.ParsingFailure
 import com.leagueplans.planformat.PlanMetadata
 import com.leagueplans.ui.model.common.forest.Forest
-import com.leagueplans.ui.model.plan.Plan
+import com.leagueplans.ui.model.plan.{Completion, Plan}
 import com.leagueplans.ui.model.player.mode.Armageddon
 import com.leagueplans.ui.model.status.StatusTracker.Status
 import com.leagueplans.ui.storage.model.errors.{DeletionError, FileSystemError, SubscriptionError, UpdateError}
@@ -20,7 +20,7 @@ import scala.scalajs.js
 
 final class StorageClientTest extends AnyFreeSpec with Matchers {
   private val planID = PlanID.fromString("plan")
-  private val plan = Plan("Plan", Forest.empty, Armageddon.settings)
+  private val plan = Plan("Plan", Forest.empty, Armageddon.settings, Completion.none)
 
   private final class FakeCoordinator extends MessagePortClient[ToCoordinator, ToClient] {
     val sent = mutable.ListBuffer.empty[ToCoordinator]

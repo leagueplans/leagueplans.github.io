@@ -16,28 +16,46 @@ final class PlanExportTest extends CodecSpec {
       encodingEquality.areEqual(a.metadata, b.metadata) &&
         encodingEquality.areEqual(a.settings, b.settings) &&
         encodingEquality.areEqual(a.mappings, b.mappings) &&
-        stepsEquality.areEqual(a.steps, b.steps)
+        stepsEquality.areEqual(a.steps, b.steps) &&
+        a.completion.size == b.completion.size &&
+        a.completion.zip(b.completion).forall(encodingEquality.areEqual(_, _))
 
     case (_, _) => false
   }
 
   "PlanExport" - {
-    "encoding values to and decoding values from an expected encoding" in {
+    "encoding values to and decoding values from an expected encoding" - {
       val metadata = Encoding.I32(3.2f)
       val settings = Encoding.Len(Array(0b10110, 0b101))
       val mappings = Encoding.I64(56.7)
       val stepID = Step.ID.fromString("id")
       val stepEncoding = Encoding.Message(Map(FieldNumber(2) -> List(Encoding.Varint(BinaryString(11)))))
 
-      testRoundTripSerialisation(
-        PlanExport(metadata, settings, mappings, Map(stepID -> stepEncoding)),
-        Decoder.decodeMessage,
+      val completion = Encoding.Message(Map(FieldNumber(0) -> List(Encoder.encode(stepID))))
+      val withoutCompletion =
         Array[Byte](0b10) ++ metadata.getBytes ++
           Array[Byte](0b1011, 0b10) ++ settings.getBytes ++
           Array[Byte](0b10001) ++ mappings.getBytes ++
           Array[Byte](0b11100, 0b1000, 0b11, 0b10) ++ Encoder.encode(stepID).getBytes ++
           Array[Byte](0b1100, 0b10) ++ stepEncoding.getBytes
+
+      "with no steps done, as in files from before that was saved" in testRoundTripSerialisation(
+        PlanExport(metadata, settings, mappings, Map(stepID -> stepEncoding)),
+        Decoder.decodeMessage,
+        withoutCompletion
       )
+
+      "with some steps done" in testRoundTripSerialisation(
+        PlanExport(metadata, settings, mappings, Map(stepID -> stepEncoding), Some(completion)),
+        Decoder.decodeMessage,
+        withoutCompletion ++ Array[Byte](0b100100, 0b100) ++ completion.getBytes
+      )
+    }
+
+    "can leave out which steps are done" in {
+      val part = Encoding.I32(1)
+      val plan = PlanExport(part, part, part, Map.empty)
+      plan.copy(completion = Some(part)).withoutCompletion shouldBe plan
     }
 
     "is damaged" - {

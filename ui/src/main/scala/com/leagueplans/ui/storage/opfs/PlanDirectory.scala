@@ -1,17 +1,21 @@
 package com.leagueplans.ui.storage.opfs
 
+import com.leagueplans.codec.Encoding
+import com.leagueplans.codec.decoding.Decoder
 import com.leagueplans.planformat.PlanMetadata
 import com.leagueplans.ui.model.common.forest.Forest
 import com.leagueplans.ui.model.common.forest.Forest.Update
-import com.leagueplans.ui.model.plan.{Plan, Step}
-import com.leagueplans.ui.storage.model.{PlanExport, Rename, StepMappings, StepUpdates}
+import com.leagueplans.ui.model.plan.{Completion, Plan, Step}
+import com.leagueplans.ui.storage.model.{CompletionUpdate, PlanExport, Rename, StepMappings, StepUpdates}
 import com.leagueplans.ui.storage.opfs.PlanDirectory.*
 import com.leagueplans.uicommon.utils.airstream.EventStreamOps.andThen
 import com.leagueplans.uicommon.wrappers.opfs.FileSystemError.*
 import com.leagueplans.uicommon.wrappers.opfs.{DirectoryHandleLike, FileSystemError}
 import com.raquo.airstream.core.EventStream
+import org.scalajs.dom.console
 
 object PlanDirectory {
+  private val completionFileName = "completed-steps.bin"
   private val metadataFileName = "metadata.bin"
   private val parentChildMappingsFileName = "step-mappings.bin"
   private val settingsFileName = "settings.bin"
@@ -52,12 +56,42 @@ final class PlanDirectory[T : DirectoryHandleLike](underlying: T) {
   private def writeMappings(mappings: StepMappings): EventStream[Either[FileSystemError, ?]] =
     underlying.replaceFileContent(parentChildMappingsFileName, mappings)
 
+  /** Gives nothing if there's no file, as there isn't until a step is done, or if it's damaged */
+  private def readCompletion[C : Decoder](): EventStream[Either[FileSystemError, Option[C]]] =
+    underlying.read[C](completionFileName).map {
+      case Right(completion) => Right(Some(completion))
+      case Left(_: FileDoesNotExist) => Right(None)
+      case Left(error: (ParsingFailure | DecodingError)) =>
+        warnOfLostCompletion(error)
+        Right(None)
+      case Left(error) => Left(error)
+    }
+
+  /** Which steps are done never stops a plan from being opened or copied, whatever's wrong with the file */
+  private def readCompletionIfPossible[C : Decoder](): EventStream[Either[FileSystemError, Option[C]]] =
+    readCompletion[C]().map {
+      case Left(error) =>
+        warnOfLostCompletion(error)
+        Right(None)
+      case result => result
+    }
+
+  private def warnOfLostCompletion(error: FileSystemError): Unit =
+    console.warn(s"Couldn't read which steps are done, so none are: $error")
+
+  private def writeCompletion(completion: Completion): EventStream[Either[FileSystemError, ?]] =
+    underlying.replaceFileContent(completionFileName, completion)
+
   def create(metadata: PlanMetadata, plan: Plan): EventStream[Either[FileSystemError, ?]] = {
     writeMetadata(metadata)
       .andThen(_ => writeSettings(plan.settings))
       .andThen(_ => writeMappings(StepMappings(plan.steps.toChildren, plan.steps.roots)))
       .andThen(_ => acquireStepsDirectory())
       .andThen(_.write(plan.steps.nodes.values))
+      .andThen(_ =>
+        if (plan.completion == Completion.none) EventStream.fromValue(Right(()), emitOnce = true)
+        else writeCompletion(plan.completion)
+      )
   }
   
   /** @param includeDamaged whether files that can't be parsed are included, as the bytes they hold.
@@ -70,7 +104,9 @@ final class PlanDirectory[T : DirectoryHandleLike](underlying: T) {
         EncodedFile.read(underlying, parentChildMappingsFileName, includeDamaged).andThen(mappings =>
           acquireStepsDirectory()
             .andThen(_.fetch(includeDamaged))
-            .map(_.map(steps => PlanExport(metadata, settings, mappings, steps)))
+            .andThen(steps =>
+              readCompletionIfPossible[Encoding]().map(_.map(PlanExport(metadata, settings, mappings, steps, _)))
+            )
         )
       )
     )
@@ -90,19 +126,35 @@ final class PlanDirectory[T : DirectoryHandleLike](underlying: T) {
               onProgress(stepsRead, ids.size)
               steps.read(ids, () => { stepsRead += 1; onProgress(stepsRead, ids.size) })
             }
-            .map(_.map(steps =>
-              Plan(metadata.name, Forest.from(steps, mappings.toChildren, mappings.roots), settings)
-            ))
+            .andThen(steps =>
+              readCompletionIfPossible[Completion]().map(_.map(completion =>
+                Plan(
+                  metadata.name,
+                  Forest.from(steps, mappings.toChildren, mappings.roots),
+                  settings,
+                  completion.getOrElse(Completion.none)
+                )
+              ))
+            )
         )
       )
     )
   
   /** Rewriting the metadata records when the plan was changed */
-  def applyUpdate(update: StepUpdates | Plan.Settings | Rename): EventStream[Either[FileSystemError, ?]] =
+  def applyUpdate(update: StepUpdates | Plan.Settings | Rename | CompletionUpdate): EventStream[Either[FileSystemError, ?]] =
     update match {
       case StepUpdates(updates) => applyStepUpdates(updates).andThen(_ => touchMetadata())
       case settings: Plan.Settings => writeSettings(settings).andThen(_ => touchMetadata())
       case Rename(name) => writeMetadata(PlanMetadata(name))
+      case update: CompletionUpdate => applyCompletionUpdate(update)
+    }
+
+  private def applyCompletionUpdate(update: CompletionUpdate): EventStream[Either[FileSystemError, ?]] =
+    readCompletion[Completion]().andThen { saved =>
+      val before = saved.getOrElse(Completion.none)
+      val after = update.applyTo(before)
+      if (after == before) EventStream.fromValue(Right(()), emitOnce = true)
+      else writeCompletion(after)
     }
 
   private def touchMetadata(): EventStream[Either[FileSystemError, ?]] =
@@ -179,6 +231,7 @@ final class PlanDirectory[T : DirectoryHandleLike](underlying: T) {
       .removeDirectory(stepsDirectoryName)
       .andThen(_ => underlying.removeFile(parentChildMappingsFileName))
       .andThen(_ => underlying.removeFile(settingsFileName))
+      .andThen(_ => underlying.removeFile(completionFileName))
       .andThen(_ => underlying.removeFile(metadataFileName))
 
   private def acquireStepsDirectory(): EventStream[Either[FileSystemError, StepsDirectory[T]]] =

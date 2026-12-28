@@ -6,7 +6,7 @@ import com.leagueplans.ui.dom.planning.plan.history.PlanHistory
 import com.leagueplans.ui.dom.planning.plan.history.PlanHistory.Outcome
 import com.leagueplans.ui.model.common.forest.Forest
 import com.leagueplans.ui.model.common.forest.Forest.Update
-import com.leagueplans.ui.model.plan.{Duration, Plan, Repetitions, Step}
+import com.leagueplans.ui.model.plan.{Completion, Duration, Plan, Repetitions, Step}
 import com.leagueplans.ui.model.player.mode.Armageddon
 import com.leagueplans.ui.storage.model.StepUpdates
 import com.leagueplans.ui.storage.opfs.PlanDirectory
@@ -54,7 +54,7 @@ final class ForesterUndoIntegrationTest
   private final class Harness(using owner: Owner) {
     val external: ListBuffer[List[Update[Step.ID, Step]]] = ListBuffer.empty
     val history: PlanHistory = PlanHistory(
-      Plan("test", initial, Armageddon.settings),
+      Plan("test", initial, Armageddon.settings, Completion.none),
       Observer {
         case StepUpdates(updates) => external += updates
         case other => fail(s"Not a change to the steps: $other")
@@ -67,7 +67,7 @@ final class ForesterUndoIntegrationTest
 
     forester.signal.foreach(_ => ())
     directory
-      .create(PlanMetadata("test"), Plan("test", initial, Armageddon.settings))
+      .create(PlanMetadata("test"), Plan("test", initial, Armageddon.settings, Completion.none))
       .foreach(_ => ())
     forester
       .updates

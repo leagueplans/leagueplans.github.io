@@ -16,7 +16,7 @@ import scala.concurrent.duration.DurationInt
 
 /** Downloads the plan as a gzipped file, named after the plan as it is when the button is pressed. Any
   * damaged files are included as they are, as people share plans that won't open to get help, with a
-  * warning so that nobody takes the download for a working backup. */
+  * warning so that nobody takes the download for a working backup. Which steps are done is left out. */
 object DownloadButton {
   def apply(
     id: PlanID,
@@ -63,7 +63,7 @@ object DownloadButton {
         EventStream.fromValue(())
 
       case Right(plan) =>
-        PlanDownload(name, plan).map(_ => if (plan.isDamaged) warnOfDamage(id, name, toastPublisher))
+        PlanDownload(name, plan.withoutCompletion).map(_ => if (plan.isDamaged) warnOfDamage(id, name, toastPublisher))
     }
 
   // A damaged step that was left behind, and isn't in the plan, doesn't stop the download being

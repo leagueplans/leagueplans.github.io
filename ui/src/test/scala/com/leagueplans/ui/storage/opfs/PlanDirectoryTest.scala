@@ -1,11 +1,12 @@
 package com.leagueplans.ui.storage.opfs
 
-import com.leagueplans.planformat.PlanMetadata
+import com.leagueplans.codec.decoding.Decoder
+import com.leagueplans.planformat.{PlanMetadata, SchemaVersion}
 import com.leagueplans.ui.model.common.forest.{Forest, ForestInterpreter, ForestResolver}
 import com.leagueplans.ui.model.common.forest.Forest.Update
-import com.leagueplans.ui.model.plan.{Plan, Step}
+import com.leagueplans.ui.model.plan.{Completion, Plan, Step}
 import com.leagueplans.ui.model.player.mode.Armageddon
-import com.leagueplans.ui.storage.model.{Rename, StepMappings, StepUpdates}
+import com.leagueplans.ui.storage.model.{CompletionUpdate, Rename, StepMappings, StepUpdates}
 import com.leagueplans.uicommon.wrappers.opfs.MockDirectoryHandle
 import com.raquo.airstream.core.EventStream
 import com.raquo.airstream.ownership.ManualOwner
@@ -14,6 +15,7 @@ import org.scalatest.matchers.should.Matchers
 import org.scalatest.{EitherValues, OptionValues}
 
 import scala.collection.mutable
+import scala.scalajs.js.Date
 import scala.util.Using
 
 final class PlanDirectoryTest extends AnyFreeSpec with Matchers with EitherValues with OptionValues {
@@ -24,7 +26,8 @@ final class PlanDirectoryTest extends AnyFreeSpec with Matchers with EitherValue
   private val plan = Plan(
     "Original",
     Forest.from(steps.map(step => step.id -> step).toMap, Map.empty, steps.map(_.id)),
-    Armageddon.settings
+    Armageddon.settings,
+    Completion.none
   )
 
   /** The mock file system completes every operation as soon as it's asked to */
@@ -87,6 +90,74 @@ final class PlanDirectoryTest extends AnyFreeSpec with Matchers with EitherValue
           StepMappings(plan.steps.toChildren + (id1 -> List(missing)), plan.steps.roots)
         )
         run(asSubstep.readPlan((_, _) => ())) shouldBe a[Left[?, ?]]
+      }
+    }
+
+    "which steps are done" - {
+      val fileName = "completed-steps.bin"
+      val deleted = Step.ID.fromString("deleted")
+
+      def create(completion: Completion): (MockDirectoryHandle, PlanDirectory[MockDirectoryHandle]) = {
+        val underlying = new MockDirectoryHandle
+        val directory = PlanDirectory(underlying)
+        run(directory.create(PlanMetadata(plan.name, new Date(0), SchemaVersion.values.last), plan.copy(completion = completion))).value
+        (underlying, directory)
+      }
+
+      def files(underlying: MockDirectoryHandle): List[String] =
+        run(underlying.listFiles()).value
+
+      def read(directory: PlanDirectory[MockDirectoryHandle]): Plan =
+        run(directory.readPlan((_, _) => ())).value
+
+      "has no file until a step is done" in {
+        val (underlying, directory) = create(Completion.none)
+        read(directory) shouldEqual plan
+        run(directory.fetch(includeDamaged = false)).value.completion shouldBe None
+        run(directory.applyUpdate(CompletionUpdate(ticked = Set.empty, unticked = Set(id1)))).value
+        files(underlying) should not contain fileName
+
+        run(directory.applyUpdate(CompletionUpdate(ticked = Set(id1), unticked = Set.empty))).value
+        files(underlying) should contain(fileName)
+        read(directory).completion shouldEqual Completion(Set(id1))
+      }
+
+      "is saved with a new plan, and exported with it" in {
+        val completion = Completion(Set(id1, id2))
+        val (_, directory) = create(completion)
+        read(directory).completion shouldEqual completion
+        val exported = run(directory.fetch(includeDamaged = true)).value.completion
+        Decoder.decode[Completion](exported.value).value shouldEqual completion
+      }
+
+      "changes only by what an update adds and removes, and doesn't count as an edit to the plan" in {
+        val (_, directory) = create(Completion(Set(id1, id2)))
+        run(directory.applyUpdate(CompletionUpdate(ticked = Set(id3), unticked = Set(id1)))).value
+        read(directory).completion shouldEqual Completion(Set(id2, id3))
+        run(directory.applyUpdate(CompletionUpdate(ticked = Set.empty, unticked = Set(id2, id3)))).value
+        read(directory).completion shouldEqual Completion.none
+        run(directory.readMetadata()).value.timestamp.getTime() shouldEqual 0
+      }
+
+      "keeps a step that's been deleted, as undoing that brings it back" in {
+        val (_, directory) = create(Completion(Set(id1, deleted)))
+        run(directory.applyUpdate(StepUpdates(List(Update.RemoveNode(id1))))).value
+        read(directory).completion shouldEqual Completion(Set(id1, deleted))
+      }
+
+      "is empty if the file is damaged, without stopping the plan from opening or being exported" in {
+        val (underlying, directory) = create(Completion(Set(id1)))
+        run(underlying.replaceFileContent(fileName, "Not a completion")).value
+        read(directory) shouldEqual plan
+        run(directory.fetch(includeDamaged = false)) shouldBe a[Right[?, ?]]
+        run(directory.applyUpdate(CompletionUpdate(ticked = Set(id2), unticked = Set.empty))).value
+        read(directory).completion shouldEqual Completion(Set(id2))
+      }
+
+      "is deleted with the plan" in {
+        val (underlying, directory) = create(Completion(Set(id1)))
+        run(directory.deleteContents()).value
+        files(underlying) shouldBe empty
       }
     }
 

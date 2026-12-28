@@ -4,10 +4,11 @@ import com.leagueplans.codec.Encoding
 import com.leagueplans.codec.decoding.{Decoder, DecodingFailure}
 import com.leagueplans.planformat.PlanMetadata
 import com.leagueplans.ui.model.common.forest.Forest
-import com.leagueplans.ui.model.plan.{Plan, Step, StepDetails}
+import com.leagueplans.ui.model.plan.{Completion, Plan, Step, StepDetails}
 import com.leagueplans.ui.storage.migrations.{MigrationError, Migrator}
 import com.leagueplans.ui.storage.model.{PlanExport, StepMappings}
 import com.raquo.airstream.core.EventStream
+import org.scalajs.dom.console
 
 object ExportedPlanDecoder {
   /** Faults in the plan's structure are reconciled, so that users aren't locked out of their plans.
@@ -27,8 +28,22 @@ object ExportedPlanDecoder {
         _ <- mappings.toChildren.keysIterator.find(!steps.contains(_))
           .toLeft(()).left.map(id => DecodingFailure(s"Invalid plan structure: Step $id is missing"))
         settings <- Decoder.decode[Plan.Settings](data.settings)
-      } yield (metadata, Plan(metadata.name, Forest.from(steps, mappings.toChildren, mappings.roots), settings))
+      } yield {
+        val completion = decodeCompletion(data.completion, steps.keySet)
+        (metadata, Plan(metadata.name, Forest.from(steps, mappings.toChildren, mappings.roots), settings, completion))
+      }
     )
+
+  /** Which steps are done is never worth refusing a plan for. A new plan has nothing to undo, so ticks for
+    * steps that aren't in it are left behind. */
+  private def decodeCompletion(encoding: Option[Encoding], steps: Set[Step.ID]): Completion =
+    encoding.map(Decoder.decode[Completion](_)) match {
+      case Some(Right(completion)) => Completion(completion.ticked.intersect(steps))
+      case Some(Left(failure)) =>
+        console.warn(s"Couldn't decode which steps are done, so none are: ${failure.getMessage}")
+        Completion.none
+      case None => Completion.none
+    }
 
   private def decodeSteps(
     encodedSteps: Map[Step.ID, Encoding]

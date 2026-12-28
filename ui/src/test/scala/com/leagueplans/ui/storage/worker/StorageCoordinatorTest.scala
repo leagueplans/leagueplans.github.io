@@ -7,7 +7,7 @@ import com.leagueplans.codec.parsing.ParsingFailure
 import com.leagueplans.planformat.{PlanMetadata, SchemaVersion}
 import com.leagueplans.ui.model.common.forest.Forest.Update
 import com.leagueplans.ui.model.common.forest.{Forest, ForestResolver}
-import com.leagueplans.ui.model.plan.{Plan, Step, StepDetails}
+import com.leagueplans.ui.model.plan.{Completion, Plan, Step, StepDetails}
 import com.leagueplans.ui.model.player.mode.Armageddon
 import com.leagueplans.ui.storage.ExportedPlanDecoder
 import com.leagueplans.ui.storage.model.errors.{FileSystemError, SubscriptionError, UpdateError}
@@ -114,7 +114,8 @@ final class StorageCoordinatorTest extends AsyncFreeSpec with Matchers with Insp
   private val plan = Plan(
     "Plan",
     Forest.from(Map(parent.id -> parent, child.id -> child), Map(parent.id -> List(child.id)), List(parent.id)),
-    Armageddon.settings
+    Armageddon.settings,
+    Completion.none
   )
 
   private def create(files: FakeFileSystem): Future[PlanID] =

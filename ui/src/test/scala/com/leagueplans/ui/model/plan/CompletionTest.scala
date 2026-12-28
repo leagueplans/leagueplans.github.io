@@ -1,17 +1,18 @@
 package com.leagueplans.ui.model.plan
 
+import com.leagueplans.codec.codecs.CodecSpec
+import com.leagueplans.codec.decoding.Decoder
+import com.leagueplans.codec.encoding.Encoder
 import com.leagueplans.ui.model.common.forest.Forest
 import com.leagueplans.ui.model.common.forest.Forest.Update
 import com.leagueplans.ui.model.common.forest.ForestResolver
 import com.leagueplans.ui.model.plan.StopCondition.Comparison
 import org.scalacheck.Gen
-import org.scalatest.freespec.AnyFreeSpec
-import org.scalatest.matchers.should.Matchers
 import org.scalatestplus.scalacheck.ScalaCheckDrivenPropertyChecks
 
 import scala.language.implicitConversions
 
-final class CompletionTest extends AnyFreeSpec with Matchers with ScalaCheckDrivenPropertyChecks {
+final class CompletionTest extends CodecSpec with ScalaCheckDrivenPropertyChecks {
   override implicit val generatorDrivenConfig: PropertyCheckConfiguration =
     PropertyCheckConfiguration(minSuccessful = 500)
 
@@ -51,6 +52,16 @@ final class CompletionTest extends AnyFreeSpec with Matchers with ScalaCheckDriv
   private def ticked(steps: String*): Completion = Completion(ids(steps*))
 
   "Completion" - {
+    "encoding values to and decoding values from an expected encoding" - {
+      "with no steps ticked" in testRoundTripSerialisation(Completion.none, Decoder.decodeMessage, Array.empty[Byte])
+
+      "with a step ticked" in testRoundTripSerialisation(
+        Completion(ids("id")),
+        Decoder.decodeMessage,
+        Array[Byte](0b11, 0b10) ++ Encoder.encode(Step.ID.fromString("id")).getBytes
+      )
+    }
+
     "the steps that can be ticked" - {
       def tickable(forest: Forest[Step.ID, Step]): Set[Step.ID] =
         forest.nodes.keySet.filter(Completion.isTickable(_, forest))

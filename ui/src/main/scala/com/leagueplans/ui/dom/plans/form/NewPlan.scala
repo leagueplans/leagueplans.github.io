@@ -3,7 +3,7 @@ package com.leagueplans.ui.dom.plans.form
 import com.leagueplans.planformat.PlanMetadata
 import com.leagueplans.ui.dom.plans.PlanManager
 import com.leagueplans.ui.model.common.forest.Forest
-import com.leagueplans.ui.model.plan.{Plan, Step}
+import com.leagueplans.ui.model.plan.{Completion, Plan, Step}
 import com.leagueplans.ui.model.player.mode.Mode
 import com.leagueplans.ui.storage.model.errors.FileSystemError
 import com.leagueplans.ui.storage.model.PlanID
@@ -23,6 +23,7 @@ object NewPlan {
         parentsToChildren = Map.empty,
         roots = List.empty
       ),
-      Plan.Settings.Deferred(mode)
+      Plan.Settings.Deferred(mode),
+      Completion.none
     )
 }

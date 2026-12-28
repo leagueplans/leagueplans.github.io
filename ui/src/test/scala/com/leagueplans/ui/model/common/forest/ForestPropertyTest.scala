@@ -5,7 +5,7 @@ import com.leagueplans.ui.dom.planning.forest.ForestUpdateConsumer
 import com.leagueplans.ui.dom.planning.forest.ForestUpdateConsumer.LazyNode
 import com.leagueplans.ui.model.common.forest.Forest.Update
 import com.leagueplans.ui.model.common.forest.ForestPropertyTest.*
-import com.leagueplans.ui.model.plan.{Duration, Plan, Repetitions, Step, StepDetails}
+import com.leagueplans.ui.model.plan.{Completion, Duration, Plan, Repetitions, Step, StepDetails}
 import com.leagueplans.ui.model.player.mode.Armageddon
 import com.leagueplans.ui.storage.model.StepUpdates
 import com.leagueplans.ui.storage.opfs.PlanDirectory
@@ -266,7 +266,7 @@ private[ui] object ForestPropertyTest {
     Using(new ManualOwner)(owner =>
       given ManualOwner = owner
       directory
-        .create(PlanMetadata("test"), Plan("test", Forest.empty, Armageddon.settings))
+        .create(PlanMetadata("test"), Plan("test", Forest.empty, Armageddon.settings, Completion.none))
         .foreach(_ => ())
       EventStream
         .fromSeq(batches.map(StepUpdates(_)))

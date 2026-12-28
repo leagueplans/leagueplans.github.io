@@ -16,12 +16,18 @@ object PlanExport {
     Decoder[PlanExport].limitedToDepth(500)
 }
 
+/** @param completion which steps are done, if any have been. Files from before it was saved don't have it. */
 final case class PlanExport(
   metadata: Encoding,
   settings: Encoding,
   mappings: Encoding,
-  steps: Map[Step.ID, Encoding]
+  steps: Map[Step.ID, Encoding],
+  completion: Option[Encoding] = None
 ) {
+  /** For plans that are handed to other people, as which steps are done is only about one playthrough */
+  def withoutCompletion: PlanExport =
+    copy(completion = None)
+
   /** Whether any of the plan's files couldn't be parsed, and so is only here as the bytes it holds */
   def isDamaged: Boolean =
     (List(metadata, settings, mappings) ++ steps.values).exists {

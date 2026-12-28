@@ -3,7 +3,7 @@ package com.leagueplans.ui.dom.planning.plan.history
 import com.leagueplans.ui.dom.planning.forest.Forester
 import com.leagueplans.ui.dom.planning.plan.history.PlanHistory.{Change, Outcome}
 import com.leagueplans.ui.model.common.forest.Forest
-import com.leagueplans.ui.model.plan.{Plan, Step}
+import com.leagueplans.ui.model.plan.{Completion, Plan, Step}
 import com.leagueplans.ui.model.player.mode.{Armageddon, GridMaster, MainGame, Mode}
 import com.leagueplans.ui.storage.model.{Rename, StepUpdates}
 import com.raquo.airstream.core.{Observer, Transaction}
@@ -17,7 +17,7 @@ import scala.util.Using
 final class PlanHistoryTest extends AnyFreeSpec with Matchers {
   private val parent = Step("parent")
   private val child = Step("child")
-  private val plan = Plan("Plan", Forest.empty, mode(MainGame))
+  private val plan = Plan("Plan", Forest.empty, mode(MainGame), Completion.none)
 
   private def mode(mode: Mode): Plan.Settings =
     Plan.Settings.Deferred(mode)
@@ -30,7 +30,7 @@ final class PlanHistoryTest extends AnyFreeSpec with Matchers {
     history.forester.signal.foreach(_ => ())
     history.outcomes.foreach(outcome => outcomes :+= outcome)
 
-    def now: Plan = Plan(history.name.now(), history.forester.signal.now(), history.settings.now())
+    def now: Plan = Plan(history.name.now(), history.forester.signal.now(), history.settings.now(), Completion.none)
   }
 
   private def withPage(f: Page => Assertion): Assertion =

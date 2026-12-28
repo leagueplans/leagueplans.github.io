@@ -73,12 +73,15 @@ final class PlanTest extends CodecSpec {
         roots = List(step.id)
       )
 
+      val completion = Completion(Set(step.id))
+
       testRoundTripSerialisation(
-        Plan(name, forest, deferredSettings),
+        Plan(name, forest, deferredSettings, completion),
         Decoder.decodeMessage,
         Array[Byte](0b11, 0b11000) ++ Encoder.encode(name).getBytes ++
           Array[Byte](0b1100, 0b1100001) ++ Encoder.encode(forest).getBytes ++
-          Array[Byte](0b10100, 0b1111) ++ Encoder.encode[Plan.Settings](deferredSettings).getBytes
+          Array[Byte](0b10100, 0b1111) ++ Encoder.encode[Plan.Settings](deferredSettings).getBytes ++
+          Array[Byte](0b11100, 0b100) ++ Encoder.encode(completion).getBytes
       )
     }
   }
