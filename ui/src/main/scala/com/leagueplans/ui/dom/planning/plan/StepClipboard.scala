@@ -10,6 +10,8 @@ import com.leagueplans.uicommon.dom.ToastHub
 import com.leagueplans.uicommon.utils.dom.DOMException
 import com.leagueplans.uicommon.wrappers.Clipboard
 
+import org.scalajs.dom.console
+
 import scala.concurrent.duration.DurationInt
 import scala.scalajs.js
 
@@ -47,9 +49,17 @@ final class StepClipboard(
   /** Adds the steps on the clipboard as the last substeps of the parent */
   def paste(parent: Step.ID): js.Promise[Unit] =
     js.async(
-      try js.await(clipboard.read()).foreach((operation, forest, source) => handlePaste(parent, forest, operation, source))
+      try js.await(clipboard.read()).foreach {
+        case Right((operation, forest, source)) => handlePaste(parent, forest, operation, source)
+        case Left(error) =>
+          console.warn("Failed to read the step on the clipboard", error)
+          reportFailure(
+            "Couldn't paste the step",
+            "It was copied from another version of the site. Reload every tab, then copy it again."
+          )
+      }
       catch { case DOMException.NotAllowed(_) =>
-        reportRefusal("Couldn't paste the step", "The browser didn't allow it. Let this site use the clipboard, then try again.")
+        reportFailure("Couldn't paste the step", "The browser didn't allow it. Let this site use the clipboard, then try again.")
       }
     )
 
@@ -57,11 +67,11 @@ final class StepClipboard(
     js.async(
       try js.await(clipboard.write((operation, forester.signal.now().subtree(step), planID)))
       catch { case DOMException.NotAllowed(_) =>
-        reportRefusal("Couldn't copy to the clipboard", "The browser didn't allow it. Try again after clicking on the page.")
+        reportFailure("Couldn't copy to the clipboard", "The browser didn't allow it. Try again after clicking on the page.")
       }
     )
 
-  private def reportRefusal(title: String, detail: String): Unit =
+  private def reportFailure(title: String, detail: String): Unit =
     toastPublisher.publish(ToastHub.Type.Error, 6.seconds, title, Some(detail))
 
   private def handlePaste(

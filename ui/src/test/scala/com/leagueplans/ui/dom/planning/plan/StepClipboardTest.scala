@@ -101,13 +101,16 @@ final class StepClipboardTest extends AsyncFreeSpec with Matchers with BeforeAnd
   private def clipboardHolding(step: Step): Clipboard[StepClipboard.Contents] = {
     val contents: StepClipboard.Contents = (Clipboard.Operation.Copy, forest(step), PlanID.generate())
     val blob = new dom.Blob(js.Array(Encoder.encode(contents).getBytes.toTypedArray))
+    new Clipboard(browserClipboardHolding(blob), "step", Decoder.decodeMessage)
+  }
+
+  private def browserClipboardHolding(blob: dom.Blob): dom.Clipboard = {
     val item = js.Dynamic.literal(
       getType = (_ => js.Promise.resolve(blob)): js.Function1[String, js.Promise[dom.Blob]]
     )
-    val browserClipboard = js.Dynamic.literal(
+    js.Dynamic.literal(
       read = (() => js.Promise.resolve(js.Array(item))): js.Function0[js.Promise[js.Array[js.Object & js.Dynamic]]]
-    )
-    new Clipboard(browserClipboard.asInstanceOf[dom.Clipboard], "step", Decoder.decodeMessage)
+    ).asInstanceOf[dom.Clipboard]
   }
 
   "StepClipboard" - {
@@ -152,6 +155,11 @@ final class StepClipboardTest extends AsyncFreeSpec with Matchers with BeforeAnd
     // Chrome fails like this when the clipboard is empty
     "says nothing when there's nothing to paste" in {
       resultOf(failingClipboard("DataError"))(_.paste(chop.id)).map(_ shouldEqual (unchanged, List.empty))
+    }
+
+    "says so when a step was copied by a version of the site that this one can't read" in {
+      resultOf(browserClipboardHolding(new dom.Blob(js.Array(Array[Byte](127, 1).toTypedArray))))(_.paste(chop.id))
+        .map(_ shouldEqual (unchanged, List("Couldn't paste the step")))
     }
 
     "replaces merged items in what it pastes, which may be from a tab with older data" in {
