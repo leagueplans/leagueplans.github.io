@@ -42,6 +42,7 @@ private object ProjectionWorker {
       val maybeCache = try js.await(Cache.load()) catch {
         case error: Throwable =>
           console.error("Failed to load cache", error)
+          tellPage(error)
           break()
       }
 
@@ -49,9 +50,15 @@ private object ProjectionWorker {
         case Right(cache) => cache
         case Left((resource, error)) =>
           console.error(s"Failed to load cache ($resource)", error)
+          tellPage(error)
           break()
       }
     }
+
+  /** Gives the page an error event for this worker, so that it knows not to use it. The page isn't
+    * told of errors inside promises, so this throws from outside them. */
+  private def tellPage(error: Throwable): Unit =
+    js.timers.setTimeout(0)(throw error): Unit
 
   private final case class State(
     forest: Forest[Step.ID, Step],
