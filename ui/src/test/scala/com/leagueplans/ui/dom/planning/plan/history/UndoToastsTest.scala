@@ -23,9 +23,10 @@ final class UndoToastsTest extends AnyFreeSpec with Matchers {
     val bus = EventBus[ToastHub.Toast]()
     var toasts = List.empty[ToastHub.Toast]
     bus.events.foreach(toast => toasts :+= toast)(using owner)
-    val forester = Forester(Forest.from(Map(step.id -> step), Map.empty, List(step.id)), Observer.empty)
+    val history = PlanHistory(Forest.from(Map(step.id -> step), Map.empty, List(step.id)), Observer.empty)
+    val forester = history.forester
     forester.signal.foreach(_ => ())(using owner)
-    val undoToasts = UndoToasts(forester, ToastHub.Publisher(bus.writer))
+    val undoToasts = UndoToasts(history, ToastHub.Publisher(bus.writer))
 
     edits.zipWithIndex.foreach((edit, i) => undoToasts.report(s"Change ${i + 1}")(edit(forester)))
     (toasts, forester)

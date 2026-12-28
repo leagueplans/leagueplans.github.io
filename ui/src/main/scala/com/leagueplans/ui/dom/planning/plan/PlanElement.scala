@@ -3,8 +3,7 @@ package com.leagueplans.ui.dom.planning.plan
 import com.leagueplans.ui.dom.planning.{PlanningTips, StepEditor}
 import com.leagueplans.ui.dom.planning.details.{EditRequest, RowSelection}
 import com.leagueplans.ui.dom.planning.drag.DragSession
-import com.leagueplans.ui.dom.planning.forest.Forester
-import com.leagueplans.ui.dom.planning.plan.history.{UndoController, UndoToasts}
+import com.leagueplans.ui.dom.planning.plan.history.{PlanHistory, UndoController, UndoToasts}
 import com.leagueplans.ui.model.plan.Step
 import com.leagueplans.ui.model.player.FocusContext
 import com.leagueplans.ui.model.player.item.RetiredItems
@@ -32,7 +31,7 @@ object PlanElement {
     hotkeysEnabled: Signal[Boolean],
     tips: PlanningTips,
     planHasEffects: Signal[Boolean],
-    forester: Forester[Step.ID, Step],
+    history: PlanHistory,
     focusContext: FocusContext,
     focusController: FocusController,
     collapsedSteps: CollapsedSteps,
@@ -53,11 +52,12 @@ object PlanElement {
     modal: Modal,
     toastPublisher: ToastHub.Publisher
   ): L.Div = {
+    val forester = history.forester
     val newStepDraft = NewStepDraft(forester)
-    val stepDeleter = StepDeleter(forester, focusController, UndoToasts(forester, toastPublisher))
+    val stepDeleter = StepDeleter(forester, focusController, UndoToasts(history, toastPublisher))
     val stepClipboard = StepClipboard(planID, forester, retiredItems, toastPublisher)
     val stepMover = StepMover(forester)
-    val undoController = UndoController(forester, focusController, toastPublisher)
+    val undoController = UndoController(history, focusController, toastPublisher)
 
     L.div(
       L.cls(Styles.plan),

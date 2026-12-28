@@ -2,7 +2,7 @@ package com.leagueplans.ui.dom.planning.plan.history
 
 import com.leagueplans.common.model.Skill
 import com.leagueplans.ui.model.common.forest.Forest.Update
-import com.leagueplans.ui.model.common.forest.{Forest, ForestHistory, ForestInterpreter, ForestResolver, Touched}
+import com.leagueplans.ui.model.common.forest.{Forest, ForestChange, ForestInterpreter, ForestResolver, Touched}
 import com.leagueplans.ui.model.plan.Effect.GainExp
 import com.leagueplans.ui.model.plan.{Duration, EffectList, Repetitions, Requirement, Step, WorldPoint}
 import com.leagueplans.ui.model.player.skill.{Exp, Level}
@@ -29,9 +29,7 @@ final class StepChangeLabelTest extends AnyFreeSpec with Matchers {
   private def label(change: ForestInterpreter[Step.ID, Step] => List[Update[Step.ID, Step]]): String = {
     val updates = change(ForestInterpreter(initial))
     val updated = ForestResolver.resolve(initial, updates)
-    val history = ForestHistory.empty[Step.ID, Step](maxEntries = 1, maxWeight = Int.MaxValue)
-      .record(initial, updated, Touched.from(updates))
-    StepChangeLabel.describe(history.undoStack.head)
+    StepChangeLabel.describe(ForestChange.between(initial, updated, Touched.from(updates)).get)
   }
 
   private def edit(f: Step => Step): String =

@@ -1,15 +1,15 @@
 package com.leagueplans.ui.dom.planning.plan.history
 
-import com.leagueplans.ui.model.common.forest.ForestHistory.Entry
+import com.leagueplans.ui.model.common.forest.ForestChange
 import com.leagueplans.ui.model.plan.Step
 
 /** Describes a change to a plan's steps, for example "Delete 12 steps" */
 object StepChangeLabel {
   private val maxDescriptionLength = 30
 
-  def describe(entry: Entry[Step.ID, Step]): String = {
-    val states = entry.touched.nodes.toList.map(id =>
-      (entry.before.nodes.get(id).flatten, entry.after.nodes.get(id).flatten)
+  def describe(change: ForestChange[Step.ID, Step]): String = {
+    val states = change.touched.nodes.toList.map(id =>
+      (change.before.nodes.get(id).flatten, change.after.nodes.get(id).flatten)
     )
     val removed = states.count((before, after) => before.nonEmpty && after.isEmpty)
     val added = states.count((before, after) => before.isEmpty && after.nonEmpty)
