@@ -143,6 +143,23 @@ final class PublisherTest extends AnyFreeSpec with Matchers {
           TileIndexFile.read(output.resolve("unmapped")) shouldBe List(TileKey(1, 2, 1, -1))
           Files.readString(output.resolve(GameMaps.fileName)) shouldBe """{"maps":[],"links":[]}"""
         }
+
+      "finishes a publish that stopped after moving a game map's tiles but before its index" in
+        TempDirectory("publish") { root =>
+          val (render, output) = directories(root)
+          tile(render, "maps/3/0/2/1_-1.png", colour = 0xFF112233)
+          tile(output, "maps/3/0/2/2_-1.png", colour = 0xFF112233)
+          tile(output, "maps/5/0/2/1_-1.png", colour = 0xFF112233)
+          List(render, output, render.resolve("maps/3"), output.resolve("maps/3"), output.resolve("maps/5")).foreach(TileIndexFile.write)
+          Files.writeString(render.resolve(Place.fileName), "[]")
+          tile(output, "maps/3/0/2/1_-1.png", colour = 0xFF112233)
+          List("maps/3/0/2/2_-1.png", "maps/5/0/2/1_-1.png").foreach(path => Files.delete(output.resolve(path)))
+
+          Publisher.publish(render, output, Publisher.compare(render, output))
+
+          Files.readString(output.resolve("maps/3/" + TileIndex.fileName)) shouldBe """{"tiles":{"0/2":["1_-1"]}}"""
+          Files.exists(output.resolve("maps/5")) shouldBe false
+        }
     }
 
     "Changes" - {
