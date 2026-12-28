@@ -78,6 +78,8 @@ object PlanningPage {
     val planHasEffects =
       forester.signal.map(_.nodes.valuesIterator.exists(_.directEffects.underlying.nonEmpty)).distinct
 
+    val currentPlan = Signal.combine(openPlan.name, forester.signal, settings).map(Plan(_, _, _))
+
     val planElement =
       PlanElement(
         hotkeysEnabled,
@@ -230,7 +232,7 @@ object PlanningPage {
       // The plan's storage is closed once another plan's picked, which isn't a problem to report
       L.child.maybe <-- Signal.combine(storageStatus, siteUpdated, locked).map((status, siteUpdated, locked) =>
         if (locked) None else PageBanner.reasonFor(status, siteUpdated)
-      ).distinct.map(_.map(PageBanner(_).amend(L.cls(Styles.banner)))),
+      ).distinct.map(_.map(PageBanner(_, currentPlan).amend(L.cls(Styles.banner)))),
       visualiser.amend(L.cls(Styles.state)),
       planElement.amend(
         L.cls(Styles.plan),
