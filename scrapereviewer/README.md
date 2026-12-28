@@ -11,7 +11,7 @@ You need Chrome or Edge, as other browsers can't let a page open a folder.
 From the repository's root, after `npm install`, in two terminals:
 
 ```bash
-sbt ~scrapereviewer/fastLinkJS
+sbt "~scrapereviewer/fastLinkJS"
 ```
 
 ```bash

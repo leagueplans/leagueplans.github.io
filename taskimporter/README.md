@@ -9,7 +9,7 @@ It's a tool for whoever maintains the app's data. It's never deployed, and chang
 From the repository's root, after `npm install`, in two terminals:
 
 ```bash
-sbt ~taskimporter/fastLinkJS
+sbt "~taskimporter/fastLinkJS"
 ```
 
 ```bash
