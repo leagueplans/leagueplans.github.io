@@ -21,9 +21,13 @@ object OnLeave {
       L.documentEvents(_.onMouseDown.useCapture).filter(_.button == 0) --> (_ => timing.press()),
       L.documentEvents(_.onClick.useCapture) --> (_ => timing.finish()),
       L.documentEvents(_.onMouseUp.useCapture) --> (_ => timing.release()),
-      // The browser can say nothing about the button being let go after a drag, or once it has opened a
-      // menu, as Ctrl + click does on a Mac
-      L.documentEvents(_.onDragStart.useCapture) --> (_ => timing.release()),
+      // There's no click after a drag. Acting can replace what's being dragged, so it has to come before
+      // anything hears that the drag has started, or that would never hear of its end.
+      L.documentEvents(_.onDragStart.useCapture) --> (_ => timing.finish()),
+      // A key pressed with the button held down can change what the text would be saved to
+      L.documentEvents(_.onKeyDown.useCapture) --> (_ => timing.finish()),
+      // The browser can say nothing about the button being let go once it has opened a menu, as
+      // Ctrl + click does on a Mac
       L.documentEvents(_.onContextMenu.useCapture) --> (_ => timing.release()),
       L.onBlur --> (_ => timing.leave()),
       L.onUnmountCallback(_ => timing.finish())
