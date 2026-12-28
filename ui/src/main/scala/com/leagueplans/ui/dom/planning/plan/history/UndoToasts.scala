@@ -12,6 +12,9 @@ import scala.scalajs.js
 object UndoToasts {
   /** How long toasts for small changes, such as moving items, stay up */
   val brief: FiniteDuration = 4.seconds
+
+  /** Shared by the toasts about changes to the plan, so that each replaces the last */
+  private[history] val key: String = "plan-history"
 }
 
 /** Reports a change to the plan in a toast with an Undo button. The button only undoes the
@@ -40,7 +43,7 @@ final class UndoToasts(forester: Forester[Step.ID, Step], toastPublisher: ToastH
         detail,
         action = Some(ToastHub.Action("Undo", () => undo(entry, change))),
         // Undoing reports in a toast with the same key, which replaces this one
-        key = Some("plan-history")
+        key = Some(UndoToasts.key)
       )
     }: Unit
 

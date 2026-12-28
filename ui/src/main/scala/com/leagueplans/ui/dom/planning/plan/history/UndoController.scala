@@ -7,7 +7,7 @@ import com.leagueplans.ui.model.common.forest.ForestHistory.Entry
 import com.leagueplans.ui.model.plan.Step
 import com.leagueplans.uicommon.dom.ToastHub
 import com.raquo.airstream.core.Signal
-import com.raquo.laminar.api.{L, enrichSource}
+import com.raquo.laminar.api.{L, enrichSource, seqToModifier}
 
 import scala.concurrent.duration.DurationInt
 import scala.scalajs.js
@@ -36,14 +36,18 @@ final class UndoController(
 
   /** Mount this on the planning page */
   val modifier: L.Modifier[L.Element] =
-    forester.historyOutcomes --> { outcome =>
-      outcome match {
-        case HistoryOutcome.Undone(entry) => refocus(entry); reportApplied(outcome)
-        case HistoryOutcome.Redone(entry) => refocus(entry); reportApplied(outcome)
-        case HistoryOutcome.UndoConflict(entry) => reportConflict("undo", entry)
-        case HistoryOutcome.RedoConflict(entry) => reportConflict("redo", entry)
-      }
-    }
+    List(
+      forester.historyOutcomes --> { outcome =>
+        outcome match {
+          case HistoryOutcome.Undone(entry) => refocus(entry); reportApplied(outcome)
+          case HistoryOutcome.Redone(entry) => refocus(entry); reportApplied(outcome)
+          case HistoryOutcome.UndoConflict(entry) => reportConflict("undo", entry)
+          case HistoryOutcome.RedoConflict(entry) => reportConflict("redo", entry)
+        }
+      },
+      // Once the plan is closed, an Undo button left on screen would do nothing
+      L.onUnmountCallback(_ => toastPublisher.dismiss(UndoToasts.key))
+    )
 
   private def refocus(entry: Entry[Step.ID, Step]): Unit =
     focusController.update((focus, forest) => UndoFocus.target(entry, forest, focus))
@@ -52,7 +56,7 @@ final class UndoController(
     val now = js.Date.now()
     burst = if (now - lastReported < burstGapMillis) burst :+ outcome else List(outcome)
     lastReported = now
-    toastPublisher.publish(ToastHub.Type.Info, 4.seconds, describe(burst), key = Some("plan-history"))
+    toastPublisher.publish(ToastHub.Type.Info, 4.seconds, describe(burst), key = Some(UndoToasts.key))
   }
 
   private def describe(outcomes: List[HistoryOutcome[Step.ID, Step]]): String =
