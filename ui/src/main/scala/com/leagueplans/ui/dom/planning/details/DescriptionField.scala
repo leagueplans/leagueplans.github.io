@@ -2,10 +2,12 @@ package com.leagueplans.ui.dom.planning.details
 
 import com.leagueplans.ui.dom.planning.forest.Forester
 import com.leagueplans.ui.model.plan.Step
+import com.leagueplans.uicommon.dom.OnLeave
 import com.leagueplans.uicommon.dom.form.IgnoreHeldKey
 import com.leagueplans.uicommon.utils.dom.InputMethod
 import com.leagueplans.uicommon.utils.laminar.LaminarOps.withResizeObserver
 import com.raquo.airstream.core.{EventStream, Signal}
+import com.raquo.airstream.eventbus.EventBus
 import com.raquo.laminar.api.{L, enrichSource, eventPropToProcessor, seqToModifier}
 import org.scalajs.dom.{HTMLTextAreaElement, KeyValue, ResizeObserverBoxOption, ResizeObserverOptions, window}
 
@@ -23,6 +25,7 @@ object DescriptionField {
     focusRequests: EventStream[Unit],
     takeWaitingRequest: () => Boolean
   ): L.TextArea = {
+    val saves = EventBus[Unit]()
     val description = stepSignal.map(_.description).distinct
     var fittedWidth = 0.0
 
@@ -61,7 +64,8 @@ object DescriptionField {
               case _ => ()
             }
           },
-          L.onBlur.compose(_.withCurrentValueOf(stepSignal)) --> { (_, step) =>
+          OnLeave(() => saves.emit(())),
+          saves.events.sample(stepSignal) --> { step =>
             val updated = ctx.ref.value.trim
             if (updated.nonEmpty && updated != step.description)
               forester.update(step.id, _.deepCopy(description = updated))

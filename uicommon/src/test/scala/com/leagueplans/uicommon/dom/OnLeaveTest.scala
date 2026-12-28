@@ -11,7 +11,7 @@ final class OnLeaveTest extends AnyFreeSpec with Matchers {
   private final class Page {
     val done: mutable.ListBuffer[String] = mutable.ListBuffer.empty
     private val later = mutable.ListBuffer.empty[() => Unit]
-    val timing: Timing = Timing(() => done += "saved", later += _)
+    val timing: Timing = Timing(() => done += "saved", withoutMouse = () => done += "left", later += _)
 
     /** Lets go of the button, over what was pressed or over something else */
     def letGo(clicks: Boolean): Unit = {
@@ -29,9 +29,9 @@ final class OnLeaveTest extends AnyFreeSpec with Matchers {
     f(Page())
 
   "OnLeave" - {
-    "acts straight away when the focus leaves without the mouse" in test { page =>
+    "does what it's asked to without the mouse, straight away" in test { page =>
       page.timing.leave()
-      page.done.toList shouldBe List("saved")
+      page.done.toList shouldBe List("left")
     }
 
     "waits for the click when the mouse takes the focus, and goes before it" in test { page =>
@@ -54,7 +54,7 @@ final class OnLeaveTest extends AnyFreeSpec with Matchers {
       page.letGo(clicks = true)
       page.done.toList shouldBe List("clicked")
       page.timing.leave()
-      page.done.toList shouldBe List("clicked", "saved")
+      page.done.toList shouldBe List("clicked", "left")
     }
 
     "acts if the box goes, or the mouse is pressed again, before the button is seen to be let go" in test { page =>
