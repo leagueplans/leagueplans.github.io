@@ -89,6 +89,32 @@ final class StorageClientTest extends AnyFreeSpec with Matchers {
       )
     }
 
+    "once the coordinator has stopped" - {
+      val reason = FileSystemError.Unexpected("The storage worker stopped")
+      def quietly(f: => Unit): Unit = errorsLoggedBy(f): Unit
+
+      "fails everything that's waiting" in test { (client, _) =>
+        val list = client.refreshPlans()
+        val create = client.create(PlanMetadata(plan.name), plan)
+        val subscribe = client.subscribe(planID)
+        quietly(client.lose(reason))
+        list.now() shouldBe Some(Left(reason))
+        create.now() shouldBe Some(Left(reason))
+        subscribe.result.now() shouldBe Some(Left(SubscriptionError.FileSystem(reason)))
+      }
+
+      "fails the open plan, so that the page can say so" in test { (client, coordinator) =>
+        val owner = new ManualOwner
+        val pending = client.subscribe(planID)
+        coordinator.reply(ToClient.Subscription(coordinator.subscribeIDs.last, planID, LamportTimestamp.initial, plan))
+        val subscription = pending.result.now().flatMap(_.toOption).map(_._2).get
+        subscription.updates.foreach(_ => ())(using owner)
+        val status = subscription.status.observe(using owner)
+        quietly(client.lose(reason))
+        status.now() shouldBe Status.Failed(reason.message)
+      }
+    }
+
     "subscribe" - {
       "reports progress as the coordinator sends it" in test { (client, coordinator) =>
         val owner = new ManualOwner

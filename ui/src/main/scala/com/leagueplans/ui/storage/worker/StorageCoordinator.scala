@@ -11,6 +11,7 @@ import com.raquo.airstream.core.{EventStream, Observer}
 import com.raquo.airstream.eventbus.EventBus
 import com.raquo.airstream.ownership.ManualOwner
 
+import java.util.UUID
 import scala.collection.mutable
 import scala.scalajs.js
 import scala.scalajs.js.annotation.JSExportTopLevel
@@ -40,6 +41,10 @@ object StorageCoordinator {
     val messageBus = EventBus[(Port, ToCoordinator)]()
     val coordinator = StorageCoordinator(PlanSubscriptions[Port](Locks.web), PlanStorage(scope))
 
+    // Held until the browser stops the worker, such as when the page whose process it runs in crashes
+    val lockName = s"leagueplans-coordinator-${UUID.randomUUID()}"
+    val holding = Locks.web.ifAvailable(lockName)
+
     messageBus
       .events
       .flatMapConcat(coordinator.handle)
@@ -55,6 +60,8 @@ object StorageCoordinator {
           coordinator.cancelSubscribe(port, requestID)
 
         case ToCoordinator.Connect(tabLock) =>
+          // Only once it's held, or the tab would take the coordinator to have stopped already
+          holding.`then`[Unit](_.foreach(_ => port.send(ToClient.Connected(lockName)))): Unit
           Locks.web.whenReleased(tabLock).`then`[Unit](_ =>
             js.timers.setTimeout(disconnectDelayMillis)(
               messageBus.writer.onNext((port, ToCoordinator.Disconnect))
