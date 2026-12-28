@@ -20,7 +20,7 @@ final class StepLoopsTest extends AnyFreeSpec with Matchers {
 
     def passes(reps: Int): LoopPasses =
       LoopPasses(
-        count = 1, reps, reps, List(LoopRun(reps, LoopRun.Outcome.Met(List.empty), List.empty)), List.empty, hasMoreProblems = false
+        count = 1, reps, reps, alwaysMet = true, List(LoopRun(reps, LoopRun.Outcome.Met(List.empty), List.empty)), List.empty, hasMoreProblems = false
       )
 
     val step = Step(Step.ID.fromString("step"), StepDetails("step").copy(repetitions = until(60)))

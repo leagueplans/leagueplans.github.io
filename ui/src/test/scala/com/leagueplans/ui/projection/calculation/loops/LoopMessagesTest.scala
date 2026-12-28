@@ -38,7 +38,7 @@ final class LoopMessagesTest extends AnyFreeSpec with Matchers {
     "gives the range of repetitions, and only the first few passes" in {
       val runs = List(5, 3, 9, 4, 1, 12, 7).map(LoopRun(_, met, List.empty))
       summarise("Trip")(runs) shouldBe
-        LoopPasses(count = 7, fewest = 1, most = 12, runs.take(4), problems = List.empty, hasMoreProblems = false)
+        LoopPasses(count = 7, fewest = 1, most = 12, alwaysMet = true, runs.take(4), problems = List.empty, hasMoreProblems = false)
     }
 
     "says where a problem happened by the steps around it that repeat, and counts the rest" in {

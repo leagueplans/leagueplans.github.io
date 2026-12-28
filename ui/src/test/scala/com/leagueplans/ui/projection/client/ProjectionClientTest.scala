@@ -114,6 +114,7 @@ final class ProjectionClientTest extends AnyFreeSpec with Matchers {
           count = 2,
           fewest = 1,
           most = 3,
+          alwaysMet = false,
           first = List(LoopRun(3, LoopRun.Outcome.NoProgress, List.empty), LoopRun(1, LoopRun.Outcome.TooSlow(9), List.empty)),
           problems = List(LoopProblem("Problem", List("Trip (1st time)"), places = 1, List.empty)),
           hasMoreProblems = true

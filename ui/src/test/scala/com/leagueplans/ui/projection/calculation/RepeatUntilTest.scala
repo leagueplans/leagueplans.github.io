@@ -273,6 +273,7 @@ final class RepeatUntilTest extends AsyncFreeSpec with Matchers with LoneElement
           count = 5000,
           fewest = 1,
           most = 1,
+          alwaysMet = false,
           first = List.fill(4)(stuck),
           problems = List(
             LoopProblem(

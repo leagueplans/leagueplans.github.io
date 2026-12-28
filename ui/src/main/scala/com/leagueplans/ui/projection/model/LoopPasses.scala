@@ -19,6 +19,7 @@ object LoopPasses {
   * @param count how many passes there were
   * @param fewest the fewest repetitions that a pass played
   * @param most the most repetitions that a pass played
+  * @param alwaysMet whether the condition was met by the end of every pass
   * @param first the first few passes, up to [[LoopPasses.firstLimit]]. Of the repetitions that went
   *              past a condition, only the first few are kept.
   * @param problems one for each different thing that went wrong, up to a limit
@@ -28,6 +29,7 @@ final case class LoopPasses(
   count: Int,
   fewest: Int,
   most: Int,
+  alwaysMet: Boolean,
   first: List[LoopRun],
   problems: List[LoopProblem],
   hasMoreProblems: Boolean
