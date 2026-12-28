@@ -4,6 +4,7 @@ import com.leagueplans.ui.dom.planning.forest.Forester
 import com.leagueplans.ui.dom.planning.plan.step.KeepInView
 import com.leagueplans.ui.model.common.forest.Forest
 import com.leagueplans.ui.model.plan.Step
+import com.leagueplans.uicommon.dom.OnLeave
 import com.leagueplans.uicommon.utils.dom.InputMethod
 import com.raquo.airstream.core.Signal
 import com.raquo.airstream.state.{StrictSignal, Var}
@@ -65,6 +66,9 @@ final class NewStepDraft(forester: Forester[Step.ID, Step]) {
     close()
   }
 
+  private def addIfLeft(): Unit =
+    if (positionState.now().isDefined && !currentInput.contains(document.activeElement)) add()
+
   private def move(to: (NewStepPosition, Forest[Step.ID, Step]) => Option[NewStepPosition]): Unit =
     positionState.now().flatMap(to(_, forester.signal.now())).foreach(position => positionState.set(Some(position)))
 
@@ -106,11 +110,7 @@ final class NewStepDraft(forester: Forester[Step.ID, Step]) {
         L.onKeyDown --> onKeyDown,
         // Moving the row rebuilds it, which also blurs the old box, so wait to see where the
         // focus lands before treating this as clicking away
-        L.onBlur --> (_ =>
-          js.timers.setTimeout(0)(
-            if (positionState.now().isDefined && !currentInput.contains(document.activeElement)) add()
-          ): Unit
-        ),
+        OnLeave(() => addIfLeft(), withoutMouse = () => js.timers.setTimeout(0)(addIfLeft()): Unit),
         // When it's the page that's being left, there's no time to wait. Bootstrap has already decided
         // whether to warn about unsaved changes, so this has to ask for itself.
         L.windowEvents(_.onBeforeUnload) --> { event =>
