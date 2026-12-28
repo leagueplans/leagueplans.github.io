@@ -117,7 +117,8 @@ object PlaceSearch {
       PointText.whereabouts(WorldPoint(place.x, place.y, place.plane), atlas).map(text => L.span(L.cls(Styles.note), text)).toList,
       // Before the input loses focus, which would close the list
       L.onMouseDown.preventDefault --> (_ => pick(place)),
-      L.onMouseEnter --> (_ => highlighted.set(index))
+      // Not on entering, which browsers also report when the list is drawn under a still pointer
+      L.onMouseMove --> (_ => if (highlighted.now() != index) highlighted.set(index))
     )
 
   @js.native @JSImport("/styles/planning/map/placeSearch.module.css", JSImport.Default)
