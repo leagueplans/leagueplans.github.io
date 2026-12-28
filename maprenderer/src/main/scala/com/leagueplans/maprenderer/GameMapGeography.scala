@@ -44,19 +44,24 @@ object GameMapGeography {
         .flatMap(archive => Try(archive.decompress(store.getStorage.loadArchive(archive))).toOption)
       square -> (listed.sortBy(_.map), data.flatMap(parse(_, listed.sortBy(_.map))))
     }
-    val drawn =
-      read.flatMap { (square, result) =>
-        val (listed, tiles) = result
-        tiles match {
-          case Some(tiles) => listed.zip(tiles).map((piece, drawn) => (piece.map, square, drawn))
-          case None => listed.map(piece => (piece.map, square, BitSet(0 until 4096*)))
-        }
-      }
-      .groupBy(_._1)
-      .view.mapValues(_.groupMapReduce(_._2)(_._3)(_ | _))
-      .toMap
-    (drawn, read.collect { case (square, (_, None)) => square }.sorted)
+    (combine(read), read.collect { case (square, (_, None)) => square }.sorted)
   }
+
+  /** What each map draws in each display square, from what was read of every square. Where a square
+    * couldn't be read, the map draws all of it. */
+  private[maprenderer] def combine(
+    read: List[((Int, Int), (List[Listed], Option[List[Drawn]]))]
+  ): Map[Int, Map[(Int, Int), Drawn]] =
+    read.flatMap { (square, result) =>
+      val (listed, tiles) = result
+      tiles match {
+        case Some(tiles) => listed.zip(tiles).map((piece, drawn) => (piece.map, square, drawn))
+        case None => listed.map(piece => (piece.map, square, BitSet(0 until 4096*)))
+      }
+    }
+    .groupBy(_._1)
+    .view.mapValues(_.groupMapReduce(_._2)(_._3)(_ | _))
+    .toMap
 
   /** The tiles drawn by each piece, in display square coordinates, or nothing if the data doesn't
     * hold exactly the pieces' tiles */
