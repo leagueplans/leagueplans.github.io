@@ -63,6 +63,24 @@ final class PlanNameTest extends AnyFreeSpec with Matchers {
       "rejects a name without the spaces inside" in {
         PlanName.matches("Leaguesroute", "Leagues route") shouldBe false
       }
+
+      "takes quotes and dashes for the plain ones that look like them" in {
+        PlanName.matches("Dan's plan", "Dan\u2019s plan") shouldBe true
+        PlanName.matches("Dan\u2019s plan", "Dan's plan") shouldBe true
+        PlanName.matches("My \"best\" plan", "My \u201cbest\u201d plan") shouldBe true
+        PlanName.matches("Early - late", "Early \u2013 late") shouldBe true
+        PlanName.matches("Early - late", "Early \u2014 late") shouldBe true
+      }
+
+      "takes an accent kept as a character of its own for the letter with the accent" in {
+        PlanName.matches("Caf\u00e9 route", "Cafe\u0301 route") shouldBe true
+        PlanName.matches("Cafe\u0301 route", "Caf\u00e9 route") shouldBe true
+      }
+
+      "rejects a name without its punctuation or accents" in {
+        PlanName.matches("Dans plan", "Dan\u2019s plan") shouldBe false
+        PlanName.matches("Cafe route", "Caf\u00e9 route") shouldBe false
+      }
     }
   }
 }
