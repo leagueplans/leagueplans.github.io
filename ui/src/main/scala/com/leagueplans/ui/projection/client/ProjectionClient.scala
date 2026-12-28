@@ -11,6 +11,7 @@ import com.leagueplans.ui.projection.worker.ProjectionProtocol.{Inbound, Outboun
 import com.leagueplans.ui.wrappers.workers.WorkerFactory
 import com.leagueplans.uicommon.facades.workers.Worker
 import com.leagueplans.uicommon.wrappers.workers.MessagePortClient
+import com.raquo.airstream.core.Signal
 import com.raquo.airstream.state.{StrictSignal, Var}
 import org.scalajs.dom.{ErrorEvent, console}
 
@@ -61,11 +62,15 @@ object ProjectionClient {
       lastSentID = 0L,
       lastReceivedProjectionID = None,
       lastReceivedErrorID = None,
-      lastSettledErrorDetectionStatus = StatusTracker.Status.Idle
+      lastSettledErrorDetectionStatus = StatusTracker.Status.Idle,
+      MissingScript.of(worker, () => MissingScript.fetchStatus(WorkerFactory.projectionWorkerURL))
     )
   }
 }
 
+/** @param scriptMissing whether the worker can't start because its script has gone, so nothing sent to
+  *                      it will ever be answered
+  */
 final class ProjectionClient(
   port: MessagePortClient[Inbound, Outbound],
   _projection: Var[Projection],
@@ -78,7 +83,8 @@ final class ProjectionClient(
   private var lastSentID: Long,
   private var lastReceivedProjectionID: Option[Long],
   private var lastReceivedErrorID: Option[Long],
-  private var lastSettledErrorDetectionStatus: StatusTracker.Status
+  private var lastSettledErrorDetectionStatus: StatusTracker.Status,
+  val scriptMissing: Signal[Boolean]
 ) {
   export port.close
 
