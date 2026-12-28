@@ -2,11 +2,12 @@ package com.leagueplans.ui.projection.calculation.validation
 
 import cats.data.NonEmptyList
 import com.leagueplans.common.model.{EquipmentType, InfoboxKey, Item, Skill}
-import com.leagueplans.ui.model.plan.Requirement
 import com.leagueplans.ui.model.plan.Requirement.{And, Holds, Or, SkillLevel, Where}
+import com.leagueplans.ui.model.plan.{Plan, Requirement}
 import com.leagueplans.ui.model.player.item.Depository
 import com.leagueplans.ui.model.player.item.Depository.Kind
 import com.leagueplans.ui.model.player.league.LeagueStatus
+import com.leagueplans.ui.model.player.mode.MainGame
 import com.leagueplans.ui.model.player.skill.{Level, Stats}
 import com.leagueplans.ui.model.player.{Cache, GridStatus, Player}
 import org.scalatest.freespec.AnyFreeSpec
@@ -40,7 +41,7 @@ final class RequirementValidatorTest extends AnyFreeSpec with Matchers {
     )
 
   private def errors(requirement: Requirement, player: Player): List[String] =
-    RequirementValidator.validate(requirement)(player, league = None, cache)
+    RequirementValidator.validate(requirement)(player, Plan.Settings.Deferred(MainGame), cache)
 
   "RequirementValidator" - {
     "accepts an item held where it's required" in {

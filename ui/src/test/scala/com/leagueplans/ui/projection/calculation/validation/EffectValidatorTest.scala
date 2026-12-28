@@ -3,13 +3,13 @@ package com.leagueplans.ui.projection.calculation.validation
 import cats.data.NonEmptyList
 import com.leagueplans.common.model.{EquipmentType, GridTile, InfoboxKey, Item, LeagueTask, LeagueTaskTier, Skill}
 import com.leagueplans.ui.model.plan.Effect.*
-import com.leagueplans.ui.model.plan.{Effect, ExpTarget, ItemChange, ItemQuantity}
+import com.leagueplans.ui.model.plan.{Effect, ExpTarget, ItemChange, ItemQuantity, Plan}
 import com.leagueplans.ui.model.player.diary.{DiaryRegion, DiaryTask, DiaryTier}
 import com.leagueplans.ui.model.player.item.Depository
 import com.leagueplans.ui.model.player.item.Depository.Kind
 import com.leagueplans.ui.model.player.item.Depository.Kind.EquipmentSlot
 import com.leagueplans.ui.model.player.league.LeagueStatus
-import com.leagueplans.ui.model.player.mode.{LeaguesI, LeaguesII, Mode}
+import com.leagueplans.ui.model.player.mode.{GridMaster, LeaguesI, LeaguesII, MainGame, Mode}
 import com.leagueplans.ui.model.player.skill.{Exp, Level, Stats}
 import com.leagueplans.ui.model.player.{Cache, GridStatus, Player, Quest}
 import com.leagueplans.ui.projection.calculation.EffectResolver
@@ -63,13 +63,13 @@ final class EffectValidatorTest extends AnyFreeSpec with Matchers {
       GridStatus(Set.empty)
     )
 
-  private def problems(effect: Effect, player: Player, league: Option[Mode.League] = None): List[String] =
-    EffectValidator.validate(effect)(player, resolver.resolve(player, effect), league, cache, TestShops.purchases)
+  private def problems(effect: Effect, player: Player, mode: Mode = MainGame): List[String] =
+    EffectValidator.validate(effect)(player, resolver.resolve(player, effect), Plan.Settings.Deferred(mode), cache, TestShops.purchases)
 
   /** Nothing's wrong with an effect the first time, but there is when it's repeated */
-  private def onlyOnce(effect: Effect, problem: String, league: Option[Mode.League] = None): Assertion = {
-    problems(effect, player(), league) shouldBe empty
-    problems(effect, resolver.resolve(player(), effect), league) shouldBe List(problem)
+  private def onlyOnce(effect: Effect, problem: String, mode: Mode = MainGame): Assertion = {
+    problems(effect, player(), mode) shouldBe empty
+    problems(effect, resolver.resolve(player(), effect), mode) shouldBe List(problem)
   }
 
   "EffectValidator" - {
@@ -91,7 +91,7 @@ final class EffectValidatorTest extends AnyFreeSpec with Matchers {
         def problemsFor(notes: Int, unnoted: Int) = {
           val contents = Map((TestShops.logs.id, true) -> notes, (TestShops.logs.id, false) -> unnoted)
           val holder = player().copy(depositories = Map(Kind.Inventory -> Depository(contents, Kind.Inventory)))
-          EffectValidator.validate(buy(knife, 1))(holder, TestShops.purchasesForLogs(holder, buy(knife, 1)), None, cache, TestShops.purchasesForLogs)
+          EffectValidator.validate(buy(knife, 1))(holder, TestShops.purchasesForLogs(holder, buy(knife, 1)), Plan.Settings.Deferred(MainGame), cache, TestShops.purchasesForLogs)
         }
         problemsFor(notes = 290, unnoted = 10) shouldBe empty
         problemsFor(notes = 280, unnoted = 15) shouldBe List("This costs 300 × Logs, but the inventory has only 295")
@@ -244,7 +244,7 @@ final class EffectValidatorTest extends AnyFreeSpec with Matchers {
       val fullBank = player((fillers.map(filler => (Kind.Bank, filler) -> 1) :+ ((Kind.Inventory, logs) -> 1))*)
       val bigCache = cache.copy(items = cache.items ++ fillers.map(i => i.id -> i))
       val deposit = DepositAll(DepositSource.Inventory)
-      EffectValidator.validate(deposit)(fullBank, EffectResolver(List.empty, _ => 0, bigCache, Purchases.none).resolve(fullBank, deposit), None, bigCache, Purchases.none) shouldBe
+      EffectValidator.validate(deposit)(fullBank, EffectResolver(List.empty, _ => 0, bigCache, Purchases.none).resolve(fullBank, deposit), Plan.Settings.Deferred(MainGame), bigCache, Purchases.none) shouldBe
         List("This would fill 901 bank slots, but there are only 900")
     }
 
@@ -268,14 +268,17 @@ final class EffectValidatorTest extends AnyFreeSpec with Matchers {
     "a diary task can only be completed once" in
       onlyOnce(CompleteDiaryTask(1), "\"Pick a flower\" has already been completed")
 
-    "a grid tile can only be completed once" in
-      onlyOnce(CompleteGridTile(1), "\"Fill a tile\" has already been completed")
+    "a grid tile can only be completed once, in the mode that has a grid" in {
+      onlyOnce(CompleteGridTile(1), "\"Fill a tile\" has already been completed", GridMaster)
+      problems(CompleteGridTile(1), player()) shouldBe
+        List("The task \"Fill a tile\" is not available in your configured game mode")
+    }
 
     "a league task can only be completed once, in a league that has it" in {
-      onlyOnce(CompleteLeagueTask(1), "\"Do a task\" has already been completed", Some(LeaguesI))
+      onlyOnce(CompleteLeagueTask(1), "\"Do a task\" has already been completed", LeaguesI)
       val elsewhere = List("The task \"Do a task\" is not available in your configured game mode")
-      problems(CompleteLeagueTask(1), player(), Some(LeaguesII)) shouldBe elsewhere
-      problems(CompleteLeagueTask(1), player(), league = None) shouldBe elsewhere
+      problems(CompleteLeagueTask(1), player(), LeaguesII) shouldBe elsewhere
+      problems(CompleteLeagueTask(1), player()) shouldBe elsewhere
     }
   }
 }

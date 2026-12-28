@@ -1,43 +1,42 @@
 package com.leagueplans.ui.projection.calculation.validation
 
-import com.leagueplans.ui.model.plan.Requirement
+import com.leagueplans.ui.model.plan.{Plan, Requirement}
 import com.leagueplans.ui.model.plan.Requirement.*
 import com.leagueplans.ui.model.player.item.{Depository, EquipPlan}
-import com.leagueplans.ui.model.player.mode.Mode
 import com.leagueplans.ui.model.player.{Cache, Player}
 
 sealed trait RequirementValidator[R <: Requirement] {
-  def validate(requirement: R)(player: Player, league: Option[Mode.League], cache: Cache): List[String]
+  def validate(requirement: R)(player: Player, settings: Plan.Settings, cache: Cache): List[String]
 }
 
 object RequirementValidator {
   def validate(requirements: List[Requirement])(
     player: Player,
-    league: Option[Mode.League],
+    settings: Plan.Settings,
     cache: Cache
   ): List[String] =
-    requirements.flatMap(validate(_)(player, league, cache))
+    requirements.flatMap(validate(_)(player, settings, cache))
 
   def validate(requirement: Requirement)(
     player: Player,
-    league: Option[Mode.League],
+    settings: Plan.Settings,
     cache: Cache
   ): List[String] =
     requirement match {
-      case r: SkillLevel => levelValidator.validate(r)(player, league, cache)
-      case r: Holds => holdsValidator.validate(r)(player, league, cache)
-      case r: And => andValidator.validate(r)(player, league, cache)
-      case r: Or => orValidator.validate(r)(player, league, cache)
+      case r: SkillLevel => levelValidator.validate(r)(player, settings, cache)
+      case r: Holds => holdsValidator.validate(r)(player, settings, cache)
+      case r: And => andValidator.validate(r)(player, settings, cache)
+      case r: Or => orValidator.validate(r)(player, settings, cache)
     }
 
   private val levelValidator: RequirementValidator[SkillLevel] =
     new RequirementValidator[SkillLevel] {
       def validate(requirement: SkillLevel)(
         player: Player,
-        league: Option[Mode.League],
+        settings: Plan.Settings,
         cache: Cache
       ): List[String] =
-        Validator.hasLevel(requirement.skill, requirement.level)(player, league, cache) match {
+        Validator.hasLevel(requirement.skill, requirement.level)(player, settings, cache) match {
           case Left(error) => List(error)
           case Right(()) => List.empty
         }
@@ -47,7 +46,7 @@ object RequirementValidator {
     new RequirementValidator[Holds] {
       def validate(requirement: Holds)(
         player: Player,
-        league: Option[Mode.League],
+        settings: Plan.Settings,
         cache: Cache
       ): List[String] = {
         val item = cache.items(requirement.item)
@@ -66,24 +65,24 @@ object RequirementValidator {
     new RequirementValidator[And] {
       def validate(requirement: And)(
         player: Player,
-        league: Option[Mode.League],
+        settings: Plan.Settings,
         cache: Cache
       ): List[String] =
-        RequirementValidator.validate(requirement.left)(player, league, cache) ++
-          RequirementValidator.validate(requirement.right)(player, league, cache)
+        RequirementValidator.validate(requirement.left)(player, settings, cache) ++
+          RequirementValidator.validate(requirement.right)(player, settings, cache)
     }
 
   private val orValidator: RequirementValidator[Or] =
     new RequirementValidator[Or] {
       def validate(requirement: Or)(
         player: Player,
-        league: Option[Mode.League],
+        settings: Plan.Settings,
         cache: Cache
       ): List[String] =
-        RequirementValidator.validate(requirement.left)(player, league, cache) match {
+        RequirementValidator.validate(requirement.left)(player, settings, cache) match {
           case Nil => List.empty
           case leftErrors =>
-            RequirementValidator.validate(requirement.right)(player, league, cache) match {
+            RequirementValidator.validate(requirement.right)(player, settings, cache) match {
               case Nil => List.empty
               case rightErrors => leftErrors ++ rightErrors
             }

@@ -1,9 +1,8 @@
 package com.leagueplans.ui.projection.calculation.validation
 
 import com.leagueplans.ui.model.plan.Effect.*
-import com.leagueplans.ui.model.plan.{Effect, ItemChange, ItemQuantity}
+import com.leagueplans.ui.model.plan.{Effect, ItemChange, ItemQuantity, Plan}
 import com.leagueplans.ui.model.player.item.{Depository, EquipPlan}
-import com.leagueplans.ui.model.player.mode.Mode
 import com.leagueplans.ui.model.player.shop.Purchases
 import com.leagueplans.ui.model.player.{Cache, Player}
 
@@ -11,7 +10,7 @@ sealed trait EffectValidator[E <: Effect] {
   def validate(effect: E)(
     preEffectPlayer: Player,
     postEffectPlayer: Player,
-    league: Option[Mode.League],
+    settings: Plan.Settings,
     cache: Cache
   ): List[String]
 }
@@ -20,24 +19,24 @@ object EffectValidator {
   def validate(effect: Effect)(
     preEffectPlayer: Player,
     postEffectPlayer: Player,
-    league: Option[Mode.League],
+    settings: Plan.Settings,
     cache: Cache,
     purchases: Purchases
   ): List[String] =
     effect match {
-      case e: GainExp => gainExpValidator.validate(e)(preEffectPlayer, postEffectPlayer, league, cache)
-      case e: AddItem => addItemValidator.validate(e)(preEffectPlayer, postEffectPlayer, league, cache)
-      case e: MoveItem => moveItemValidator.validate(e)(preEffectPlayer, postEffectPlayer, league, cache)
-      case e: UnlockSkill => unlockSkillValidator.validate(e)(preEffectPlayer, postEffectPlayer, league, cache)
-      case e: CompleteQuest => completeQuestValidator.validate(e)(preEffectPlayer, postEffectPlayer, league, cache)
-      case e: CompleteDiaryTask => completeDiaryTaskValidator.validate(e)(preEffectPlayer, postEffectPlayer, league, cache)
-      case e: CompleteLeagueTask => completeLeagueTaskValidator.validate(e)(preEffectPlayer, postEffectPlayer, league, cache)
-      case e: CompleteGridTile => completeGridTileValidator.validate(e)(preEffectPlayer, postEffectPlayer, league, cache)
-      case e: DepositAll => depositAllValidator.validate(e)(preEffectPlayer, postEffectPlayer, league, cache)
-      case SetBankPin => setBankPinValidator.validate(SetBankPin)(preEffectPlayer, postEffectPlayer, league, cache)
-      case e: BuyBankSpace => buyBankSpaceValidator.validate(e)(preEffectPlayer, postEffectPlayer, league, cache)
-      case e: GainExpToTarget => gainExpToTargetValidator.validate(e)(preEffectPlayer, postEffectPlayer, league, cache)
-      case e: BuyFromShop => buyFromShopValidator(purchases).validate(e)(preEffectPlayer, postEffectPlayer, league, cache)
+      case e: GainExp => gainExpValidator.validate(e)(preEffectPlayer, postEffectPlayer, settings, cache)
+      case e: AddItem => addItemValidator.validate(e)(preEffectPlayer, postEffectPlayer, settings, cache)
+      case e: MoveItem => moveItemValidator.validate(e)(preEffectPlayer, postEffectPlayer, settings, cache)
+      case e: UnlockSkill => unlockSkillValidator.validate(e)(preEffectPlayer, postEffectPlayer, settings, cache)
+      case e: CompleteQuest => completeQuestValidator.validate(e)(preEffectPlayer, postEffectPlayer, settings, cache)
+      case e: CompleteDiaryTask => completeDiaryTaskValidator.validate(e)(preEffectPlayer, postEffectPlayer, settings, cache)
+      case e: CompleteLeagueTask => completeLeagueTaskValidator.validate(e)(preEffectPlayer, postEffectPlayer, settings, cache)
+      case e: CompleteGridTile => completeGridTileValidator.validate(e)(preEffectPlayer, postEffectPlayer, settings, cache)
+      case e: DepositAll => depositAllValidator.validate(e)(preEffectPlayer, postEffectPlayer, settings, cache)
+      case SetBankPin => setBankPinValidator.validate(SetBankPin)(preEffectPlayer, postEffectPlayer, settings, cache)
+      case e: BuyBankSpace => buyBankSpaceValidator.validate(e)(preEffectPlayer, postEffectPlayer, settings, cache)
+      case e: GainExpToTarget => gainExpToTargetValidator.validate(e)(preEffectPlayer, postEffectPlayer, settings, cache)
+      case e: BuyFromShop => buyFromShopValidator(purchases).validate(e)(preEffectPlayer, postEffectPlayer, settings, cache)
     }
 
   private def buyFromShopValidator(purchases: Purchases): EffectValidator[BuyFromShop] =
@@ -98,7 +97,7 @@ object EffectValidator {
       def validate(move: MoveItem)(
         preEffectPlayer: Player,
         postEffectPlayer: Player,
-        league: Option[Mode.League],
+        settings: Plan.Settings,
         cache: Cache
       ): List[String] = {
         // Equipping can displace items, which have to fit where they go
@@ -109,7 +108,7 @@ object EffectValidator {
             case ItemQuantity.Max => List(Validator.allComesToSome(move))
           }),
           post = _ => filled.map(Validator.depositorySize)
-        ).validate(move)(preEffectPlayer, postEffectPlayer, league, cache)
+        ).validate(move)(preEffectPlayer, postEffectPlayer, settings, cache)
       }
     }
 
@@ -145,7 +144,7 @@ object EffectValidator {
 
   private val completeGridTileValidator: EffectValidator[CompleteGridTile] =
     from(
-      pre = effect => List(Validator.gridTileIncomplete(effect.tile)),
+      pre = effect => List(Validator.gridTileIncomplete(effect.tile), Validator.gridTileIsPartOfMode(effect.tile)),
       post = _ => List.empty
     )
 
@@ -157,19 +156,19 @@ object EffectValidator {
       def validate(effect: E)(
         preEffectPlayer: Player,
         postEffectPlayer: Player,
-        league: Option[Mode.League],
+        settings: Plan.Settings,
         cache: Cache
       ): List[String] =
-        collectErrors(pre(effect))(preEffectPlayer, league, cache) ++
-          collectErrors(post(effect))(postEffectPlayer, league, cache)
+        collectErrors(pre(effect))(preEffectPlayer, settings, cache) ++
+          collectErrors(post(effect))(postEffectPlayer, settings, cache)
 
       private def collectErrors(validators: List[Validator])(
         player: Player,
-        league: Option[Mode.League],
+        settings: Plan.Settings,
         cache: Cache
       ): List[String] =
         validators
-          .map(_.apply(player, league, cache))
+          .map(_.apply(player, settings, cache))
           .collect { case Left(error) => error }
     }
 }

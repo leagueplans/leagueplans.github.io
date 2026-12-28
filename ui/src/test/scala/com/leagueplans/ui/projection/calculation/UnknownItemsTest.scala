@@ -180,8 +180,8 @@ final class UnknownItemsTest extends AsyncFreeSpec with Matchers {
       "so they can be required there" in {
         val wearing = replay(add(unknown), equip(unknown, EquipmentSlot.Head))
         val requirement = Holds(unknown, Where.Equipped)
-        validation.RequirementValidator.validate(requirement)(wearing, league = None, cache) shouldBe empty
-        validation.RequirementValidator.validate(requirement)(player, league = None, cache) shouldBe
+        validation.RequirementValidator.validate(requirement)(wearing, Plan.Settings.Deferred(MainGame), cache) shouldBe empty
+        validation.RequirementValidator.validate(requirement)(player, Plan.Settings.Deferred(MainGame), cache) shouldBe
           List("Unknown item #900 isn't worn at the start of this step")
       }
     }

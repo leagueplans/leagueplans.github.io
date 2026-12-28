@@ -1,10 +1,11 @@
 package com.leagueplans.ui.dom.plans.howitworks
 
 import com.leagueplans.common.model.{Item, Skill}
-import com.leagueplans.ui.model.plan.{Effect, ItemChange, Requirement}
+import com.leagueplans.ui.model.plan.{Effect, ItemChange, Plan, Requirement}
 import com.leagueplans.ui.model.player.shop.Purchases
 import com.leagueplans.ui.model.player.item.Depository
 import com.leagueplans.ui.model.player.league.LeagueStatus
+import com.leagueplans.ui.model.player.mode.MainGame
 import com.leagueplans.ui.model.player.skill.{Exp, Stats}
 import com.leagueplans.ui.model.player.{Cache, GridStatus, Player}
 import com.leagueplans.ui.projection.calculation.EffectResolver
@@ -214,7 +215,7 @@ object HowItWorksStory {
     val shown = playedOut(beat.steps(beat.focus), beat.played, before, resolver)
     val problems =
       beat.steps.indices.map(i =>
-        i -> RequirementValidator.validate(beat.requirementsOf(i))(accounts(i), league = None, cache)
+        i -> RequirementValidator.validate(beat.requirementsOf(i))(accounts(i), Plan.Settings.Deferred(MainGame), cache)
       ).toMap.filter(_._2.nonEmpty)
     Scene(beat, before, shown, problems, arrange(slots, shown.get(Depository.Kind.Inventory)))
   }

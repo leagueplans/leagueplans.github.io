@@ -1,10 +1,10 @@
 package com.leagueplans.ui.projection.calculation.validation
 
 import com.leagueplans.common.model.{Item, ShopPricing, Skill}
-import com.leagueplans.ui.model.plan.{ExpTarget, ItemChange}
+import com.leagueplans.ui.model.plan.{ExpTarget, ItemChange, Plan}
 import com.leagueplans.ui.model.plan.Effect.{AddItem, BuyFromShop, DepositSource, MoveItem}
 import com.leagueplans.ui.model.player.item.{BankSpace, Depository, ItemEffects, ItemRoute, UnknownItem}
-import com.leagueplans.ui.model.player.mode.Mode
+import com.leagueplans.ui.model.player.mode.GridMaster
 import com.leagueplans.ui.model.player.shop.Purchases
 import com.leagueplans.ui.model.player.shop.Purchases.Unavailable
 import com.leagueplans.ui.model.player.skill.Level
@@ -13,14 +13,14 @@ import com.leagueplans.uicommon.utils.scala.IntOps.withCommas
 
 import scala.math.Ordering.Implicits.infixOrderingOps
 
-sealed trait Validator extends ((Player, Option[Mode.League], Cache) => Either[String, Unit])
+sealed trait Validator extends ((Player, Plan.Settings, Cache) => Either[String, Unit])
 
 object Validator {
   /** A place holds no more than it has room for. The message is worded for the effect that
     * filled it, which it's shown with. */
   def depositorySize(kind: Depository.Kind): Validator =
     new Validator {
-      def apply(player: Player, league: Option[Mode.League], cache: Cache): Either[String, Unit] = {
+      def apply(player: Player, settings: Plan.Settings, cache: Cache): Either[String, Unit] = {
         val depository = player.get(kind)
         val spaces = cache.slotsFilled(depository)
         val capacity = player.capacity(kind)
@@ -48,7 +48,7 @@ object Validator {
   /** A bank PIN's space is only unlocked once */
   val bankPinUnset: Validator =
     new Validator {
-      def apply(player: Player, league: Option[Mode.League], cache: Cache): Either[String, Unit] =
+      def apply(player: Player, settings: Plan.Settings, cache: Cache): Either[String, Unit] =
         Either.cond(
           !player.bankSpace.unlocks.contains(BankSpace.Unlock.Pin),
           right = (),
@@ -59,7 +59,7 @@ object Validator {
   /** Blocks of bank space are bought in order, each once */
   def nextBankBlock(block: Int): Validator =
     new Validator {
-      def apply(player: Player, league: Option[Mode.League], cache: Cache): Either[String, Unit] = {
+      def apply(player: Player, settings: Plan.Settings, cache: Cache): Either[String, Unit] = {
         val bought = player.bankSpace.blocksBought
         if (BankSpace.price(block).isEmpty) Left(s"There are only ${BankSpace.blockPrices.size} blocks of bank space to buy")
         else if (block <= bought) Left(s"Block $block of bank space is already bought")
@@ -71,7 +71,7 @@ object Validator {
   /** A block of bank space is paid for in full from the inventory or the bank */
   def coinsForBankBlock(block: Int): Validator =
     new Validator {
-      def apply(player: Player, league: Option[Mode.League], cache: Cache): Either[String, Unit] =
+      def apply(player: Player, settings: Plan.Settings, cache: Cache): Either[String, Unit] =
         BankSpace.price(block) match {
           case Some(price) if ItemEffects.coinsFor(block, player).isEmpty =>
             def held(kind: Depository.Kind): Long = player.get(kind).count(BankSpace.coins, noted = false).toLong
@@ -85,7 +85,7 @@ object Validator {
   /** The shop sells the item in the plan's game mode. If not, the purchase takes nothing. */
   def soldAt(buy: BuyFromShop, purchases: Purchases): Validator =
     new Validator {
-      def apply(player: Player, league: Option[Mode.League], cache: Cache): Either[String, Unit] = {
+      def apply(player: Player, settings: Plan.Settings, cache: Cache): Either[String, Unit] = {
         val item = cache.items(buy.item).fullName
         purchases.terms(buy.shop, buy.item).map(_ => ()).left.map {
           case Unavailable.NoSuchShop => "This shop is no longer in the game, so the purchase is counted as free"
@@ -98,7 +98,7 @@ object Validator {
   /** Something sold in bundles can only be bought in whole ones */
   def wholeBundles(buy: BuyFromShop, purchases: Purchases): Validator =
     new Validator {
-      def apply(player: Player, league: Option[Mode.League], cache: Cache): Either[String, Unit] =
+      def apply(player: Player, settings: Plan.Settings, cache: Cache): Either[String, Unit] =
         purchases.terms(buy.shop, buy.item).map(line => ShopPricing.smallestBundle(line.pricing)) match {
           case Right(bundle) if buy.quantity % bundle != 0 =>
             val charged = ((buy.quantity - 1) / bundle + 1).toLong * bundle
@@ -113,7 +113,7 @@ object Validator {
   /** The inventory holds what a purchase costs */
   def affordable(buy: BuyFromShop, purchases: Purchases): Validator =
     new Validator {
-      def apply(player: Player, league: Option[Mode.League], cache: Cache): Either[String, Unit] = {
+      def apply(player: Player, settings: Plan.Settings, cache: Cache): Either[String, Unit] = {
         val short = purchases.shortfall(player, buy)
         Either.cond(
           short.isEmpty,
@@ -143,7 +143,7 @@ object Validator {
   /** A place holds enough of an item for an exact removal or move */
   def hasItem(kind: Depository.Kind, itemID: Item.ID, noted: Boolean, requiredCount: Int): Validator =
     new Validator {
-      def apply(player: Player, league: Option[Mode.League], cache: Cache): Either[String, Unit] = {
+      def apply(player: Player, settings: Plan.Settings, cache: Cache): Either[String, Unit] = {
         val heldCount = player.get(kind).count(itemID, noted)
         Either.cond(
           heldCount >= requiredCount,
@@ -162,7 +162,7 @@ object Validator {
     * applies */
   def allComesToSome(effect: AddItem | MoveItem): Validator =
     new Validator {
-      def apply(player: Player, league: Option[Mode.League], cache: Cache): Either[String, Unit] =
+      def apply(player: Player, settings: Plan.Settings, cache: Cache): Either[String, Unit] =
         Either.cond(
           ItemEffects.count(effect, player, cache.items) > 0 || fillsWithUnknown(effect, cache),
           right = (),
@@ -195,7 +195,7 @@ object Validator {
 
   def somethingToDeposit(source: DepositSource): Validator =
     new Validator {
-      def apply(player: Player, league: Option[Mode.League], cache: Cache): Either[String, Unit] =
+      def apply(player: Player, settings: Plan.Settings, cache: Cache): Either[String, Unit] =
         Either.cond(
           ItemEffects.deposits(source, player, cache.items).nonEmpty,
           right = (),
@@ -224,7 +224,7 @@ object Validator {
   /** The item can be in the bank, for effects that put it there from nowhere */
   def isBankable(itemID: Item.ID): Validator =
     new Validator {
-      def apply(player: Player, league: Option[Mode.League], cache: Cache): Either[String, Unit] = {
+      def apply(player: Player, settings: Plan.Settings, cache: Cache): Either[String, Unit] = {
         val item = cache.items(itemID)
         Either.cond(item.bankable != Item.Bankable.No, right = (), left = notBankable(item))
       }
@@ -236,7 +236,7 @@ object Validator {
   /** The item can be noted, for effects that add notes from nowhere */
   def isNoteable(itemID: Item.ID): Validator =
     new Validator {
-      def apply(player: Player, league: Option[Mode.League], cache: Cache): Either[String, Unit] = {
+      def apply(player: Player, settings: Plan.Settings, cache: Cache): Either[String, Unit] = {
         val item = cache.items(itemID)
         Either.cond(item.noteable, right = (), left = notNoteable(item))
       }
@@ -248,7 +248,7 @@ object Validator {
   /** The item can be moved that way in the game. The message gives the reason where it can. */
   def possibleRoute(move: MoveItem): Validator =
     new Validator {
-      def apply(player: Player, league: Option[Mode.League], cache: Cache): Either[String, Unit] = {
+      def apply(player: Player, settings: Plan.Settings, cache: Cache): Either[String, Unit] = {
         val item = cache.items(move.item)
         Either.cond(
           ItemRoute.isPossible(move, item),
@@ -280,7 +280,7 @@ object Validator {
 
   def skillUnlocked(skill: Skill): Validator =
     new Validator {
-      def apply(player: Player, league: Option[Mode.League], cache: Cache): Either[String, Unit] =
+      def apply(player: Player, settings: Plan.Settings, cache: Cache): Either[String, Unit] =
         Either.cond(
           player.leagueStatus.skillsUnlocked.contains(skill),
           right = (),
@@ -291,7 +291,7 @@ object Validator {
   /** A gain until a target gains nothing once the skill has reached it */
   def belowTarget(skill: Skill, target: ExpTarget): Validator =
     new Validator {
-      def apply(player: Player, league: Option[Mode.League], cache: Cache): Either[String, Unit] = {
+      def apply(player: Player, settings: Plan.Settings, cache: Cache): Either[String, Unit] = {
         val current = player.stats(skill)
         Either.cond(
           current.raw < target.goal.raw,
@@ -306,7 +306,7 @@ object Validator {
 
   def hasLevel(skill: Skill, level: Level): Validator =
     new Validator {
-      def apply(player: Player, league: Option[Mode.League], cache: Cache): Either[String, Unit] =
+      def apply(player: Player, settings: Plan.Settings, cache: Cache): Either[String, Unit] =
         Either.cond(
           Level.of(player.stats(skill)) >= level,
           right = (),
@@ -316,7 +316,7 @@ object Validator {
 
   def questIncomplete(questID: Int): Validator =
     new Validator {
-      def apply(player: Player, league: Option[Mode.League], cache: Cache): Either[String, Unit] =
+      def apply(player: Player, settings: Plan.Settings, cache: Cache): Either[String, Unit] =
         Either.cond(
           !player.completedQuests.contains(questID),
           right = (),
@@ -326,7 +326,7 @@ object Validator {
 
   def diaryTaskIncomplete(taskID: Int): Validator =
     new Validator {
-      def apply(player: Player, league: Option[Mode.League], cache: Cache): Either[String, Unit] = {
+      def apply(player: Player, settings: Plan.Settings, cache: Cache): Either[String, Unit] = {
         Either.cond(
           !player.completedDiaryTasks.contains(taskID),
           right = (),
@@ -337,7 +337,7 @@ object Validator {
 
   def leagueTaskIncomplete(taskID: Int): Validator =
     new Validator {
-      def apply(player: Player, league: Option[Mode.League], cache: Cache): Either[String, Unit] =
+      def apply(player: Player, settings: Plan.Settings, cache: Cache): Either[String, Unit] =
         Either.cond(
           !player.leagueStatus.completedTasks.contains(taskID),
           right = (),
@@ -347,7 +347,7 @@ object Validator {
 
   def gridTileIncomplete(tileID: Int): Validator =
     new Validator {
-      def apply(player: Player, league: Option[Mode.League], cache: Cache): Either[String, Unit] =
+      def apply(player: Player, settings: Plan.Settings, cache: Cache): Either[String, Unit] =
         Either.cond(
           !player.gridStatus.completedTiles.contains(tileID),
           right = (),
@@ -357,14 +357,30 @@ object Validator {
 
   def leagueTaskIsPartOfLeague(taskID: Int): Validator =
     new Validator {
-      def apply(player: Player, league: Option[Mode.League], cache: Cache): Either[String, Unit] = {
+      def apply(player: Player, settings: Plan.Settings, cache: Cache): Either[String, Unit] = {
         val task = cache.leagueTasks(taskID)
+        val league = settings.maybeLeaguePointScoring.map(_.league)
         Either.cond(
           // An unknown task has a problem of its own
           !cache.leagueTasks.contains(taskID) || league.exists(_.tierOf(task).nonEmpty),
           right = (),
-          left = s"The task \"${task.description}\" is not available in your configured game mode"
+          left = unavailable(task.description)
         )
       }
     }
+
+  /** Grid Master is the only mode with a grid */
+  def gridTileIsPartOfMode(tileID: Int): Validator =
+    new Validator {
+      def apply(player: Player, settings: Plan.Settings, cache: Cache): Either[String, Unit] =
+        Either.cond(
+          // An unknown tile has a problem of its own
+          !cache.gridTiles.contains(tileID) || settings == Plan.Settings.Deferred(GridMaster),
+          right = (),
+          left = unavailable(cache.gridTiles(tileID).description)
+        )
+    }
+
+  private def unavailable(task: String): String =
+    s"The task \"$task\" is not available in your configured game mode"
 }
