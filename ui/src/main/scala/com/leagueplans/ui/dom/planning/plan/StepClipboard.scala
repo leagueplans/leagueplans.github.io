@@ -5,6 +5,7 @@ import com.leagueplans.ui.dom.planning.forest.Forester
 import com.leagueplans.ui.model.common.forest.Forest
 import com.leagueplans.ui.model.plan.Step
 import com.leagueplans.ui.model.player.item.RetiredItems
+import com.leagueplans.ui.storage.model.PlanID
 import com.leagueplans.uicommon.dom.ToastHub
 import com.leagueplans.uicommon.utils.dom.DOMException
 import com.leagueplans.uicommon.wrappers.Clipboard
@@ -13,18 +14,21 @@ import scala.concurrent.duration.DurationInt
 import scala.scalajs.js
 
 object StepClipboard {
-  type Contents = (Clipboard.Operation, Forest[Step.ID, Step])
+  /** The plan is the one that the steps came from. Their IDs don't say, as a copy of a plan has the same ones. */
+  type Contents = (Clipboard.Operation, Forest[Step.ID, Step], PlanID)
 
   def apply(
+    planID: PlanID,
     forester: Forester[Step.ID, Step],
     retiredItems: RetiredItems,
     toastPublisher: ToastHub.Publisher
   ): StepClipboard =
-    new StepClipboard(forester, retiredItems, toastPublisher, Clipboard[Contents]("step", Decoder.decodeMessage))
+    new StepClipboard(planID, forester, retiredItems, toastPublisher, Clipboard[Contents]("step", Decoder.decodeMessage))
 }
 
 /** Copies, cuts and pastes steps along with their substeps */
 final class StepClipboard(
+  planID: PlanID,
   forester: Forester[Step.ID, Step],
   retiredItems: RetiredItems,
   toastPublisher: ToastHub.Publisher,
@@ -43,7 +47,7 @@ final class StepClipboard(
   /** Adds the steps on the clipboard as the last substeps of the parent */
   def paste(parent: Step.ID): js.Promise[Unit] =
     js.async(
-      try js.await(clipboard.read()).foreach((operation, forest) => handlePaste(parent, forest, operation))
+      try js.await(clipboard.read()).foreach((operation, forest, source) => handlePaste(parent, forest, operation, source))
       catch { case DOMException.NotAllowed(_) =>
         reportRefusal("Couldn't paste the step", "The browser didn't allow it. Let this site use the clipboard, then try again.")
       }
@@ -51,7 +55,7 @@ final class StepClipboard(
 
   private def write(step: Step.ID, operation: Clipboard.Operation): js.Promise[Unit] =
     js.async(
-      try js.await(clipboard.write((operation, forester.signal.now().subtree(step))))
+      try js.await(clipboard.write((operation, forester.signal.now().subtree(step), planID)))
       catch { case DOMException.NotAllowed(_) =>
         reportRefusal("Couldn't copy to the clipboard", "The browser didn't allow it. Try again after clicking on the page.")
       }
@@ -63,10 +67,11 @@ final class StepClipboard(
   private def handlePaste(
     parent: Step.ID,
     forest: Forest[Step.ID, Step],
-    operation: Clipboard.Operation
+    operation: Clipboard.Operation,
+    source: PlanID
   ): Unit =
     (operation, forest.roots) match {
-      case (Clipboard.Operation.Cut, List(step)) if forester.signal.now().contains(step) =>
+      case (Clipboard.Operation.Cut, List(step)) if source == planID && forester.signal.now().contains(step) =>
         if (step == parent || forester.signal.now().ancestors(parent).contains(step))
           toastPublisher.publish(
             ToastHub.Type.Warning,

@@ -10,6 +10,7 @@ import com.leagueplans.ui.model.player.FocusContext
 import com.leagueplans.ui.model.player.item.RetiredItems
 import com.leagueplans.common.model.Item
 import com.leagueplans.ui.projection.client.{StepLoops, StepTimings}
+import com.leagueplans.ui.storage.model.PlanID
 import com.leagueplans.uicommon.dom.{ContextMenu, Modal, ToastHub, Tooltip}
 import com.raquo.airstream.core.Signal
 import com.raquo.laminar.api.L
@@ -18,7 +19,8 @@ import scala.scalajs.js
 import scala.scalajs.js.annotation.JSImport
 
 object PlanElement {
-  /** @param hotkeysEnabled whether the keyboard shortcuts act, which they shouldn't while the plan
+  /** @param planID tells steps cut from this plan from those cut from a copy of it
+    * @param hotkeysEnabled whether the keyboard shortcuts act, which they shouldn't while the plan
     *                       is hidden
     * @param tips whether to show the hints for newcomers
     * @param planHasEffects whether any step in the plan has an effect
@@ -26,6 +28,7 @@ object PlanElement {
     *                         open once they've selected a step
     */
   def apply(
+    planID: PlanID,
     hotkeysEnabled: Signal[Boolean],
     tips: PlanningTips,
     planHasEffects: Signal[Boolean],
@@ -52,7 +55,7 @@ object PlanElement {
   ): L.Div = {
     val newStepDraft = NewStepDraft(forester)
     val stepDeleter = StepDeleter(forester, focusController, UndoToasts(forester, toastPublisher))
-    val stepClipboard = StepClipboard(forester, retiredItems, toastPublisher)
+    val stepClipboard = StepClipboard(planID, forester, retiredItems, toastPublisher)
     val stepMover = StepMover(forester)
     val undoController = UndoController(forester, focusController, toastPublisher)
 
