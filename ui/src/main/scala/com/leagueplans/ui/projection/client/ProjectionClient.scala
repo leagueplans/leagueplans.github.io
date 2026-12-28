@@ -63,14 +63,12 @@ object ProjectionClient {
       lastReceivedProjectionID = None,
       lastReceivedErrorID = None,
       lastSettledErrorDetectionStatus = StatusTracker.Status.Idle,
-      MissingScript.of(worker, () => MissingScript.fetchStatus(WorkerFactory.projectionWorkerURL))
+      WorkerFailure.of(worker, () => WorkerFailure.fetchStatus(WorkerFactory.projectionWorkerURL))
     )
   }
 }
 
-/** @param scriptMissing whether the worker can't start because its script has gone, so nothing sent to
-  *                      it will ever be answered
-  */
+/** @param failure why the worker can't start, if it can't */
 final class ProjectionClient(
   port: MessagePortClient[Inbound, Outbound],
   _projection: Var[Projection],
@@ -84,7 +82,7 @@ final class ProjectionClient(
   private var lastReceivedProjectionID: Option[Long],
   private var lastReceivedErrorID: Option[Long],
   private var lastSettledErrorDetectionStatus: StatusTracker.Status,
-  val scriptMissing: Signal[Boolean]
+  val failure: Signal[Option[WorkerFailure]]
 ) {
   export port.close
 

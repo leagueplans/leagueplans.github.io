@@ -3,6 +3,7 @@ package com.leagueplans.ui.dom.planning
 import com.leagueplans.ui.dom.plans.actions.{AsyncButton, PlanDownload}
 import com.leagueplans.ui.model.plan.Plan
 import com.leagueplans.ui.model.status.StatusTracker
+import com.leagueplans.ui.projection.client.WorkerFailure
 import com.leagueplans.ui.storage.client.PlanSubscription
 import com.leagueplans.uicommon.facades.fontawesome.commontypes.IconDefinition
 import com.leagueplans.uicommon.facades.fontawesome.freesolid.FreeSolid
@@ -24,14 +25,20 @@ object PageBanner {
     case TakenOver
     /** The site has been updated since this tab was opened, and a file that it needs has gone */
     case SiteUpdated
+    /** Something that's needed to work out the plan couldn't be loaded. Changes to it are still saved. */
+    case NotWorkedOut
   }
 
   /** What to say, if anything is wrong. Losing changes matters most. */
-  def reasonFor(storage: StatusTracker.Status, siteUpdated: Boolean): Option[Reason] =
+  def reasonFor(storage: StatusTracker.Status, projectionFailure: Option[WorkerFailure]): Option[Reason] =
     storage match {
       case PlanSubscription.TakenOver => Some(Reason.TakenOver)
       case problem: StatusTracker.Status.Problem => Some(Reason.LostConnection(problem.reason))
-      case StatusTracker.Status.Idle | StatusTracker.Status.Busy => Option.when(siteUpdated)(Reason.SiteUpdated)
+      case StatusTracker.Status.Idle | StatusTracker.Status.Busy =>
+        projectionFailure.map {
+          case WorkerFailure.ScriptMissing => Reason.SiteUpdated
+          case WorkerFailure.NotLoaded => Reason.NotWorkedOut
+        }
     }
 
   /** @param plan the plan as it is on the page, for downloading when it can't be saved */
@@ -47,7 +54,7 @@ object PageBanner {
         ).amend(
           AsyncButton("Download this plan", () => download(plan)).amend(L.cls(Styles.action))
         )
-      // Nothing has gone wrong in these two, so they're styled as warnings rather than errors
+      // Nothing has gone wrong in these, so they're styled as warnings rather than errors
       case Reason.TakenOver =>
         apply(
           Styles.warning,
@@ -61,6 +68,13 @@ object PageBanner {
           FreeSolid.faTriangleExclamation,
           "The site has been updated.",
           "Reload the page to carry on."
+        )
+      case Reason.NotWorkedOut =>
+        apply(
+          Styles.warning,
+          FreeSolid.faTriangleExclamation,
+          "Your character can't be worked out, as part of the site couldn't be loaded.",
+          "Changes to this plan are still saved. Check your connection, then reload the page."
         )
     }
 

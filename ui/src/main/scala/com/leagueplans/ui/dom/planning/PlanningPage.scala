@@ -11,7 +11,7 @@ import com.leagueplans.ui.dom.planning.section.{RenderModeControl, SectionContex
 import com.leagueplans.ui.model.plan.{Plan, Step}
 import com.leagueplans.ui.model.player.{Cache, FocusContext, ViewerAccount}
 import com.leagueplans.ui.model.status.StatusTracker
-import com.leagueplans.ui.projection.client.{StepLoops, StepTimings}
+import com.leagueplans.ui.projection.client.{StepLoops, StepTimings, WorkerFailure}
 import com.leagueplans.ui.projection.model.StepError
 import com.leagueplans.ui.storage.local.PlanLocalStorage
 import com.leagueplans.uicommon.dom.*
@@ -29,9 +29,7 @@ object PlanningPage {
     *                     sections' header.
     * @param locked whether the page is waiting to be replaced by another plan, which is being
     *               opened. Everything but the plan switcher is dimmed and can't be used.
-    * @param siteUpdated whether the site has been updated since this tab was opened, and a file that
-    *                    it needs has gone
-    * @param loadingStatus says how the other plan is coming along, while the page is locked
+    * @param projectionFailure why the plan can't be worked out, if it can't
     */
   def apply(
     manager: PlanManager,
@@ -51,7 +49,7 @@ object PlanningPage {
     stepsWithErrors: Signal[Map[Step.ID, List[StepError]]],
     storageStatus: Signal[StatusTracker.Status],
     projectionStatus: Signal[StatusTracker.Status],
-    siteUpdated: Signal[Boolean],
+    projectionFailure: Signal[Option[WorkerFailure]],
     cache: Cache,
     tooltip: Tooltip,
     contextMenu: ContextMenu,
@@ -230,8 +228,8 @@ object PlanningPage {
         () => layout.toggleDetails()
       ),
       // The plan's storage is closed once another plan's picked, which isn't a problem to report
-      L.child.maybe <-- Signal.combine(storageStatus, siteUpdated, locked).map((status, siteUpdated, locked) =>
-        if (locked) None else PageBanner.reasonFor(status, siteUpdated)
+      L.child.maybe <-- Signal.combine(storageStatus, projectionFailure, locked).map((status, failure, locked) =>
+        if (locked) None else PageBanner.reasonFor(status, failure)
       ).distinct.map(_.map(PageBanner(_, currentPlan).amend(L.cls(Styles.banner)))),
       visualiser.amend(L.cls(Styles.state)),
       planElement.amend(

@@ -72,7 +72,7 @@ final class ProjectionClientTest extends AnyFreeSpec with Matchers {
       lastReceivedProjectionID = None,
       lastReceivedErrorID = None,
       lastSettledErrorDetectionStatus = Status.Idle,
-      scriptMissing = Val(false)
+      failure = Val(None)
     )
     Using(new ManualOwner)(owner => f(client, port, Shown(client)(using owner))(using owner))(using _.killSubscriptions()).get
   }
