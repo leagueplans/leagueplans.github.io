@@ -1,40 +1,24 @@
 package com.leagueplans.ui.dom.planning.forest
 
 import com.leagueplans.ui.model.common.forest.Forest.Update
-import com.leagueplans.ui.model.common.forest.ForestHistory.{Entry, Result}
-import com.leagueplans.ui.model.common.forest.{Forest, ForestHistory, ForestInterpreter, ForestResolver, Touched}
+import com.leagueplans.ui.model.common.forest.{Forest, ForestChange, ForestInterpreter, ForestResolver, Touched}
 import com.leagueplans.uicommon.utils.HasID
-import com.raquo.airstream.core.{EventStream, Observer, Transaction}
+import com.raquo.airstream.core.{EventStream, Observer}
 import com.raquo.airstream.eventbus.EventBus
 import com.raquo.airstream.state.{StrictSignal, Var}
 
 import scala.collection.mutable.ListBuffer
 
 object Forester {
+  /** @param onChange told of each change made here, so that it can be undone. It isn't told of
+    *                 undoing or redoing one, or of updates that are injected.
+    */
   def apply[ID, T](
     forest: Forest[ID, T],
-    externalObserver: Observer[List[Forest.Update[ID, T]]]
+    externalObserver: Observer[List[Forest.Update[ID, T]]],
+    onChange: ForestChange[ID, T] => Unit = (_: ForestChange[ID, T]) => ()
   )(using HasID.Aux[T, ID]): Forester[ID, T] =
-    new Forester(
-      Var(forest).distinct,
-      externalObserver,
-      // Measured in Node on a 1,455-step plan. 200 everyday entries held a few MB, or about
-      // 13 MB for edits to the roots of a flat plan, since each entry copies the list of roots.
-      // The weight budget, roughly 20-26 MB, keeps all of those, but also bounds extremes, such
-      // as 200 deletions of the whole plan, which held 270 MB.
-      ForestHistory.empty(maxEntries = 200, maxWeight = 1_000_000)
-    )
-
-  enum HistoryOutcome[ID, T] {
-    case Undone(entry: Entry[ID, T])
-    case Redone(entry: Entry[ID, T])
-    /** The entry was discarded, because part of the forest it touched has changed since */
-    case UndoConflict(entry: Entry[ID, T])
-    /** The entry was discarded, because part of the forest it touched has changed since */
-    case RedoConflict(entry: Entry[ID, T])
-  }
-
-  final case class HistoryStatus[ID, T](nextUndo: Option[Entry[ID, T]], nextRedo: Option[Entry[ID, T]])
+    new Forester(Var(forest).distinct, externalObserver, onChange)
 
   /** A group of operations whose updates are emitted together. Each operation applies to the
     * forest as the operations before it left it. */
@@ -84,34 +68,24 @@ object Forester {
   }
 }
 
-/** Optimises updates to the forest, and records them so that they can be undone.
+/** Optimises updates to the forest, and reports each change so that it can be undone.
   *
   * The updates produced by each operation, or by each [[batch]] of operations, are emitted
-  * together, as a single non-empty batch. Each batch is one entry in the undo history, so a
+  * together, as a single non-empty batch. Each batch is undone as one change, so a
   * gesture that makes several changes should make them in one batch.
   *
   * All local edits to the forest must go through a forester, or they can't be undone. */
 final class Forester[ID, T](
   forestState: Var[Forest[ID, T]],
   externalObserver: Observer[List[Forest.Update[ID, T]]],
-  initialHistory: ForestHistory[ID, T]
+  onChange: ForestChange[ID, T] => Unit
 )(using HasID.Aux[T, ID]) {
-  import Forester.{HistoryOutcome, HistoryStatus}
-
   val signal: StrictSignal[Forest[ID, T]] =
     forestState.signal
 
   private val updateBus = EventBus[List[Update[ID, T]]]()
   /** A stream of _all_ batches handled by this forester, including those that were injected */
   val updates: EventStream[List[Update[ID, T]]] = updateBus.events
-
-  private var history = initialHistory
-  private val historyStatusState = Var(HistoryStatus[ID, T](None, None))
-  val historyStatus: StrictSignal[HistoryStatus[ID, T]] = historyStatusState.signal
-
-  private val historyOutcomeBus = EventBus[HistoryOutcome[ID, T]]()
-  /** Emitted after the forest has been updated */
-  val historyOutcomes: EventStream[HistoryOutcome[ID, T]] = historyOutcomeBus.events
 
   def add(data: T): Unit =
     batch(_.add(data))
@@ -153,57 +127,30 @@ final class Forester[ID, T](
       val updates = batch.updates
       if (updates.nonEmpty) {
         emit(updates)
-        setHistory(history.record(forest, batch.forest, Touched.from(updates)))
+        ForestChange.between(forest, batch.forest, Touched.from(updates)).foreach(onChange)
       }
       batch.forest
     }
 
-  /** Makes an edit through this forester, then passes on the entry it recorded in the undo
-    * history, or `None` if it made no difference. An edit of several batches gives the last one's.
+  /** Undoes a change made here, unless what it touched has changed since. Like [[batch]], this is
+    * deferred when called from within an Airstream transaction.
     *
-    * An edit only counts if it's made by the time any transactions that it starts have ended. Like
-    * [[batch]], this is deferred when called from within an Airstream transaction. */
-  def track(edit: => Unit)(onComplete: Option[Entry[ID, T]] => Unit): Unit =
-    // Transactions started inside another run in order, each with those that it starts in turn. So
-    // batches made before this are already in the history, and ones made after it aren't yet.
-    Transaction { _ =>
-      val previous = history.undoStack.headOption
-      edit
-      Transaction(_ => onComplete(history.undoStack.headOption.filterNot(entry => previous.exists(_ eq entry))))
-    }
+    * @param onComplete told whether the change was undone
+    */
+  def undo(change: ForestChange[ID, T])(onComplete: Boolean => Unit): Unit =
+    travel(change.undo, onComplete)
 
-  /** Undoes the most recent recorded batch. Like [[batch]], the undo is deferred when called
-    * from within an Airstream transaction. */
-  def undo(): Unit =
-    travel(_.undo(_), HistoryOutcome.Undone(_), HistoryOutcome.UndoConflict(_))
+  /** As [[undo]], for making a change again that has been undone */
+  def redo(change: ForestChange[ID, T])(onComplete: Boolean => Unit): Unit =
+    travel(change.redo, onComplete)
 
-  /** Redoes the most recently undone batch. Like [[batch]], the redo is deferred when called
-    * from within an Airstream transaction. */
-  def redo(): Unit =
-    travel(_.redo(_), HistoryOutcome.Redone(_), HistoryOutcome.RedoConflict(_))
-
-  private def travel(
-    step: (ForestHistory[ID, T], Forest[ID, T]) => Result[ID, T],
-    onApplied: Entry[ID, T] => HistoryOutcome[ID, T],
-    onConflict: Entry[ID, T] => HistoryOutcome[ID, T]
-  ): Unit =
+  private def travel(toUpdates: Forest[ID, T] => Option[List[Update[ID, T]]], onComplete: Boolean => Unit): Unit =
     forestState.update { forest =>
-      step(history, forest) match {
-        case Result.NothingToDo() =>
-          forest
-
-        case Result.Conflict(entry, updatedHistory) =>
-          setHistory(updatedHistory)
-          historyOutcomeBus.emit(onConflict(entry))
-          forest
-
-        case Result.Applied(entry, updates, updatedHistory) =>
-          // Saved like any other batch, but not recorded
-          emit(updates)
-          setHistory(updatedHistory)
-          historyOutcomeBus.emit(onApplied(entry))
-          ForestResolver.resolve(forest, updates)
-      }
+      val maybeUpdates = toUpdates(forest)
+      // Saved like any other batch, but it isn't a new change
+      maybeUpdates.foreach(emit)
+      onComplete(maybeUpdates.nonEmpty)
+      maybeUpdates.fold(forest)(ForestResolver.resolve(forest, _))
     }
 
   private def emit(updates: List[Update[ID, T]]): Unit = {
@@ -211,13 +158,8 @@ final class Forester[ID, T](
     updateBus.emit(updates)
   }
 
-  private def setHistory(updated: ForestHistory[ID, T]): Unit = {
-    history = updated
-    historyStatusState.set(HistoryStatus(updated.undoStack.headOption, updated.redoStack.headOption))
-  }
-
-  /** Intended for batches that should not be propagated to an external observer. They aren't
-    * recorded in the undo history either. */
+  /** Intended for batches that should not be propagated to an external observer. They can't
+    * be undone either. */
   def inject(updates: List[Update[ID, T]]): Unit =
     forestState.update { forest =>
       val updated = ForestResolver.resolve(forest, updates)

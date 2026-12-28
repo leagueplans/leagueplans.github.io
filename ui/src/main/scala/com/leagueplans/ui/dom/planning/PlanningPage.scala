@@ -2,9 +2,8 @@ package com.leagueplans.ui.dom.planning
 
 import com.leagueplans.ui.dom.planning.details.{DetailsColumn, EditRequest, RowSelection, StepDetails}
 import com.leagueplans.ui.dom.planning.drag.DragSession
-import com.leagueplans.ui.dom.planning.forest.Forester
 import com.leagueplans.ui.dom.planning.plan.{CollapsedSteps, FocusController, HotkeyModifiers, PlanElement, StepHover}
-import com.leagueplans.ui.dom.planning.plan.history.UndoToasts
+import com.leagueplans.ui.dom.planning.plan.history.{PlanHistory, UndoToasts}
 import com.leagueplans.ui.dom.planning.player.Visualiser
 import com.leagueplans.ui.dom.plans.{OpenPlan, PlanManager}
 import com.leagueplans.ui.dom.planning.section.{RenderModeControl, SectionContext, SectionDef, SectionKey, Sections, SelectedSection}
@@ -40,7 +39,7 @@ object PlanningPage {
     loadingStatus: L.Element,
     settings: Signal[Plan.Settings],
     account: Var[ViewerAccount],
-    forester: Forester[Step.ID, Step],
+    history: PlanHistory,
     focusContext: FocusContext,
     timings: StepTimings,
     loops: StepLoops,
@@ -57,6 +56,7 @@ object PlanningPage {
     modal: Modal,
     toastPublisher: ToastHub.Publisher
   ): L.Div = {
+    val forester = history.forester
     val displayedState = DisplayedState(focusContext)
     val layout = ColumnLayout.load()
     val fieldEditRequests = EventBus[EditRequest]()
@@ -70,7 +70,7 @@ object PlanningPage {
     val hotkeysEnabled = Signal.combine(isFullWidth, locked).map(!_ && !_)
     val dragSession = DragSession()
     val stepEditor = StepEditor(forester, focusContext, cache.items)
-    val undoToasts = UndoToasts(forester, toastPublisher)
+    val undoToasts = UndoToasts(history, toastPublisher)
     val tips = PlanningTips.load()
     // The newcomers' hints read this, so the steps are only searched once per change
     val planHasEffects =
@@ -85,7 +85,7 @@ object PlanningPage {
         hotkeysEnabled,
         tips,
         planHasEffects,
-        forester,
+        history,
         focusContext,
         focusController,
         collapsedSteps,

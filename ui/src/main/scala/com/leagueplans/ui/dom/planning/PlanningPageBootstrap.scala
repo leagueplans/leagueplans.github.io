@@ -1,9 +1,9 @@
 package com.leagueplans.ui.dom.planning
 
-import com.leagueplans.ui.dom.planning.forest.Forester
+import com.leagueplans.ui.dom.planning.plan.history.PlanHistory
 import com.leagueplans.ui.dom.planning.plan.{CollapsedSteps, FocusController}
 import com.leagueplans.ui.dom.plans.{LoadingStatus, OpenPlan, PlanManager, PlanSwitcher}
-import com.leagueplans.ui.model.plan.{Plan, Step}
+import com.leagueplans.ui.model.plan.Plan
 import com.leagueplans.ui.model.player.{Cache, FocusContext, ViewerAccount}
 import com.leagueplans.ui.model.status.StatusTracker
 import com.leagueplans.ui.projection.client.ProjectionClient
@@ -41,7 +41,8 @@ object PlanningPageBootstrap {
     val timings = projectionClient.timings
 
 
-    val forester = Forester(initialSteps, Observer(updates => subscription.save(StepUpdates(updates))))
+    val history = PlanHistory(initialSteps, saveSteps = Observer(updates => subscription.save(StepUpdates(updates))))
+    val forester = history.forester
     val (focusedStep, focusController) = FocusController(forester)
     val settings = Var(initialPlan.settings)
     val name = Var(initialPlan.name)
@@ -83,7 +84,7 @@ object PlanningPageBootstrap {
       LoadingStatus(manager.state, Val(LoadingStatus.GameData.Loaded)),
       settings.signal,
       account,
-      forester,
+      history,
       // The account applies at once; the worker's problems catch up when it's worked them out
       FocusContext(
         focusedStep,

@@ -1,8 +1,5 @@
 package com.leagueplans.ui.dom.planning.plan.history
 
-import com.leagueplans.ui.dom.planning.forest.Forester
-import com.leagueplans.ui.model.common.forest.ForestHistory.Entry
-import com.leagueplans.ui.model.plan.Step
 import com.leagueplans.uicommon.dom.ToastHub
 import com.leagueplans.uicommon.utils.dom.CommandKey
 
@@ -19,14 +16,14 @@ object UndoToasts {
 /** Reports a change to the plan in a toast with an Undo button. The button only undoes the
   * change while it's still the latest one. Otherwise it would undo something newer.
   */
-final class UndoToasts(forester: Forester[Step.ID, Step], toastPublisher: ToastHub.Publisher) {
+final class UndoToasts(history: PlanHistory, toastPublisher: ToastHub.Publisher) {
   /** Makes a change, then reports it. If it turns out to make no difference, the toast says so
     * instead, and has no Undo button, as that would undo the change before.
     *
     * @param change what the warning calls the change if it can't be undone, such as "the deletion"
     * @param duration how long the toast stays up. Small changes, such as moving items, can use
     *                 [[UndoToasts.brief]], so that toasts don't pile up while they're being made.
-    * @param edit makes the change, through the forester
+    * @param edit makes the change, through the history
     */
   def report(
     title: String,
@@ -34,14 +31,14 @@ final class UndoToasts(forester: Forester[Step.ID, Step], toastPublisher: ToastH
     change: String = "the change",
     duration: FiniteDuration = 8.seconds
   )(edit: => Unit): Unit =
-    forester.track(edit) {
-      case Some(entry) =>
+    history.track(edit) {
+      case Some(recorded) =>
         toastPublisher.publish(
           ToastHub.Type.Info,
           duration,
           title,
           detail,
-          action = Some(ToastHub.Action("Undo", () => undo(entry, change))),
+          action = Some(ToastHub.Action("Undo", () => undo(recorded, change))),
           // Undoing reports in a toast with the same key, which replaces this one
           key = Some(UndoToasts.key)
         )
@@ -55,9 +52,9 @@ final class UndoToasts(forester: Forester[Step.ID, Step], toastPublisher: ToastH
         )
     }
 
-  private def undo(change: Entry[Step.ID, Step], description: String): Unit =
-    if (forester.historyStatus.now().nextUndo.exists(_ eq change))
-      forester.undo()
+  private def undo(change: PlanHistory.Change, description: String): Unit =
+    if (history.status.now().nextUndo.exists(_ eq change))
+      history.undo()
     else
       toastPublisher.publish(
         ToastHub.Type.Warning,
