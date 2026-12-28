@@ -11,6 +11,12 @@ import scala.scalajs.js
 import scala.scalajs.js.JSConverters.*
 import scala.util.{Failure, Success}
 
+object PlanSubscriptions {
+  /** The lock that whoever is reading and writing the plan holds, in any version of the app */
+  def lockName(planID: PlanID): String =
+    s"leagueplans-plan-$planID"
+}
+
 /** The ports subscribed to each plan, along with the plan's Lamport timestamp and its lock.
   *
   * Each deployed version of the app runs its own coordinator, because the coordinator's script
@@ -22,6 +28,8 @@ import scala.util.{Failure, Success}
   * To subscribe a port, take the plan's [[lock]], then [[register]] the port. Deregistering the
   * last port releases the lock. */
 final class PlanSubscriptions[Port](locks: Locks) {
+  import PlanSubscriptions.lockName
+
   private val subscriptions = mutable.Map.empty[PlanID, (LamportTimestamp, Set[Port])]
   private val held = mutable.Map.empty[PlanID, Locks.Held]
   // Locks that were released here, but that the lock manager may not have finished with
@@ -141,9 +149,6 @@ final class PlanSubscriptions[Port](locks: Locks) {
 
   private def dropAll(planID: PlanID): Set[Port] =
     subscriptions.remove(planID).map((_, ports) => ports).getOrElse(Set.empty)
-
-  private def lockName(planID: PlanID): String =
-    s"leagueplans-plan-$planID"
 
   private def describe(error: Throwable): String =
     Option(error.getMessage).getOrElse(error.toString)
