@@ -440,7 +440,7 @@ object RepeatRow {
                 Button(_.handledWith(_.sample(count)) --> draft.start).amend(
                   L.cls(Styles.countButton),
                   L.aria.label <-- Signal.combine(count, timing).map(countLabel),
-                  L.b(L.cls(Styles.value), L.text <-- count.map(n => s"×$n")),
+                  L.b(L.cls(Styles.value), L.text <-- count.map(n => s"×${n.withCommas}")),
                   L.child.maybe <-- timing.map(timing =>
                     Option.when(timing.insideLoop && timing.totalReps > 1)(
                       L.span(L.cls(Styles.note), s"×${timing.totalReps.withCommas} in its loop")
@@ -458,7 +458,7 @@ object RepeatRow {
           L.div(
             L.cls(Styles.help),
             L.child.maybe <-- draft.status.map(_.map {
-              case Right(n) => L.span(L.cls(Styles.valid), s"✓ ×$n · Enter to save, Esc to cancel")
+              case Right(n) => L.span(L.cls(Styles.valid), s"✓ ×${n.withCommas} · Enter to save, Esc to cancel")
               case Left(error) => L.span(L.cls(Styles.invalid), error)
             })
           )
