@@ -13,8 +13,16 @@ object PlanName {
     clean(typed).exists(_ != current)
 
   /** Whether `typed` is the plan's name, as asked for before deleting it. Case and surrounding
-    * whitespace don't matter, so that pasting the name in from elsewhere works.
+    * whitespace don't matter, so that pasting the name in from elsewhere works. Nor does how the
+    * words are spaced, as the page shows two spaces as one, and a no-break space as any other.
     */
   def matches(typed: String, name: String): Boolean =
-    typed.trim.equalsIgnoreCase(name.trim)
+    withPlainSpaces(typed).equalsIgnoreCase(withPlainSpaces(name))
+
+  private def withPlainSpaces(text: String): String =
+    text
+      .map(char => if (char.isWhitespace || char.isSpaceChar) ' ' else char)
+      .split(' ')
+      .filter(_.nonEmpty)
+      .mkString(" ")
 }
