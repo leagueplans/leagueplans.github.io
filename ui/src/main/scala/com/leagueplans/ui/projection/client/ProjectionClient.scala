@@ -28,7 +28,7 @@ object ProjectionClient {
   def prepare(): Unit = {
     val worker = WorkerFactory.projectionWorker()
     spareWorker = Some(worker)
-    // Such as when its script couldn't be loaded. The plan then tries again with a new one.
+    // Such as when its script or the game data couldn't be loaded. The plan then tries again with a new one.
     worker.addEventListener[ErrorEvent]("error", _ => spareWorker = spareWorker.filterNot(_ == worker))
   }
 
