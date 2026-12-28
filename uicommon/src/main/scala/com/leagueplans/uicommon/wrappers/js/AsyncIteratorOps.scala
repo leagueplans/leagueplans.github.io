@@ -11,10 +11,10 @@ object AsyncIteratorOps {
         var acc = List.empty[T]
         var next = js.await(self.next())
         while !next.done do {
-          acc :+= next.value
+          acc ::= next.value
           next = js.await(self.next())
         }
-        acc
+        acc.reverse
       }
   }
 }
