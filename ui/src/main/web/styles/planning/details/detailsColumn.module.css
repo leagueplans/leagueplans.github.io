@@ -75,6 +75,16 @@
   color: #fff;
 }
 
+/* They reach the edges of the column, which would cut the ring off. The strip's height isn't always
+ * a whole number of pixels, so its ring is a pixel further in, or its last row could be lost. */
+.bar:focus-visible {
+  outline-offset: -2px;
+}
+
+.strip:focus-visible {
+  outline-offset: -3px;
+}
+
 .title {
   font-size: 0.7rem;
   font-weight: 500;

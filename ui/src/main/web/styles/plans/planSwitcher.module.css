@@ -28,6 +28,11 @@
   background-color: #5a4f40;
 }
 
+/* In a narrow window, it's a pixel from the top of the page, which would cut the ring off */
+.button:focus-visible {
+  outline-offset: 0;
+}
+
 .buttonName {
   min-width: 0;
   overflow: hidden;

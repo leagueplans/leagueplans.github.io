@@ -30,7 +30,7 @@
 
   /* Around the control that has the keyboard focus. A ring needs a contrast of at least 3:1 with
    * what's behind it: the first has that on everything navy, and the second on the sections' brown
-   * panels. */
+   * panels, which use it as their --focus-ring. */
   --focus-ring:       2px solid var(--navy-accent);
   --focus-ring-brown: 2px solid #ff981f;
 
@@ -39,4 +39,12 @@
   --red:             #ec6a62;
   --red-tint:        #2a1618;
   --red-border:      #7a3431;
+}
+
+/* Every control gets the ring, so that a new one can't be left without. The selector carries no
+ * weight, so any other rule for an outline wins, such as one that draws the ring further in where a
+ * scrolling or clipping parent would cut it off. */
+:where(:focus-visible) {
+  outline: var(--focus-ring);
+  outline-offset: 1px;
 }

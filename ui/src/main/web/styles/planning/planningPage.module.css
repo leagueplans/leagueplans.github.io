@@ -74,6 +74,8 @@
 .state {
   grid-area: state;
   min-width: 0;
+
+  --focus-ring: var(--focus-ring-brown);
 }
 
 .plan {
