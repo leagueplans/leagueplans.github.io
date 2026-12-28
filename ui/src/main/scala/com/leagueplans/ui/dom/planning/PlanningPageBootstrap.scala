@@ -97,7 +97,7 @@ object PlanningPageBootstrap {
       projectionClient.stepsWithErrors,
       subscription.status,
       projectionClient.projectionsStatus,
-      projectionClient.scriptMissing,
+      projectionClient.failure,
       cache,
       tooltip,
       contextMenu,
