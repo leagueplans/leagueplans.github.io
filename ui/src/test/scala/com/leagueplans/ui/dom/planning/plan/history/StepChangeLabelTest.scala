@@ -4,7 +4,7 @@ import com.leagueplans.common.model.Skill
 import com.leagueplans.ui.model.common.forest.Forest.Update
 import com.leagueplans.ui.model.common.forest.{Forest, ForestHistory, ForestInterpreter, ForestResolver, Touched}
 import com.leagueplans.ui.model.plan.Effect.GainExp
-import com.leagueplans.ui.model.plan.{Duration, EffectList, Repetitions, Requirement, Step}
+import com.leagueplans.ui.model.plan.{Duration, EffectList, Repetitions, Requirement, Step, WorldPoint}
 import com.leagueplans.ui.model.player.skill.{Exp, Level}
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should.Matchers
@@ -87,6 +87,10 @@ final class StepChangeLabelTest extends AnyFreeSpec with Matchers {
 
       "a duration" in {
         edit(_.deepCopy(duration = Duration.ticks(10))) shouldEqual "Edit duration on \"Kill the Kalphite Queen\""
+      }
+
+      "a location" in {
+        edit(_.deepCopy(location = Some(WorldPoint(3222, 3218, 0)))) shouldEqual "Edit location on \"Kill the Kalphite Queen\""
       }
 
       "several fields" in {
