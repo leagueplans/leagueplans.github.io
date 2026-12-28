@@ -29,5 +29,14 @@ final class RowSelectionFollowTest extends AnyFreeSpec with Matchers {
       RowSelection.follow(0, before = List("a", "b"), after = List("b")) shouldBe None
       RowSelection.follow(0, before = List("a"), after = List.empty) shouldBe None
     }
+
+    "finds the row that an edited row was merged into" in {
+      RowSelection.follow(2, before = List("30 xp", "move", "20 xp", "quest"), after = List("60 xp", "move", "quest")) shouldBe Some(0)
+      RowSelection.follow(0, before = List("30 xp", "move", "20 xp"), after = List("move", "50 xp")) shouldBe Some(1)
+    }
+
+    "finds nothing if the row has gone, and those around it were merged" in {
+      RowSelection.follow(1, before = List("30 xp", "move", "20 xp"), after = List("50 xp")) shouldBe None
+    }
   }
 }
