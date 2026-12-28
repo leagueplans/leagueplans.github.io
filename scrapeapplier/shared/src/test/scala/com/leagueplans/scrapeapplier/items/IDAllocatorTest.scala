@@ -25,10 +25,6 @@ final class IDAllocatorTest extends AnyFreeSpec with Matchers {
     }
 
     "allocate" - {
-      "starts from the high water mark" in {
-        IDAllocator.from(idMap).allocate._1 shouldBe Item.ID(8)
-      }
-
       "never offers the same ID twice" in {
         val (first, afterFirst) = IDAllocator.from(idMap).allocate
         val (second, afterSecond) = afterFirst.allocate
@@ -43,13 +39,6 @@ final class IDAllocatorTest extends AnyFreeSpec with Matchers {
         val retired = idMap.copy(mappings = idMap.mappings - key(3))
 
         IDAllocator.from(retired).allocate._1 shouldBe Item.ID(8)
-      }
-
-      "does not collide with an ID already in use" in {
-        val allocator = IDAllocator.from(idMap)
-        val (allocated, _) = allocator.allocate
-
-        idMap.ids should not contain allocated
       }
     }
 

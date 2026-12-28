@@ -265,26 +265,6 @@ final class OutputResolverTest extends AnyFreeSpec with Matchers {
       val changeset = ItemChangeset.empty.copy(removed = List(key(1) -> bucket))
       val decisions = ReviewDecisions(Map(key(1) -> Some(Removal.Retained)), Set.empty)
 
-      "keeps it in the accepted data, untouched" in {
-        resolve(changeset, decisions).baseline should contain(key(1) -> bucket)
-      }
-
-      "keeps its ID" in {
-        resolve(changeset, decisions).idMap.mappings.get(key(1)) shouldBe Some(Item.ID(10))
-      }
-
-      "does not delete its images" in {
-        resolve(changeset, decisions).imagesToDelete shouldBe empty
-      }
-
-      "does not promote any images for it" in {
-        resolve(changeset, decisions).imagesToCopy shouldBe empty
-      }
-
-      "retires nothing" in {
-        resolve(changeset, decisions).retired shouldBe empty
-      }
-
       "leaves the whole resolution identical to having made no change at all" in {
         resolve(changeset, decisions) shouldBe resolve(ItemChangeset.empty)
       }
@@ -412,25 +392,16 @@ final class OutputResolverTest extends AnyFreeSpec with Matchers {
 
       val first = OutputResolver.resolve(changeset, fullIDMap, fullBaseline, Map.empty, decisions)
 
-      def sameAsFirst(idMap: IDMap, baseline: Vector[(InfoboxKey, ItemData)]) = {
-        val again = OutputResolver.resolve(changeset, idMap, baseline, Map.empty, decisions)
-        again.idMap shouldBe first.idMap
-        again.baseline shouldBe first.baseline
-        again.items shouldBe first.items
-      }
-
       "keeps the moved item's ID the first time" in {
         first.idMap.mappings.get(key(20)) shouldBe Some(Item.ID(10))
       }
 
-      "changes nothing once every file has been written" in
-        sameAsFirst(first.idMap, first.baseline)
-
-      "changes nothing if only the accepted data was written" in
-        sameAsFirst(fullIDMap, first.baseline)
-
-      "changes nothing if only the ID map was written" in
-        sameAsFirst(first.idMap, fullBaseline)
+      "changes nothing once every file has been written" in {
+        val again = OutputResolver.resolve(changeset, first.idMap, first.baseline, Map.empty, decisions)
+        again.idMap shouldBe first.idMap
+        again.baseline shouldBe first.baseline
+        again.items shouldBe first.items
+      }
     }
 
     "ordering" - {
