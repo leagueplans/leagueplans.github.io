@@ -148,7 +148,7 @@ object SkillCard {
               observer.onNext(Effect.GainExpToTarget(skill, target, gain.expEach))
             )
           case None =>
-            undoToasts.report(s"Gained ${plain(gain.base)} base $skill xp", duration = UndoToasts.brief)(
+            undoToasts.report(s"Gained ${gain.base} base $skill xp", duration = UndoToasts.brief)(
               observer.onNext(Effect.GainExp(skill, gain.actions, gain.expEach.getOrElse(gain.base)))
             )
         }
@@ -236,8 +236,8 @@ object SkillCard {
               case Right(gain) =>
                 (gain.target, gain.expEach) match {
                   case (Some(target), _) => s"Gain xp until ${describe(target)}"
-                  case (None, Some(each)) if gain.actions > 1 => s"Gain ${gain.actions.withCommas} × ${plain(each)} xp"
-                  case (None, _) => s"Gain ${plain(gain.base)} xp"
+                  case (None, Some(each)) if gain.actions > 1 => s"Gain ${gain.actions.withCommas} × $each xp"
+                  case (None, _) => s"Gain ${gain.base} xp"
                 }
               case Left(_) => "Gain xp"
             },
@@ -258,7 +258,7 @@ object SkillCard {
   private def describe(target: ExpTarget): String =
     target match {
       case ExpTarget.AtLevel(level) => s"level $level"
-      case ExpTarget.AtExp(exp) => s"${plain(exp)} xp"
+      case ExpTarget.AtExp(exp) => s"$exp xp"
     }
 
   /** "+2,375 xp at 5× · level 2 → 10" */
@@ -268,7 +268,7 @@ object SkillCard {
       else s"level ${gain.from} → ${gain.to}"
     L.p(
       L.cls(Card.Styles.facts, Card.Styles.wide, Styles.preview),
-      L.span(L.b(s"+${plain(gain.gained)}"), " xp at ", L.b(s"${SkillRows.formatMultiplier(multiplier)}×")),
+      L.span(L.b(s"+${gain.gained}"), " xp at ", L.b(s"${SkillRows.formatMultiplier(multiplier)}×")),
       L.span(ArrowText(levels))
     )
   }
@@ -356,10 +356,6 @@ object SkillCard {
         tooltip
       )
     )
-
-  /** Exp without a trailing ".0", such as "100" or "12.5" */
-  private def plain(exp: Exp): String =
-    if (exp.raw % 10 == 0) (exp.raw / 10).withCommas else exp.toString
 
   private val actionsID = "skill-card-actions"
   private val targetID = "skill-card-target"

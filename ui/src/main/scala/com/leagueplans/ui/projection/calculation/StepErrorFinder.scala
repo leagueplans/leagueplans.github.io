@@ -10,7 +10,7 @@ import com.leagueplans.ui.projection.calculation.StepErrorFinder.Findings
 import com.leagueplans.ui.projection.calculation.loops.{LoopMessages, LoopTally, StopConditions}
 import com.leagueplans.ui.projection.calculation.validation.{EffectValidator, RequirementValidator}
 import com.leagueplans.ui.projection.model.{LoopPasses, StepError, StepTiming}
-import com.leagueplans.uicommon.utils.scala.IntOps.{ordinal, withCommas}
+import com.leagueplans.uicommon.utils.scala.IntOps.ordinal
 import org.scalajs.dom
 import org.scalajs.macrotaskexecutor.MacrotaskExecutor.Implicits.global
 
@@ -168,7 +168,7 @@ final class StepErrorFinder(settings: Plan.Settings, initialPlayer: Player, reso
   private def describe(target: ExpTarget): String =
     target match {
       case ExpTarget.AtLevel(level) => s"level $level"
-      case ExpTarget.AtExp(exp) => s"${(exp.raw / 10).withCommas} xp"
+      case ExpTarget.AtExp(exp) => s"$exp xp"
     }
 
   private def validateStep(

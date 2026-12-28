@@ -86,7 +86,7 @@ object ExpDetail {
     onChange: Observer[Effect],
     onStatus: Observer[Option[Either[String, Effect]]]
   ): L.Span = {
-    val shown = RowAmounts.formatExp(each)
+    val shown = each.toString
     edit(effect, shown, shown.replace(",", ""), s"${skillOf(effect)} xp each", parse, "decimal", onChange, onStatus)
   }
 
