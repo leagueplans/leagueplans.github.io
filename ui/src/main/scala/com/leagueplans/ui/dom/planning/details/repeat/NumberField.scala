@@ -1,11 +1,13 @@
 package com.leagueplans.ui.dom.planning.details.repeat
 
+import com.leagueplans.ui.dom.planning.plan.HotkeyModifiers
 import com.leagueplans.uicommon.dom.OnLeave
 import com.leagueplans.uicommon.dom.form.SelectOnClick
 import com.leagueplans.uicommon.utils.dom.InputMethod
 import com.raquo.airstream.core.{Observer, Signal}
 import com.raquo.airstream.state.Var
 import com.raquo.laminar.api.{L, eventPropToProcessor}
+import com.raquo.laminar.codecs.BooleanAsAttrPresenceCodec
 import org.scalajs.dom.KeyValue
 
 /** A small box for a condition's number. What's typed is saved on Enter, or on leaving the box, once
@@ -46,6 +48,7 @@ final class NumberField[T](
       L.typ("text"),
       L.inputMode(inputMode),
       L.aria.label <-- label,
+      L.htmlAttr(HotkeyModifiers.nothingTypedAttribute, BooleanAsAttrPresenceCodec) <-- typed.signal.map(_.isEmpty),
       SelectOnClick(),
       L.placeholder <-- placeholder,
       L.value <-- Signal.combine(typed.signal, saved).map((typed, saved) => typed.getOrElse(saved)),

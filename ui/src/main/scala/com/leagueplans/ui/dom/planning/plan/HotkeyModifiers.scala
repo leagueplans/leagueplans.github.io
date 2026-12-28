@@ -15,6 +15,10 @@ object HotkeyModifiers {
     * the step behind it as well */
   val ownKeysAttribute: String = "data-own-keys"
 
+  /** Marks a text box that keeps the focus after saving, while nothing unsaved is typed in it. It has
+    * no typing to take back, so undo and redo are for the plan. */
+  val nothingTypedAttribute: String = "data-nothing-typed"
+
   /** @param enabled whether the shortcuts act, which they shouldn't while the plan is hidden
     * @param undoEnabled the same for undo and redo, which act on more than the steps
     */
@@ -188,10 +192,10 @@ object HotkeyModifiers {
       }
 
   // Listens on keydown, so that holding the keys repeats the undo or redo, as it does in text
-  // boxes. Text boxes are ignored, so they keep their own undo history.
+  // boxes. Text boxes are ignored, so they keep their own undo history, unless they've nothing to undo.
   private def toHistoryListener(enabled: Signal[Boolean], controller: UndoController): Binder.Base =
     keyDowns(enabled)
-      .filterNot(shouldIgnore)
+      .filterNot(event => shouldIgnore(event) && !hasNothingTyped(event.target))
       .filter(event => (event.ctrlKey || event.metaKey) && !event.altKey) --> { event =>
         (ShortcutKey(event), event.shiftKey) match {
           case ("z", false) =>
@@ -207,6 +211,12 @@ object HotkeyModifiers {
   private def isSelectableRow(target: org.scalajs.dom.EventTarget): Boolean =
     target match {
       case e: Element => e.hasAttribute(RowSelection.rowAttribute)
+      case _ => false
+    }
+
+  private def hasNothingTyped(target: org.scalajs.dom.EventTarget): Boolean =
+    target match {
+      case e: Element => e.hasAttribute(nothingTypedAttribute)
       case _ => false
     }
 
