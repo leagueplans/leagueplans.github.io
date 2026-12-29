@@ -44,6 +44,13 @@ object PlaceMarkers {
     mapMove: Option[(Move, String)] = None
   )
 
+  /** All that a marker shows, and what its handler is told
+    *
+    * @param index the place's index in the scene
+    * @param plane the floor on show
+    */
+  private final case class Shown(place: Place, index: Int, plane: Int, badgesShown: Boolean, marks: Marks)
+
   private def phaseClass(phase: Phase): String =
     phase match {
       case Phase.Before => Styles.before
@@ -125,36 +132,35 @@ object PlaceMarkers {
 final class PlaceMarkers(map: LeafletMap, handler: PlaceMarkers.Handler, tooltip: Tooltip) {
   import PlaceMarkers.*
 
-  /** The markers drawn, by their place's index in the scene */
-  private val drawn = DrawnMarkers[Int](map)
-  /** What the markers drawn show: the scene, the floor on show, and whether badges are shown */
-  private var drawnFor = Option.empty[(Scene, Int, Boolean)]
+  /** The markers drawn, by all that they show */
+  private val drawn = DrawnMarkers[Shown](map)
+  /** The places with a marker, by their index in the scene */
+  private var places = Set.empty[Int]
 
-  /** Draws markers for the scene's places at the indices, keeping those already drawn for the same
-    * scene, floor and badges, so that panning only draws the places coming into view.
+  /** Draws markers for the scene's places at the indices, keeping those that would look the same. So
+    * panning only draws the places coming into view, and moving to another step only draws the few
+    * that it changes.
     *
     * @param plane the floor on show
     * @param badgesShown whether to draw the markers' badges, which zoomed out would be clutter
     */
   def show(scene: Scene, plane: Int, badgesShown: Boolean, indices: Iterator[Int], marks: Int => Marks): Unit = {
-    if (!drawnFor.exists((drawnScene, drawnPlane, drawnBadges) => (drawnScene eq scene) && drawnPlane == plane && drawnBadges == badgesShown)) {
-      clear()
-      drawnFor = Some((scene, plane, badgesShown))
-    }
-    drawn.show(indices.toSet)(index => draw(scene.places(index), index, plane, badgesShown, marks(index)))
+    val shown = indices.map(index => Shown(scene.places(index), index, plane, badgesShown, marks(index))).toSet
+    places = shown.map(_.index)
+    drawn.show(shown)(marker => draw(marker.place, marker.index, marker.plane, marker.badgesShown, marker.marks))
   }
 
   def isDrawn(index: Int): Boolean =
-    drawn.isDrawn(index)
+    places.contains(index)
 
   def clear(): Unit = {
     drawn.clear()
-    drawnFor = None
+    places = Set.empty
   }
 
   /** Picks out the markers of the places, among those drawn, and only those */
   def highlight(indices: Set[Int]): Unit =
-    drawn.foreach((index, element) => element.classList.toggle(Styles.highlighted, indices.contains(index)): Unit)
+    drawn.foreach((marker, element) => element.classList.toggle(Styles.highlighted, indices.contains(marker.index)): Unit)
 
   /** @param index the place's index in the scene */
   private def draw(place: Place, index: Int, plane: Int, badgesShown: Boolean, marks: Marks): DrawnMarkers.Drawn = {
