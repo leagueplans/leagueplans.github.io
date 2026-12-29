@@ -98,6 +98,10 @@ final class Popover private[Popover](status: Var[Option[Popover.Open]]) {
   def isOpenOn(element: Element): Boolean =
     status.now().exists(_.anchor == element)
 
+  /** Whether any card is open now */
+  def isOpen: Boolean =
+    status.now().nonEmpty
+
   /** Add to anything a card can be anchored to, so that its card closes when it's removed */
   val closesWithAnchor: L.Modifier[L.Element] =
     L.onUnmountCallback(element =>

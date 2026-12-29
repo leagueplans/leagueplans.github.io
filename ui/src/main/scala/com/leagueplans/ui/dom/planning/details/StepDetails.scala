@@ -6,7 +6,7 @@ import com.leagueplans.ui.dom.planning.details.repeat.NotRunNotice
 import com.leagueplans.ui.dom.planning.drag.DragSession
 import com.leagueplans.ui.dom.planning.drag.DragSession.Dragged
 import com.leagueplans.ui.dom.planning.forest.Forester
-import com.leagueplans.ui.dom.planning.plan.FocusController
+import com.leagueplans.ui.dom.planning.plan.{FocusController, HotkeyModifiers}
 import com.leagueplans.ui.dom.planning.section.SectionKey
 import com.leagueplans.ui.model.plan.{Effect, ExpMultiplier, Plan, Requirement, Step}
 import com.leagueplans.ui.model.player.{Cache, Player}
@@ -136,7 +136,10 @@ object StepDetails {
         case (command, Some(row)) => run(row, command)
         case (_, None) => ()
       },
-      L.documentEvents(_.onKeyDown).filter(event => event.key == KeyValue.Escape && !isTyping(event.target)) -->
+      // While a dialog or a card is open, Esc closes that and does nothing else
+      L.documentEvents(_.onKeyDown).filter(event =>
+        event.key == KeyValue.Escape && !isTyping(event.target) && !HotkeyModifiers.modalIsOpen() && !popover.isOpen
+      ) -->
         (_ => selection.select(None)),
       L.div(
         L.cls(Styles.header),
