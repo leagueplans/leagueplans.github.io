@@ -70,6 +70,13 @@ final class Floors(map: LeafletMap) {
         index(current).load(force).map(result => if (result.nonEmpty && base.now().contains(current)) refresh())
     }
 
+  /** Takes the tiles off the map. Call it before the map is removed, as an index that's still loading
+    * would otherwise draw its tiles on a map that's gone. */
+  def close(): Unit = {
+    base.set(None)
+    clear()
+  }
+
   /** Which tiles a view has, as [[PlaneTiles.base]] says where they are */
   def tiles(base: String): Future[PlaneTiles.Available] =
     index(base).load()
