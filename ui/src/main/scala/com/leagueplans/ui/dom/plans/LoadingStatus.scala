@@ -39,7 +39,7 @@ object LoadingStatus {
           L.text <-- Signal.combine(state, isStuck).flatMapSwitch {
             case (State.Opening(_, _, progress), _) => progress.map(_.map(describe).getOrElse(""))
             case (State.Updating(_, _), _) =>
-              Signal.fromValue("It was made with an older version of the site. This can take a few seconds.")
+              Signal.fromValue("The plan was made with an older version of the site. Updating can take a few seconds.")
             case (_, true) =>
               Signal.fromValue("The game data couldn't be loaded. Reload the page to try again.")
             case _ => Signal.fromValue("")

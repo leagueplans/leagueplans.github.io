@@ -70,7 +70,7 @@ object PlanRow {
     new Date(date.getFullYear().toInt, date.getMonth().toInt, date.getDate().toInt).getTime()
 
   private val olderVersionNote =
-    "Made with an older version of the site. Opening it brings it up to date, which can take a few seconds."
+    "Made with an older version of the site. Opening the plan brings it up to date, which can take a few seconds."
 
   @js.native @JSImport("/styles/plans/planRow.module.css", JSImport.Default)
   private object Styles extends js.Object {

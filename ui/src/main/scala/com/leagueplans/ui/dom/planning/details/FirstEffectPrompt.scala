@@ -39,7 +39,7 @@ object FirstEffectPrompt {
           "Tell the planner what you'll gain or use up in this step, and it'll keep track of your character's progress for you. Open a section to add to this step:"
         ),
         L.div(L.cls(Styles.options), sections.map(toOption(_, _, openSection))),
-        Tip.text("Not every step needs this. A step can also be just a note.")
+        Tip.text("Not every step needs an effect. A step can also be just a note.")
       )
     ))
 

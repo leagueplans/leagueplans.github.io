@@ -90,7 +90,7 @@ object PlanTips {
           "Next, click your step to select it",
           Some(tips),
           Tip.text(
-            "It's glowing in the list above. Once a step is selected, you can say what it does, such as the xp or items it gives you."
+            "The step is glowing in the list above. Once a step is selected, you can say what it does, such as the xp or items it gives you."
           )
         )
       case FirstStepTip.OpenDetails =>
@@ -98,7 +98,7 @@ object PlanTips {
           "Now open the step details",
           Some(tips),
           Tip.text(
-            "The step details panel is folded away on the right-hand edge of the screen, and glowing. Click it to open it, then you can say what your step does."
+            "The step details panel is folded away on the right-hand edge of the screen, and glowing. Click the panel to open it, then you can say what your step does."
           )
         )
     }).amend(L.cls(Styles.underSteps))
@@ -130,7 +130,7 @@ object PlanTips {
         "Click Add step, glowing at the top of this column. The new step goes inside the selected step, as a substep. That's how you break a big step into smaller ones."
       ),
       Tip.text(
-        "To put it after the selected step instead, press ", Tip.key("Shift"), " + ", Tip.key("Tab"), " while you're typing it."
+        "To put the new step after the selected one instead, press ", Tip.key("Shift"), " + ", Tip.key("Tab"), " while you're typing."
       ),
       Tip.text("Click any step to see your character as they'll be at that point.")
     ).amend(L.cls(Styles.underSteps))
