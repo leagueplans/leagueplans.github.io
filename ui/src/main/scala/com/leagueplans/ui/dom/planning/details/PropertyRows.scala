@@ -210,7 +210,7 @@ object PropertyRows {
         icon("M4.5 4.5l7 7M11.5 4.5l-7 7")
       ),
       tooltip.register(
-        toTooltip("Where", s"Where this step happens, as game coordinates. ${CommandKey.name}+click in the Map section to place or move it."),
+        toTooltip("Where", s"Where this step happens, as game coordinates. ${CommandKey.name}+click in the Map section to place or move the step."),
         FloatingConfig.basicTooltip(Placement.left)
       )
     )

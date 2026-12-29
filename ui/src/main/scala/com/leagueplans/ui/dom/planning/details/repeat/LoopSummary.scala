@@ -18,7 +18,7 @@ object LoopSummary {
     case Problems(problems: List[LoopProblem], hasMore: Boolean)
   }
 
-  /** How many times the step ran, such as "412", or "21–27" when that differs between the times the plan reaches it */
+  /** How many times the step ran, such as "412", or "21–27" when that differs between the times the plan reaches this step */
   def count(passes: LoopPasses): String =
     if (passes.fewest == passes.most) passes.most.withCommas
     else s"${passes.fewest.withCommas}–${passes.most.withCommas}"
@@ -28,7 +28,7 @@ object LoopSummary {
     val until = StopConditions.describe(condition, items)
     passes match {
       case None => s"Repeats until $until. Working out how many times that takes…"
-      case Some(passes) if passes.count > 1 => s"Runs ${ran(passes)} each time the plan reaches it, until $until"
+      case Some(passes) if passes.count > 1 => s"Runs ${ran(passes)} each time the plan reaches this step, until $until"
       case Some(passes) if passes.most == 0 => s"Doesn't run, though it repeats until $until"
       case Some(passes) => s"Runs ${times(passes.most)}, until $until"
     }
@@ -60,12 +60,12 @@ object LoopSummary {
       case Nil =>
         "Doesn't run"
       case all if all.size == passes.count && all.forall(_.reps == 1) =>
-        s"Runs once, on the ${passes.count} times the plan reaches it"
+        s"Runs once, on the ${passes.count} times the plan reaches this step"
       case all if all.size == passes.count =>
         val counts = all.map(_.reps.withCommas)
-        s"Runs ${counts.init.mkString(", ")} and ${counts.last} times, on the ${passes.count} times the plan reaches it"
+        s"Runs ${counts.init.mkString(", ")} and ${counts.last} times, on the ${passes.count} times the plan reaches this step"
       case _ =>
-        s"Runs ${ran(passes)}, on each of the ${passes.count.withCommas} times the plan reaches it"
+        s"Runs ${ran(passes)}, on each of the ${passes.count.withCommas} times the plan reaches this step"
     }
 
   private def stopsForAnyOfSeveral(repetitions: Repetitions): Boolean =

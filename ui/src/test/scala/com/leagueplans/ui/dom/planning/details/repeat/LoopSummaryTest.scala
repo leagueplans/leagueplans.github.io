@@ -67,12 +67,12 @@ final class LoopSummaryTest extends AnyFreeSpec with Matchers {
 
       "gives the range when the plan reaches the step more than once" in {
         LoopSummary.tooltip(hunter60, Some(summarise(hunter60, List(27, 21).map(run(_, LoopRun.Outcome.Met(List(hunter60)))))), items) shouldBe
-          "Runs 21–27 times each time the plan reaches it, until Hunter reaches level 60"
+          "Runs 21–27 times each time the plan reaches this step, until Hunter reaches level 60"
       }
 
       "says once when it runs once each time the plan reaches the step" in {
         LoopSummary.tooltip(hunter60, Some(summarise(hunter60, List(1, 1).map(run(_, LoopRun.Outcome.Met(List(hunter60)))))), items) shouldBe
-          "Runs once each time the plan reaches it, until Hunter reaches level 60"
+          "Runs once each time the plan reaches this step, until Hunter reaches level 60"
       }
 
       "says the times are being worked out before they're known" in {
@@ -106,22 +106,22 @@ final class LoopSummaryTest extends AnyFreeSpec with Matchers {
 
       "lists a few times the plan reaches the step" in {
         result(hunter60, List(27, 24, 21).map(run(_, LoopRun.Outcome.Met(List(hunter60))))*) shouldBe
-          Result.Stops("Runs 27, 24 and 21 times, on the 3 times the plan reaches it")
+          Result.Stops("Runs 27, 24 and 21 times, on the 3 times the plan reaches this step")
       }
 
       "says once when a few times the plan reaches the step it runs once each" in {
         result(hunter60, List(1, 1, 1).map(run(_, LoopRun.Outcome.Met(List(hunter60))))*) shouldBe
-          Result.Stops("Runs once, on the 3 times the plan reaches it")
+          Result.Stops("Runs once, on the 3 times the plan reaches this step")
       }
 
       "gives the range across many times the plan reaches the step" in {
         result(hunter60, List(5, 6, 7, 8, 9).map(run(_, LoopRun.Outcome.Met(List(hunter60))))*) shouldBe
-          Result.Stops("Runs 5–9 times, on each of the 5 times the plan reaches it")
+          Result.Stops("Runs 5–9 times, on each of the 5 times the plan reaches this step")
       }
 
       "says once when many times the plan reaches the step it runs once each" in {
         result(hunter60, List.fill(6)(run(1, LoopRun.Outcome.Met(List(hunter60))))*) shouldBe
-          Result.Stops("Runs once, on each of the 6 times the plan reaches it")
+          Result.Stops("Runs once, on each of the 6 times the plan reaches this step")
       }
 
       "gives a loop's problems" in {

@@ -25,7 +25,7 @@ object PlanSubscription {
   case object TakenOver extends Status.Problem {
     val reason: String =
       "This plan has been opened in a tab running a different version of the site. " +
-        "Reload this page to continue editing it."
+        "Reload this page to continue editing your plan."
   }
 }
 

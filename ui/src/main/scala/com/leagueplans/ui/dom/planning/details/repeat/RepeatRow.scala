@@ -431,7 +431,7 @@ object RepeatRow {
                   L.b(L.cls(Styles.value), L.text <-- count.map(n => s"×$n")),
                   L.child.maybe <-- timing.map(timing =>
                     Option.when(timing.insideLoop && timing.totalReps > 1)(
-                      L.span(L.cls(Styles.note), s"×${timing.totalReps.withCommas} in its loop")
+                      L.span(L.cls(Styles.note), s"×${timing.totalReps.withCommas} in all")
                     )
                   )
                 ),
@@ -458,7 +458,7 @@ object RepeatRow {
   /** The button's label is read in place of what's in it, so it gives the numbers too. It starts with the name of
     * the field that the button opens. */
   private[repeat] def countLabel(count: Int, timing: StepTiming): String = {
-    val inLoop = if (timing.insideLoop && timing.totalReps > 1) s", making ${timing.totalReps.withCommas} in its loop" else ""
+    val inLoop = if (timing.insideLoop && timing.totalReps > 1) s", making ${timing.totalReps.withCommas} in all" else ""
     s"$countName: ${count.withCommas}$inLoop"
   }
 
