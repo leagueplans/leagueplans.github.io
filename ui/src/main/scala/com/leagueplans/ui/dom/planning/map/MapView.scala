@@ -219,6 +219,10 @@ final class MapView(
   def indexFailed: Signal[Boolean] =
     floors.indexFailed
 
+  /** How many floors of the map on show have imagery, once that's known */
+  def drawnFloors: Signal[Option[Int]] =
+    floors.drawn
+
   /** Whether none of the pictures of the map on show could be loaded */
   def nothingLoaded: Signal[Boolean] =
     floors.nothingLoaded

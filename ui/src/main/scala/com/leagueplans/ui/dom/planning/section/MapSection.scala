@@ -1,6 +1,6 @@
 package com.leagueplans.ui.dom.planning.section
 
-import com.leagueplans.ui.dom.planning.map.{Atlas, LocationBar, MapIntro, MapSettings, MapSettingsPanel, MapUnavailable, MapView, PlaceSearch, PointText}
+import com.leagueplans.ui.dom.planning.map.{Atlas, Floors, LocationBar, MapIntro, MapSettings, MapSettingsPanel, MapUnavailable, MapView, PlaceSearch, PointText}
 import com.leagueplans.ui.dom.planning.plan.history.UndoToasts
 import com.leagueplans.ui.model.common.forest.Forest
 import com.leagueplans.ui.model.plan.{Step, WorldPoint}
@@ -39,6 +39,7 @@ object MapSection {
     var view = Option.empty[MapView]
     val indexFailed = Var[Signal[Boolean]](Signal.fromValue(false))
     val nothingLoaded = Var[Signal[Boolean]](Signal.fromValue(false))
+    val drawnFloors = Var[Signal[Option[Int]]](Signal.fromValue(None))
     val unavailable = MapUnavailable.isShown(indexFailed.signal.flattenSwitch, nothingLoaded.signal.flattenSwitch)
     val settings = Var(MapSettings.load())
     /** Whether the plan's steps are drawn. Not saved: hiding them is for a quick look underneath. */
@@ -101,6 +102,7 @@ object MapSection {
               view = Some(made)
               indexFailed.set(made.indexFailed)
               nothingLoaded.set(made.nothingLoaded)
+              drawnFloors.set(made.drawnFloors)
           }
           Atlas.load().foreach(_ => if (!Atlas.loaded.hasMaps) mapsWereMissing = true)
           val observer = new dom.ResizeObserver((_, _) => view.foreach(_.resized()))
@@ -130,7 +132,7 @@ object MapSection {
       L.div(
         L.cls(Styles.side),
         picker(shown.signal, map => view.foreach(_.showMap(map))),
-        planes(shown.signal, p => view.foreach(_.showPlane(p)), ctx.tooltip)
+        planes(shown.signal, drawnFloors.signal.flattenSwitch, p => view.foreach(_.showPlane(p)), ctx.tooltip)
       ),
       L.div(
         L.cls(Styles.toolbar),
@@ -215,11 +217,20 @@ object MapSection {
     )
 
   /** The floors of the map on show, when it has more than one */
-  private def planes(shown: Signal[Shown], show: Int => Unit, tooltip: Tooltip): L.Div =
+  private def planes(
+    shown: Signal[Shown],
+    drawn: Signal[Option[Int]],
+    show: Int => Unit,
+    tooltip: Tooltip
+  ): L.Div = {
+    val floors =
+      Signal.combine(shown, drawn).map((shown, drawn) =>
+        Floors.offered(shown.atlas.floors(shown.view), drawn, shown.plane)
+      ).distinct
     L.div(
       L.cls(Styles.planes),
-      L.display <-- shown.map(shown => if (shown.atlas.floors(shown.view) > 1) "" else "none"),
-      L.children <-- shown.map(shown => shown.atlas.floors(shown.view)).distinct.map(floors =>
+      L.display <-- floors.map(floors => if (floors > 1) "" else "none"),
+      L.children <-- floors.map(floors =>
         (0 until floors).map { p =>
           val name = if (p == 0) "Ground floor" else s"Floor $p"
           Button(_.handled --> (_ => show(p))).amend(
@@ -233,6 +244,7 @@ object MapSection {
         }
       )
     )
+  }
 
   @js.native @JSImport("/styles/planning/section/mapSection.module.css", JSImport.Default)
   private object Styles extends js.Object {

@@ -24,6 +24,19 @@ object Floors {
 
   private[map] def readIndex(json: Json): Option[PlaneTiles.Tiles] =
     json.as[TileIndex].toOption.map(_.tiles.view.mapValues(_.toSet).toMap)
+
+  /** How many floors a view has imagery for, counting those beneath one that does */
+  private[map] def drawn(tiles: PlaneTiles.Tiles): Int =
+    tiles.collect { case (layer, positions) if positions.nonEmpty => layer.plane + 1 }.maxOption.getOrElse(1)
+
+  /** How many floors to offer. The game's data allows some maps floors that have nothing on them.
+    *
+    * @param allowed how many the game's data allows
+    * @param drawn how many have imagery, if that's known
+    * @param current the floor on show, which is always offered, as a step can be on one with no imagery
+    */
+  def offered(allowed: Int, drawn: Option[Int], current: Int): Int =
+    drawn.fold(allowed)(_.min(allowed)).max(current + 1)
 }
 
 /** The map's imagery for the view and floor on show. Upper floors are sparse, so the ground floor
@@ -55,6 +68,12 @@ final class Floors(map: LeafletMap) {
   /** Whether the index of the view on show couldn't be loaded */
   val indexFailed: Signal[Boolean] =
     base.signal.flatMapSwitch(_.fold(Signal.fromValue(false))(index(_).state.map(_.hasFailed)))
+
+  /** How many floors of the view on show have imagery, once its index has loaded */
+  val drawn: Signal[Option[Int]] =
+    base.signal.flatMapSwitch(
+      _.fold(Signal.fromValue(Option.empty[Int]))(index(_).state.map(_.toOption.map(Floors.drawn)))
+    )
 
   /** @param newBase where the view's tiles are, as [[PlaneTiles.base]] says */
   def show(newBase: String, newPlane: Int): Unit =
