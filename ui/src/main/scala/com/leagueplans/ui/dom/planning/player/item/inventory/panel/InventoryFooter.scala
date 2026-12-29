@@ -63,6 +63,9 @@ object InventoryFooter {
     )
   }
 
+  /** Shared by the toasts about copying, so that each replaces the last */
+  private val copyKey = "bank-tag"
+
   private def copyTags(stacks: List[ItemStack], tabName: String, toasts: ToastHub.Publisher): Unit = {
     import org.scalajs.macrotaskexecutor.MacrotaskExecutor.Implicits.global
     window.navigator.clipboard.writeText(BankTags.layout(tabName, stacks)).toFuture.onComplete {
@@ -71,14 +74,16 @@ object InventoryFooter {
           ToastHub.Type.Success,
           8.seconds,
           s"Copied the inventory as the $tabName bank tag tab",
-          Some(s"In the game's bank, right-click the + tab and choose Import tag tab. It needs RuneLite's Bank Tags plugin.")
+          Some(s"In the game's bank, right-click the + tab and choose Import tag tab. It needs RuneLite's Bank Tags plugin."),
+          key = Some(copyKey)
         )
       case Failure(_) =>
         toasts.publish(
           ToastHub.Type.Error,
           6.seconds,
           "Couldn't copy to the clipboard",
-          Some("The browser didn't allow it. Try again after clicking on the page.")
+          Some("The browser didn't allow it. Try again after clicking on the page."),
+          key = Some(copyKey)
         )
     }
   }

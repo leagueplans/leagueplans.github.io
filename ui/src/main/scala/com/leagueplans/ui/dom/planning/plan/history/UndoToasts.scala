@@ -61,8 +61,9 @@ final class UndoToasts(forester: Forester[Step.ID, Step], toastPublisher: ToastH
     else
       toastPublisher.publish(
         ToastHub.Type.Warning,
-        6.seconds,
+        15.seconds,
         s"Couldn't undo $description from here",
-        detail = Some(s"You've made other changes since. Undo them first, with ${CommandKey.name}+Z.")
+        detail = Some(s"You've made other changes since. Undo them first, with ${CommandKey.name}+Z."),
+        key = Some("undo-refused")
       )
 }

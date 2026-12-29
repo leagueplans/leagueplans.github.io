@@ -40,6 +40,10 @@ object DownloadButton {
       .withContent(FontAwesome.icon(FreeSolid.faDownload), () => onClick(id, name(), storage, toastPublisher))
       .amend(IconButtonModifiers("Download plan file", "Download plan file", tooltip, Placement.left))
 
+  /** Each toast about downloading a plan replaces the last one about the same plan */
+  private def toastKey(id: PlanID): String =
+    s"download-$id"
+
   private def onClick(
     id: PlanID,
     name: String,
@@ -52,21 +56,23 @@ object DownloadButton {
           ToastHub.Type.Error,
           15.seconds,
           "Couldn't prepare download",
-          Some(error.message)
+          Some(error.message),
+          key = Some(toastKey(id))
         )
         EventStream.fromValue(())
 
       case Right(plan) =>
-        PlanDownload(name, plan).map(_ => if (plan.isDamaged) warnOfDamage(name, toastPublisher))
+        PlanDownload(name, plan).map(_ => if (plan.isDamaged) warnOfDamage(id, name, toastPublisher))
     }
 
   // A damaged step that was left behind, and isn't in the plan, doesn't stop the download being
   // imported, so this can't say for sure that it won't work
-  private def warnOfDamage(name: String, toastPublisher: ToastHub.Publisher): Unit =
+  private def warnOfDamage(id: PlanID, name: String, toastPublisher: ToastHub.Publisher): Unit =
     toastPublisher.publish(
       ToastHub.Type.Warning,
       20.seconds,
       s"“$name” was downloaded, but it's damaged",
-      Some(s"Importing it may not work, so don't rely on it as a backup. For help, send it to ${HelpContact.description}.")
+      Some(s"Importing it may not work, so don't rely on it as a backup. For help, send it to ${HelpContact.description}."),
+      key = Some(toastKey(id))
     )
 }
