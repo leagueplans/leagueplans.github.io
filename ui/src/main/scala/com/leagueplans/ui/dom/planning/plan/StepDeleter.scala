@@ -3,6 +3,7 @@ package com.leagueplans.ui.dom.planning.plan
 import com.leagueplans.ui.dom.planning.forest.Forester
 import com.leagueplans.ui.dom.planning.plan.history.UndoToasts
 import com.leagueplans.ui.model.plan.Step
+import com.leagueplans.uicommon.utils.scala.StringOps.takeWhole
 
 /** Deletes a step, with its substeps, straight away. A toast says what was deleted and offers
   * to undo it. */
@@ -28,6 +29,6 @@ final class StepDeleter(
 
   private def shorten(description: String): String = {
     val firstLine = description.linesIterator.nextOption().getOrElse("")
-    if (firstLine.length <= 60 && firstLine == description) firstLine else s"${firstLine.take(60).trim}…"
+    if (firstLine.length <= 60 && firstLine == description) firstLine else s"${firstLine.takeWhole(60).trim}…"
   }
 }

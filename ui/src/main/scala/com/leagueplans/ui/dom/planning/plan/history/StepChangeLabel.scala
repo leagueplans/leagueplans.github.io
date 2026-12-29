@@ -2,6 +2,7 @@ package com.leagueplans.ui.dom.planning.plan.history
 
 import com.leagueplans.ui.model.common.forest.ForestHistory.Entry
 import com.leagueplans.ui.model.plan.Step
+import com.leagueplans.uicommon.utils.scala.StringOps.takeWhole
 
 /** Describes a change to a plan's steps, for example "Delete 12 steps" */
 object StepChangeLabel {
@@ -47,5 +48,5 @@ object StepChangeLabel {
 
   private def truncate(description: String): String =
     if (description.length <= maxDescriptionLength) description
-    else s"${description.take(maxDescriptionLength - 1).trim}…"
+    else s"${description.takeWhole(maxDescriptionLength - 1).trim}…"
 }
