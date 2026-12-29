@@ -76,5 +76,5 @@ object DuplicateButton {
   }
 
   private def fail(reason: String, toastPublisher: ToastHub.Publisher): Unit =
-    toastPublisher.publish(ToastHub.Type.Error, 15.seconds, "Couldn't duplicate plan", Some(reason))
+    toastPublisher.publish(ToastHub.Type.Error, 15.seconds, "Couldn't duplicate plan", Some(reason), key = Some("copy-plan"))
 }

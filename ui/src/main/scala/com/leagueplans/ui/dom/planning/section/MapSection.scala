@@ -69,7 +69,8 @@ object MapSection {
               ToastHub.Type.Info,
               UndoToasts.brief,
               "Focus a step to place it",
-              Some(s"${CommandKey.name}+click puts the focused step where you click")
+              Some(s"${CommandKey.name}+click puts the focused step where you click"),
+              key = Some("place-without-focus")
             )
         }
       )
