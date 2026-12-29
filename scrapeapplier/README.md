@@ -1,10 +1,12 @@
 # scrapeapplier
 
-Decides what a scrape of the wiki does to the app's items, and checks that saved plans will still show the right ones.
+Decides what a scrape of the wiki does to the app's items and shops, and checks that saved plans will still show the right ones.
 
-The accepted items are in a repository of their own, [game-data](https://github.com/leagueplans/game-data), whose README describes its files. Only items are handled here: league tasks have [`taskimporter`](../taskimporter).
+The accepted items are in a repository of their own, [game-data](https://github.com/leagueplans/game-data), whose README describes its files. League tasks aren't handled here: they have [`taskimporter`](../taskimporter).
 
 ## From a scrape to the app
+
+This is what happens to items. [Shops](#shops) are simpler.
 
 1. [`scraper`](../scraper) reads every item from the wiki, compares them with the accepted ones, and writes the differences to a **changeset** in the `game-data` checkout's `tmp`, along with any new icons.
 2. `scrapeapplier` applies what it can be sure of to the accepted items, and leaves the rest as a smaller changeset.
@@ -39,6 +41,28 @@ If a check fails, it writes no items, and the error says what's wrong.
 - **If any of the scrape's requests failed,** new items are left out, and so is any change to a game ID that an item already had.
 
 It never retires an item. Only a person can say that one has left the game, or was merged into another.
+
+## Shops
+
+Shops refer to items by ID, so apply the items first. The scraper writes every shop to the checkout's `tmp/dump/data/shops.json`, rather than only what changed. This applies them:
+
+```bash
+sbt "scrapeapplierJVM/runMain com.leagueplans.scrapeapplier.shops.Main ../game-data"
+```
+
+It writes:
+
+- **`shops/shops.json`:** the accepted shops, each with an ID of our own.
+- **`shops/findings.json`:** what the scrape said that a person should look at, so that the next report has only what's new.
+- **`tmp/shop-changes.md`:** everything that changed, with what's likeliest to be a mistake first.
+- **`tmp/shops-to-review.md`:** only what's left for a person. It isn't there if nothing is.
+
+A shop is known by its wiki page and the label of its stock table, ignoring the label's case and punctuation. Everything is accepted, except:
+
+- **A shop that has gone** is kept, as it may have been renamed.
+- **An item that's sold in a different amount,** such as in 100s rather than 250s, keeps its old price. Plans save how many were bought, and the amount is only read out of the item's name on the wiki.
+
+There's no review tool for these, as they're rare. The report says what to change in `shops/shops.json`.
 
 ## Changing it
 

@@ -73,6 +73,8 @@ lazy val common =
   */
 lazy val scrapeapplier =
   crossProject(JVMPlatform, JSPlatform).in(file("scrapeapplier"))
+    // The items are what `run` applies. The shops have a command of their own.
+    .jvmSettings(Compile / run / mainClass := Some("com.leagueplans.scrapeapplier.items.Main"))
     .dependsOn(codec % "test->test", common % "compile->compile;test->test")
 
 /** Turns the accepted data into the files that the app loads, once it's been checked.
