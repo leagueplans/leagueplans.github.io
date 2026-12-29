@@ -18,7 +18,7 @@ import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should.Matchers
 
 final class EffectValidatorTest extends AnyFreeSpec with Matchers {
-  private def item(id: Int, name: String, bankable: Item.Bankable = Item.Bankable.Yes(stacks = true), equipmentType: Option[EquipmentType] = None): Item =
+  private def item(id: Int, name: String, bankable: Item.Bankable = Item.Bankable.Yes(stacks = true), noteable: Boolean = true, equipmentType: Option[EquipmentType] = None): Item =
     Item(
       Item.ID(id),
       gameID = None,
@@ -27,7 +27,7 @@ final class EffectValidatorTest extends AnyFreeSpec with Matchers {
       NonEmptyList.one((Item.Image.Bin(1), Item.Image.Path("1/1.png"))),
       bankable,
       stackable = false,
-      noteable = true,
+      noteable,
       equipmentType,
       infobox = InfoboxKey(id, List.empty)
     )
@@ -40,8 +40,10 @@ final class EffectValidatorTest extends AnyFreeSpec with Matchers {
 
   private val relic = item(6, "Relic", bankable = Item.Bankable.No, equipmentType = Some(EquipmentType.Weapon))
 
+  private val stone = item(7, "Stone", noteable = false)
+
   private val cache = Cache(
-    Set(logs, present, axe, shield, greatsword, relic),
+    Set(stone, logs, present, axe, shield, greatsword, relic),
     Set(Quest(1, "Cook's Assistant", points = 1)),
     Set(DiaryTask(1, DiaryRegion.Ardougne, DiaryTier.Easy, "Pick a flower")),
     Set(LeagueTask(1, "Task", "Do a task", leagues1Props = Some(LeagueTaskTier.Easy))),
@@ -104,6 +106,20 @@ final class EffectValidatorTest extends AnyFreeSpec with Matchers {
       val holding = player((Kind.Bank, present) -> 2)
       problems(remove(ItemChange.By(-1)), holding) shouldBe empty
       problems(remove(ItemChange.Empty), holding) shouldBe empty
+    }
+
+    "adding items as notes needs them to be noteable" in {
+      def change(item: Item.ID, change: ItemChange, note: Boolean = true) = AddItem(item, change, Kind.Inventory, note)
+      problems(change(logs.id, ItemChange.By(1)), player()) shouldBe empty
+      problems(change(stone.id, ItemChange.By(1)), player()) shouldBe List("Stone can't be noted")
+      problems(change(stone.id, ItemChange.By(1), note = false), player()) shouldBe empty
+    }
+
+    "removing notes of items that can't be noted is how to put that right" in {
+      def change(change: ItemChange) = AddItem(stone.id, change, Kind.Inventory, note = true)
+      val holding = resolver.resolve(player(), change(ItemChange.By(2)))
+      problems(change(ItemChange.By(-1)), holding) shouldBe empty
+      problems(change(ItemChange.Empty), holding) shouldBe empty
     }
 
     "removing items needs them to be held" in {
