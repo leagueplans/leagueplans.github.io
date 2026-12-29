@@ -134,6 +134,11 @@ final class MapView(
   /** The last move made, and when */
   private var lastMove = Option.empty[(() => Unit, Double)]
 
+  /** Whether the player has moved the map since it last moved by itself */
+  private var movedByPlayer = false
+  /** Counts what changes the map on show, so that an answer that comes late can tell it's out of date */
+  private var moves = 0
+
   private val floors = Floors(map)
   // Made first, so that the lines and entrances go under the markers
   private val lines = RouteLines(map)
@@ -190,14 +195,16 @@ final class MapView(
   /** Moves from the world's own layout to the game's maps, once they've loaded
     *
     * @param late whether they couldn't be loaded at first, in which case the map has been used
-    *             without them, and stays where it is
+    *             without them, and stays where it is. It does so too if the player has moved it
+    *             while they were loading.
     */
   def useMaps(loaded: Atlas, late: Boolean): Unit =
     if (loaded.hasMaps && !atlas.hasMaps) {
+      val stay = late || movedByPlayer
       val here = map.getCenter()
       atlas = loaded
       val (newView, shown) =
-        atlas.project(if (late) WorldPoint(Math.floor(here.lng).toInt, Math.floor(here.lat).toInt, plane) else start)
+        atlas.project(if (stay) WorldPoint(Math.floor(here.lng).toInt, Math.floor(here.lat).toInt, plane) else start)
       view = newView
       plane = shown.plane
       forest.foreach { forest =>
@@ -205,7 +212,7 @@ final class MapView(
         focus = focusID.flatMap(Focus(forest, plan, _))
       }
       // Where the focus is, the plan is, or else where the map was
-      if (late) showOn(newView, shown, map.getZoom().toInt)
+      if (stay) showOn(newView, shown, map.getZoom().toInt)
       else if (focus.nonEmpty) follow()
       else if (!overview()) showOn(newView, shown, map.getZoom().toInt)
       rebuildScene()
@@ -228,9 +235,11 @@ final class MapView(
 
   map.on[LeafletEvent]("zoomanim", _ => {
     zooming = true
+    movedByPlayer = true
     // Where the zoom ends was settled a frame ago, so a move made since then is about to be undone
     waiting = lastMove.collect { case (change, at) if dom.window.performance.now() - at < justBefore => change }
   })
+  map.on[LeafletEvent]("dragstart", _ => movedByPlayer = true)
   map.on[LeafletEvent]("zoomend", _ => {
     zooming = false
     rebuildScene()
@@ -352,8 +361,10 @@ final class MapView(
       onHover(Set.empty)
     }
 
-  def showPlane(newPlane: Int): Unit =
+  def showPlane(newPlane: Int): Unit = {
+    movedByPlayer = true
     switchTo(view, newPlane)
+  }
 
   /** Outlines what the game's maps other than the surface show, which can be dark and scattered
     * enough to be lost against the background. The surface fills its map, so it needs none. */
@@ -363,6 +374,7 @@ final class MapView(
   /** Shows the map and floor, without moving */
   private def switchTo(newView: Int, newPlane: Int): Unit =
     if (newView != view || newPlane != plane) {
+      moves += 1
       if (newView != view) unpin()
       view = newView
       plane = newPlane
@@ -387,10 +399,11 @@ final class MapView(
               showOn(newView, point, map.getZoom().toInt)
           }
         case None =>
-          val from = view
+          moves += 1
+          val asked = moves
           floors.tiles(PlaneTiles.base(newView, atlas)).foreach { available =>
-            // Unless the map has been switched meanwhile
-            if (view == from) {
+            // Unless the map has moved to something else meanwhile
+            if (moves == asked) {
               available.flatMap(tiles => TileAreas.largest(TileAreas.groundRegions(tiles))) match {
                 case Some(area) =>
                   fit(newView, newPlane = 0, area)
@@ -428,6 +441,7 @@ final class MapView(
     * that's in or out */
   def jump(point: WorldPoint, zoom: Int): Unit =
     move { () =>
+      movedByPlayer = true
       val (newView, shown) = atlas.project(point)
       switchTo(newView, shown.plane)
       map.setView(centre(shown), zoom.toDouble, new ViewOptions { animate = false })
@@ -443,12 +457,14 @@ final class MapView(
 
   /** Moves the map, or waits to until it has finished zooming, as Leaflet ignores or undoes a move
     * made during the animation. Only the last move asked for meanwhile is made. */
-  private def move(change: () => Unit): Unit =
+  private def move(change: () => Unit): Unit = {
+    moves += 1
     if (zooming) waiting = Some(change)
     else {
       lastMove = Some((change, dom.window.performance.now()))
       change()
     }
+  }
 
   private def pxPerTile: Double =
     Math.pow(2, map.getZoom())
@@ -486,6 +502,7 @@ final class MapView(
       primary <- located.headOption
       size = map.getSize() if size.x > 0 && size.y > 0
     } {
+      movedByPlayer = false
       val points = located.map(_.point)
       val mapChanged = primary.view != view
       switchTo(primary.view, primary.point.plane)
