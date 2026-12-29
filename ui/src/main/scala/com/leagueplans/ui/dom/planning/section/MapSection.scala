@@ -4,6 +4,7 @@ import com.leagueplans.ui.dom.planning.map.{Atlas, LocationBar, MapIntro, MapSet
 import com.leagueplans.ui.dom.planning.plan.history.UndoToasts
 import com.leagueplans.ui.model.common.forest.Forest
 import com.leagueplans.ui.model.plan.{Step, WorldPoint}
+import com.leagueplans.ui.storage.local.PlanLocalStorage
 import com.leagueplans.uicommon.dom.{Button, IconButtonModifiers, ToastHub, Tooltip}
 import com.leagueplans.uicommon.dom.form.Select
 import com.leagueplans.uicommon.facades.floatingui.Placement
@@ -136,7 +137,12 @@ object MapSection {
         stepsButton(stepsShown, ctx),
         settingsButton(settings, ctx)
       ),
-      MapIntro(Signal.combine(planHasLocations, unavailable).map(_ || _), planEmpty),
+      MapIntro(
+        Signal.combine(planHasLocations, unavailable).map(_ || _),
+        planEmpty,
+        PlanLocalStorage(ctx.openPlan.id),
+        ctx.tooltip
+      ),
       L.child.maybe <-- unavailable.map(Option.when(_)(MapUnavailable(retry = () =>
         Atlas.load(force = true).zip(view.fold(Future.unit)(_.retryIndex(force = true))).map(_ => ())
       ))),

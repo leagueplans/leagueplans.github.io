@@ -15,6 +15,10 @@ final class PlanLocalStorageTest extends AnyFreeSpec with Matchers {
     "the selected section" in {
       PlanLocalStorage.Key.SelectedSection.of(planID) shouldEqual "3f0c2a-selected-section"
     }
+
+    "whether the map's note was dismissed" in {
+      PlanLocalStorage.Key.MapIntroDismissed.of(planID) shouldEqual "3f0c2a-map-intro-dismissed"
+    }
   }
 
   // Tests run without local storage, which is one of the cases it must survive
