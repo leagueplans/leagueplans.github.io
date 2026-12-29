@@ -179,7 +179,7 @@ lazy val planformat =
     .settings(scalaJSSettings)
     .dependsOn(codec.js % "compile->compile;test->test")
 
-val gameData = taskKey[File]("Works out the item data that the app loads, and returns the directory it's in")
+val gameData = taskKey[File]("Works out the items and shops that the app loads, and returns the directory it's in")
 
 lazy val gameDataSettings = List(
   gameData := {
@@ -199,11 +199,11 @@ lazy val gameDataSettings = List(
             log
           )
           .get
-        Set(output / "items.json", output / "retiredItems.json")
+        Set(output / "items.json", output / "retiredItems.json", output / "shops.json")
       }
 
     // Built again if the data changes, or the code that reads it
-    build(classpath.filter(_.isDirectory).flatMap(_.allPaths.get()).filter(_.isFile).toSet + checkout.items)
+    build(classpath.filter(_.isDirectory).flatMap(_.allPaths.get()).filter(_.isFile).toSet + checkout.items + checkout.shops)
 
     val (commit, date) = checkout.version.getOrElse(("unknown", "unknown"))
     log.info(s"The game data is from $date (commit $commit), in ${checkout.directory}")

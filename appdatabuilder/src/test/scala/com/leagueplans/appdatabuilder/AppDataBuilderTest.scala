@@ -2,7 +2,7 @@ package com.leagueplans.appdatabuilder
 
 import cats.data.NonEmptyList
 import com.leagueplans.common.model.AcceptedItems.Retirement
-import com.leagueplans.common.model.{AcceptedItems, InfoboxKey, Item, ItemData, RetiredItem}
+import com.leagueplans.common.model.{AcceptedItems, AcceptedShops, InfoboxKey, Item, ItemData, RetiredItem, Shop, ShopLine}
 import io.circe.parser.decode
 import io.circe.syntax.EncoderOps
 import org.scalatest.freespec.AnyFreeSpec
@@ -56,6 +56,17 @@ final class AppDataBuilderTest extends AnyFreeSpec with Matchers with EitherValu
       Using.resource(Files.walk(checkout))(_.sorted(Comparator.reverseOrder[Path]).forEach(Files.delete(_)))
   }
 
+  private def shop(selling: Int): Shop = {
+    val price = ShopLine.Pricing.Fixed(NonEmptyList.one(ShopLine.Offer(1, List.empty)))
+    val line = ShopLine(Item.ID(selling), price, stock = None, restockTicks = None, modes = Set.empty, label = None)
+    Shop(Shop.ID(1), pageID = 5, "Shop", None, List.empty, List.empty, omittedTrades = 0, Vector(line))
+  }
+
+  private def writeShops(checkout: Path, shops: String): Unit = {
+    val directory = Files.createDirectories(checkout.resolve("shops"))
+    Files.writeString(directory.resolve("shops.json"), shops): Unit
+  }
+
   private def testProblems(accepted: AcceptedItems, icons: Set[String] = icons)(expected: String*): Assertion =
     withCheckout(accepted.asJson.noSpaces, icons)(checkout =>
       AppDataBuilder.build(checkout).left.value shouldBe expected.toList
@@ -77,7 +88,20 @@ final class AppDataBuilderTest extends AnyFreeSpec with Matchers with EitherValu
         retired.collect { case RetiredItem.Gone(item) => (item.id: Int, item.name) } shouldBe List((13, "Spade"))
       }
 
-    "writes both files" in
+    "gives the app the accepted shops, for the items that are left" in
+      withCheckout(accepted.asJson.noSpaces, icons) { checkout =>
+        // Item 12 was merged into item 10
+        writeShops(checkout, AcceptedShops(nextID = 2, Vector(shop(selling = 12)), Map.empty).asJson.noSpaces)
+        decode[AcceptedShops](AppDataBuilder.build(checkout).value.shops).value shouldBe
+          AcceptedShops(nextID = 2, Vector(shop(selling = 10)), Map.empty)
+      }
+
+    "gives the app no shops if the data has none" in
+      withCheckout(accepted.asJson.noSpaces, icons)(checkout =>
+        decode[AcceptedShops](AppDataBuilder.build(checkout).value.shops).value shouldBe AcceptedShops.empty
+      )
+
+    "writes every file" in
       withCheckout(accepted.asJson.noSpaces, icons) { checkout =>
         val output = checkout.resolve("output").resolve("game-data")
         AppDataBuilder.main(Array(checkout.toString, output.toString))
@@ -85,7 +109,8 @@ final class AppDataBuilderTest extends AnyFreeSpec with Matchers with EitherValu
         AppDataBuilder.build(checkout).value shouldBe
           AppDataBuilder.AppData(
             Files.readString(output.resolve("items.json")),
-            Files.readString(output.resolve("retiredItems.json"))
+            Files.readString(output.resolve("retiredItems.json")),
+            Files.readString(output.resolve("shops.json"))
           )
       }
 
@@ -109,6 +134,19 @@ final class AppDataBuilderTest extends AnyFreeSpec with Matchers with EitherValu
 
       "an item that has gone without its icon" in
         testProblems(accepted, icons - "13/1.png")("Item 13 has no icon 1.png")
+
+      "shops it can't read" in
+        withCheckout(accepted.asJson.noSpaces, icons) { checkout =>
+          writeShops(checkout, "{}")
+          AppDataBuilder.build(checkout).left.value.loneElement should startWith("shops.json could not be understood")
+        }
+
+      "shops that would break saved plans" in
+        withCheckout(accepted.asJson.noSpaces, icons) { checkout =>
+          writeShops(checkout, AcceptedShops(nextID = 1, Vector(shop(selling = 10)), Map.empty).asJson.noSpaces)
+          AppDataBuilder.build(checkout).left.value shouldBe
+            List("Shop 1 has an ID that's still to be given out, as the next is 1")
+        }
 
       "writing anything when there's a problem" in
         withCheckout(accepted.asJson.noSpaces, Set.empty) { checkout =>

@@ -3,10 +3,11 @@ import sbt.*
 import scala.sys.process.Process
 import scala.util.Try
 
-/** The checkout of the game-data repository, which the app's items come from */
+/** The checkout of the game-data repository, which the app's items and shops come from */
 object GameData {
   final case class Checkout(directory: File) {
     val items: File = directory / "items" / "items.json"
+    val shops: File = directory / "shops" / "shops.json"
 
     /** The commit it's on, and the day of that commit, if it's a checkout at all */
     def version: Option[(String, String)] =
