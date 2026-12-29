@@ -49,7 +49,7 @@ object PinMap {
           // it keeps the point in the middle, under the pin.
           val observer = new dom.ResizeObserver((_, _) => map.invalidateSize(): Unit)
           observer.observe(context.thisNode.ref)
-          () => { removed = true; maps.kill(); observer.disconnect(); map.remove(): Unit }
+          () => { removed = true; maps.kill(); observer.disconnect(); floors.remove(); map.remove(): Unit }
         },
         unmount = (_, remove) => remove.foreach(_())
       ),
