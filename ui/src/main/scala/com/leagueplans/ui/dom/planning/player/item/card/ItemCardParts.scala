@@ -97,7 +97,7 @@ object ItemCardParts {
         "Make required",
         L.disabled <-- requirementObserver.map(_.isEmpty),
         L.onClick.compose(_.sample(requirementObserver).collectSome) --> { observer =>
-          undoToasts.report(s"Required ${item.fullName}", Some("A requirement of the focused step"), duration = UndoToasts.brief)(
+          undoToasts.report(s"The step now requires ${item.fullName}", duration = UndoToasts.brief)(
             observer.onNext(requirement)
           )
           close()

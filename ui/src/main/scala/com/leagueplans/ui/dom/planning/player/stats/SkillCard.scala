@@ -144,11 +144,11 @@ object SkillCard {
         // A target's actions are worked out where the effect applies, so they follow earlier changes
         gain.target match {
           case Some(target) =>
-            undoToasts.report(s"Gaining $skill xp until ${describe(target)}", duration = UndoToasts.brief)(
+            undoToasts.report(s"Added $skill xp until ${describe(target)}", duration = UndoToasts.brief)(
               observer.onNext(Effect.GainExpToTarget(skill, target, gain.expEach))
             )
           case None =>
-            undoToasts.report(s"Gained ${gain.base} base $skill xp", duration = UndoToasts.brief)(
+            undoToasts.report(s"Gained ${gain.base} $skill xp, before multipliers", duration = UndoToasts.brief)(
               observer.onNext(Effect.GainExp(skill, gain.actions, gain.expEach.getOrElse(gain.base)))
             )
         }
@@ -296,7 +296,7 @@ object SkillCard {
       event.handled.compose(_.sample(level, requirementObserver).collect {
         case (Right(level), Some(observer)) => (level, observer)
       }) --> { (level, observer) =>
-        undoToasts.report(s"Required $skill level $level", Some("A requirement of the focused step"), duration = UndoToasts.brief)(
+        undoToasts.report(s"The step now requires $skill level $level", duration = UndoToasts.brief)(
           observer.onNext(Requirement.SkillLevel(skill, level))
         )
         close()
