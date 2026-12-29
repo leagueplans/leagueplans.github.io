@@ -74,6 +74,13 @@ final class Floors(map: LeafletMap) {
   def tiles(base: String): Future[PlaneTiles.Available] =
     index(base).load()
 
+  /** Takes the tiles off the map, and draws no more when an index that's still loading arrives. Call it
+    * before the map itself is removed, as Leaflet can't add tiles to a map that's gone. */
+  def remove(): Unit = {
+    base.set(None)
+    clear()
+  }
+
   private def clear(): Unit = {
     (ground ++ upper).foreach(_.remove())
     ground = None
