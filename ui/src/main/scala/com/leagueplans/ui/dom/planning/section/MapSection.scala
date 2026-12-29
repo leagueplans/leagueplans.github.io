@@ -37,7 +37,8 @@ object MapSection {
     val host = L.div(L.cls(Styles.map))
     var view = Option.empty[MapView]
     val indexFailed = Var[Signal[Boolean]](Signal.fromValue(false))
-    val unavailable = MapUnavailable.isShown(indexFailed.signal.flattenSwitch)
+    val nothingLoaded = Var[Signal[Boolean]](Signal.fromValue(false))
+    val unavailable = MapUnavailable.isShown(indexFailed.signal.flattenSwitch, nothingLoaded.signal.flattenSwitch)
     val settings = Var(MapSettings.load())
     /** Whether the plan's steps are drawn. Not saved: hiding them is for a quick look underneath. */
     val stepsShown = Var(true)
@@ -85,7 +86,7 @@ object MapSection {
         mount = _ => {
           // Leaflet needs its element on the page, so the map is made when it's first shown
           view match {
-            case Some(view) => view.retryIndex(force = false): Unit
+            case Some(view) => view.retry(force = false): Unit
             case None =>
               val made = MapView(
                 host.ref,
@@ -97,6 +98,7 @@ object MapSection {
               )
               view = Some(made)
               indexFailed.set(made.indexFailed)
+              nothingLoaded.set(made.nothingLoaded)
           }
           Atlas.load().foreach(_ => if (!Atlas.loaded.hasMaps) mapsWereMissing = true)
           val observer = new dom.ResizeObserver((_, _) => view.foreach(_.resized()))
@@ -138,7 +140,7 @@ object MapSection {
       ),
       MapIntro(Signal.combine(planHasLocations, unavailable).map(_ || _), planEmpty),
       L.child.maybe <-- unavailable.map(Option.when(_)(MapUnavailable(retry = () =>
-        Atlas.load(force = true).zip(view.fold(Future.unit)(_.retryIndex(force = true))).map(_ => ())
+        Atlas.load(force = true).zip(view.fold(Future.unit)(_.retry(force = true))).map(_ => ())
       ))),
       LocationBar(focused)
     )

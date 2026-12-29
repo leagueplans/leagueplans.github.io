@@ -198,11 +198,15 @@ final class MapView(
   def indexFailed: Signal[Boolean] =
     floors.indexFailed
 
-  /** Asks again for the tile index of the map on show, if it couldn't be loaded
+  /** Whether none of the pictures of the map on show could be loaded */
+  def nothingLoaded: Signal[Boolean] =
+    floors.nothingLoaded
+
+  /** Asks again for the tile index of the map on show, or its pictures, if they couldn't be loaded
     *
-    * @param force asks even if it has only just failed to load
+    * @param force asks even if they have only just failed to load
     */
-  def retryIndex(force: Boolean): Future[Unit] =
+  def retry(force: Boolean): Future[Unit] =
     floors.retry(force)
 
   map.on[LeafletEvent]("zoomend", _ => { rebuildScene(); render() })
@@ -419,6 +423,7 @@ final class MapView(
       size = map.getSize() if size.x > 0 && size.y > 0
     } {
       val points = located.map(_.point)
+      floors.retry(force = false): Unit
       val mapChanged = primary.view != view
       switchTo(primary.view, primary.point.plane)
       Camera.follow(points, area(map.getBounds()), pxPerTile, Camera.Size(size.x, size.y)) match {

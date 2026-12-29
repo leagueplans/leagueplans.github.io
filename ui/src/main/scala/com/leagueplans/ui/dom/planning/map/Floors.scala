@@ -1,10 +1,11 @@
 package com.leagueplans.ui.dom.planning.map
 
 import com.leagueplans.common.model.TileIndex
-import com.leagueplans.uicommon.facades.leaflet.LeafletMap
+import com.leagueplans.uicommon.facades.leaflet.{LeafletMap, TileEvent}
 import com.raquo.airstream.core.Signal
 import com.raquo.airstream.state.Var
 import io.circe.Json
+import org.scalajs.dom
 import org.scalajs.macrotaskexecutor.MacrotaskExecutor.Implicits.global
 
 import scala.collection.mutable
@@ -18,6 +19,9 @@ object Floors {
   private def index(base: String): MapFile[PlaneTiles.Tiles] =
     indexes.getOrElseUpdate(base, PlaneTiles.index(base))
 
+  /** What's become of the pictures asked for of the view on show */
+  private final case class Pictures(loaded: Boolean, failed: Boolean)
+
   private[map] def readIndex(json: Json): Option[PlaneTiles.Tiles] =
     json.as[TileIndex].toOption.map(_.tiles.view.mapValues(_.toSet).toMap)
 }
@@ -30,7 +34,7 @@ object Floors {
   * says.
   */
 final class Floors(map: LeafletMap) {
-  import Floors.index
+  import Floors.{Pictures, index}
 
   private val base = Var(Option.empty[String])
   private var plane = 0
@@ -40,6 +44,13 @@ final class Floors(map: LeafletMap) {
   /** Whether the tiles on show were drawn without their index, so each is asked for, whether it exists
     * or not */
   private var withoutIndex = false
+  /** When a picture that the index lists last couldn't be had, if any on show couldn't */
+  private var picturesFailedAt = Option.empty[Double]
+  private val pictures = Var(Pictures(loaded = false, failed = false))
+
+  /** Whether none of the pictures asked for could be had, so there's nothing to see */
+  val nothingLoaded: Signal[Boolean] =
+    pictures.signal.map(pictures => pictures.failed && !pictures.loaded).distinct
 
   /** Whether the index of the view on show couldn't be loaded */
   val indexFailed: Signal[Boolean] =
@@ -58,14 +69,20 @@ final class Floors(map: LeafletMap) {
         refresh()
     }
 
-  /** Asks again for the index of the view on show, if its tiles were drawn without it, such as when
-    * the map is opened again
+  /** Asks again for what couldn't be loaded of the view on show, such as when the map is opened again
+    * or moves: the index, if its tiles were drawn without it, or else any pictures
     *
-    * @param force asks even if it has only just failed to load
+    * @param force asks even if they've only just failed to load
     */
   def retry(force: Boolean): Future[Unit] =
     base.now().filter(_ => withoutIndex) match {
-      case None => Future.unit
+      case None =>
+        val isDue = picturesFailedAt.exists(dom.window.performance.now() - _ >= MapFile.retryDelay.toMillis)
+        if (isDue || (force && picturesFailedAt.nonEmpty)) {
+          picturesFailedAt = None
+          (ground ++ upper).foreach(_.redraw())
+        }
+        Future.unit
       case Some(current) =>
         index(current).load(force).map(result => if (result.nonEmpty && base.now().contains(current)) refresh())
     }
@@ -86,6 +103,22 @@ final class Floors(map: LeafletMap) {
     ground = None
     upper = None
     withoutIndex = false
+    picturesFailedAt = None
+    pictures.set(Pictures(loaded = false, failed = false))
+  }
+
+  private def layer(base: String, plane: Int, available: PlaneTiles.Available): PlaneTiles = {
+    val tiles = new PlaneTiles(base, plane, available)
+    tiles.on[TileEvent]("tileerror", _ => {
+      // Without an index, some of those asked for don't exist
+      if (available.nonEmpty) picturesFailedAt = Some(dom.window.performance.now())
+      pictures.update(_.copy(failed = true))
+    })
+    // What's shown in place of a missing picture counts as loading too
+    tiles.on[TileEvent]("tileload", event =>
+      if (!PlaneTiles.isBlank(event.tile.src)) pictures.update(_.copy(loaded = true))
+    )
+    tiles.addTo(map)
   }
 
   private def refresh(): Unit =
@@ -93,9 +126,9 @@ final class Floors(map: LeafletMap) {
       val available = index(base).loaded
       if (withoutIndex && available.nonEmpty) clear()
       withoutIndex = available.isEmpty
-      if (ground.isEmpty) ground = Some(new PlaneTiles(base, plane = 0, available).addTo(map))
+      if (ground.isEmpty) ground = Some(layer(base, plane = 0, available))
       upper.foreach(_.remove())
-      upper = Option.when(plane > 0)(new PlaneTiles(base, plane, available).addTo(map))
+      upper = Option.when(plane > 0)(layer(base, plane, available))
       ground.foreach(_.setOpacity(if (plane > 0) 0.45 else 1))
     }
 }

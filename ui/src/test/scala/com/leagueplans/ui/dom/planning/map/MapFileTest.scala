@@ -159,14 +159,19 @@ final class MapFileTest extends AsyncFreeSpec with Matchers {
   "The map" - {
     "can't be loaded only if both the game's maps and the world's tile index can't" in Future.successful {
       val failed = State.Missing(failed = true, loading = false)
-      MapUnavailable.isUnavailable(failed, indexFailed = true) shouldBe true
-      MapUnavailable.isUnavailable(failed, indexFailed = false) shouldBe false
-      MapUnavailable.isUnavailable(State.Loaded(Atlas.empty), indexFailed = true) shouldBe false
-      MapUnavailable.isUnavailable(State.Missing(failed = false, loading = true), indexFailed = true) shouldBe false
+      MapUnavailable.isUnavailable(failed, indexFailed = true, nothingLoaded = false) shouldBe true
+      MapUnavailable.isUnavailable(failed, indexFailed = false, nothingLoaded = false) shouldBe false
+      MapUnavailable.isUnavailable(State.Loaded(Atlas.empty), indexFailed = true, nothingLoaded = false) shouldBe false
+      MapUnavailable.isUnavailable(State.Missing(failed = false, loading = true), indexFailed = true, nothingLoaded = false) shouldBe false
+    }
+
+    "can't be loaded either if a map's own tile index can't, and nor can any of its pictures" in Future.successful {
+      MapUnavailable.isUnavailable(State.Loaded(Atlas.empty), indexFailed = true, nothingLoaded = true) shouldBe true
+      MapUnavailable.isUnavailable(State.Loaded(Atlas.empty), indexFailed = false, nothingLoaded = true) shouldBe false
     }
 
     "goes on saying so while they're asked for again" in Future.successful {
-      MapUnavailable.isUnavailable(State.Missing(failed = true, loading = true), indexFailed = true) shouldBe true
+      MapUnavailable.isUnavailable(State.Missing(failed = true, loading = true), indexFailed = true, nothingLoaded = false) shouldBe true
     }
   }
 }
