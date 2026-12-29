@@ -1,0 +1,764 @@
+/* The shop, with the inventory beside it. Laid out by the section's width, as Items is. */
+.section {
+  container-type: inline-size;
+  --focus-ring: var(--focus-ring-brown);
+}
+
+.layout {
+  height: 100%;
+  min-height: 24rem;
+  box-sizing: border-box;
+
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.shops {
+  flex: 1;
+  min-width: 0;
+  max-height: 100%;
+  box-sizing: border-box;
+  padding: 0.5rem 0.4rem;
+
+  display: flex;
+  flex-direction: column;
+
+  color: var(--text-bright);
+  font-family: var(--font-ui);
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+
+/* The panel's own border takes the colour of its text, which is bright here */
+.layout > .shops {
+  border-color: black;
+}
+
+.shops h4, .shops h5, .shops p, .shops dl, .shops dd {
+  margin: 0;
+}
+
+.shops h4 {
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.inventory {
+  flex: none;
+}
+
+/* Too narrow for both, so the inventory goes beneath. The shop gives up height first. */
+@container (width < 33.5rem) {
+  .layout {
+    flex-direction: column;
+    align-items: stretch;
+    height: auto;
+    max-height: 100%;
+    min-height: 0;
+  }
+
+  .shops {
+    flex: 0 1 auto;
+    min-height: 18rem;
+  }
+
+  .inventory {
+    align-self: center;
+  }
+}
+
+/* A page's own parts stay put, and its list scrolls */
+.page {
+  min-height: 0;
+
+  display: flex;
+  flex-direction: column;
+}
+
+.scroller {
+  min-height: 0;
+  margin-top: 6px;
+  padding: 1px 2px;
+
+  overflow-y: auto;
+  scrollbar-color: #61553e #252019;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+}
+
+.search {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.searchInput {
+  composes: search from "/styles/common/form/search.module.css";
+  --search-clear: #a8977a;
+  --search-clear-hover: #e4d6bc;
+  flex: 1;
+  min-width: 0;
+  padding: 0.25rem 0.45rem;
+
+  border: 1px solid #1d1813;
+  border-radius: 4px;
+  background-color: #2f2820;
+  color: var(--text-bright);
+  font-family: var(--font-ui);
+  font-size: 0.85rem;
+}
+
+.searchInput::placeholder {
+  color: var(--text-muted);
+}
+
+.home {
+  flex: none;
+  width: 30px;
+  height: 28px;
+  padding: 0;
+
+  display: grid;
+  place-items: center;
+
+  border: 1px solid #1d1813;
+  border-radius: 4px;
+  background-color: #3b3229;
+  color: var(--text-bright);
+}
+
+.home:enabled {
+  cursor: pointer;
+}
+
+.home:enabled:hover, .home:enabled:focus-visible {
+  background-color: #4a3f33;
+}
+
+.home:disabled {
+  opacity: 0.4;
+}
+
+.back {
+  flex: none;
+  align-self: flex-start;
+  margin-top: 4px;
+  padding: 4px 4px 4px 0;
+
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.back:hover, .back:focus-visible {
+  color: var(--text-bright);
+}
+
+.empty {
+  padding: 8px 10px;
+  color: var(--text-muted);
+}
+
+.summary {
+  padding-top: 8px;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.detail {
+  color: var(--text-muted);
+  font-size: 0.72rem;
+}
+
+/* Text whose tooltip has the rest */
+.hoverable {
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+}
+
+/* Tabs */
+.tabs {
+  flex: none;
+  margin-top: 8px;
+
+  display: flex;
+  border-bottom: 1px solid #1d1813;
+}
+
+.tab {
+  flex: none;
+  margin-bottom: -1px;
+  padding: 5px 9px;
+
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 4px 4px 0 0;
+  background: none;
+  background-clip: padding-box;
+  color: var(--text-soft);
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.tab:enabled {
+  cursor: pointer;
+}
+
+.tab:enabled:hover {
+  background-color: #4a3f33;
+  color: var(--text-bright);
+}
+
+.tab[aria-selected="true"] {
+  border-bottom-color: #ff981f;
+  color: var(--text-bright);
+}
+
+.tab:disabled {
+  opacity: 0.4;
+}
+
+.tab:focus-visible {
+  outline-offset: -2px;
+}
+
+.tabCount {
+  margin-left: 4px;
+  color: var(--text-muted);
+  font-size: 0.7rem;
+}
+
+.tabsHeading {
+  align-self: center;
+  margin-left: 8px;
+  padding: 2px 4px 2px 12px;
+
+  border-left: 1px solid #6b5c47;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+/* Tiles, for items and for groups of shops */
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  gap: 3px;
+}
+
+/* For prices of several items */
+.wideTiles {
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+}
+
+.tile {
+  min-width: 0;
+  padding: 2px 6px 2px 2px;
+  box-sizing: border-box;
+
+  display: flex;
+  align-items: center;
+  gap: 4px;
+
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background-color: rgba(0, 0, 0, 0.13);
+  color: var(--text-bright);
+  font-family: inherit;
+  text-align: left;
+}
+
+button.tile {
+  cursor: pointer;
+}
+
+button.tile:hover, button.tile:focus-visible {
+  border-color: #5d5243;
+  background-color: rgba(255, 255, 255, 0.06);
+}
+
+button.tile:focus-visible {
+  outline-offset: -2px;
+}
+
+.tileText {
+  flex: 1;
+  min-width: 0;
+
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.tileText > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tileName, .wrappingName {
+  font-size: 0.78rem;
+  font-weight: 500;
+}
+
+.tileText > .wrappingName {
+  white-space: normal;
+}
+
+/* Pictures of items. Each fits its box without being stretched. */
+.fullPicture, .smallPicture, .inlinePicture {
+  flex: none;
+  object-fit: none;
+}
+
+.fullPicture {
+  width: 36px;
+  height: 32px;
+}
+
+.smallPicture {
+  width: 27px;
+  height: 24px;
+  object-fit: scale-down;
+}
+
+.inlinePicture {
+  width: 18px;
+  height: 16px;
+  object-fit: scale-down;
+}
+
+.stockPicture {
+  position: relative;
+  flex: none;
+  padding-top: 4px;
+  line-height: 0;
+}
+
+.stock {
+  position: absolute;
+  left: 1px;
+  top: 0;
+
+  color: #ff0;
+  font-size: 0.7rem;
+  line-height: 1;
+  text-shadow: 1px 1px black;
+}
+
+.unlimited {
+  top: -1px;
+  font-size: 1.15rem;
+  line-height: 0.75;
+}
+
+.price, .priceAmount {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.priceAmount {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+/* Rows of shops */
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.row {
+  position: relative;
+  min-width: 0;
+  padding: 5px 6px;
+
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background-color: rgba(0, 0, 0, 0.13);
+}
+
+.row:hover, .row:has(> .rowName:focus-visible) {
+  border-color: #5d5243;
+  background-color: rgba(255, 255, 255, 0.06);
+}
+
+.rowName {
+  padding: 0;
+
+  border: 0;
+  background: none;
+  color: inherit;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* The whole row opens the shop, apart from what's drawn over this */
+.rowName::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 4px;
+}
+
+.rowName:focus-visible {
+  outline: none;
+}
+
+.rowName:focus-visible::after {
+  outline: var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.row .hoverable, .pictureButton {
+  position: relative;
+  z-index: 1;
+}
+
+.row .hoverable {
+  cursor: pointer;
+}
+
+/* ShopRow works out how many of these fit from their widths: 30px each, with the gap */
+.pictures {
+  height: 28px;
+  margin-top: 2px;
+
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  overflow: hidden;
+}
+
+.pictureButton {
+  flex: none;
+  width: 29px;
+  height: 26px;
+  padding: 0;
+  box-sizing: border-box;
+
+  display: grid;
+  place-items: center;
+
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: none;
+  cursor: pointer;
+}
+
+.pictureButton:hover, .pictureButton:focus-visible {
+  border-color: #8a7a60;
+  background-color: rgba(255, 255, 255, 0.1);
+}
+
+.pictureButton:focus-visible {
+  outline-offset: -2px;
+}
+
+.more {
+  flex: none;
+  margin-left: 4px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.showAll {
+  width: 100%;
+  margin-top: 5px;
+  padding: 6px;
+
+  border: 1px solid #1d1813;
+  border-radius: 4px;
+  background-color: #3b3229;
+  color: var(--text-bright);
+  font-family: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.showAll:hover, .showAll:focus-visible {
+  background-color: #4a3f33;
+}
+
+/* A shop's page */
+.header {
+  flex: none;
+  margin-top: 2px;
+
+  display: flex;
+  gap: 10px;
+}
+
+.summaryColumn {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 62%;
+}
+
+.summaryColumn:last-child {
+  max-width: none;
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.wikiLink {
+  flex: none;
+  padding: 1px 7px 1px 3px;
+
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+
+  border: 1px solid #1d1813;
+  border-radius: 4px;
+  background-color: #3b3229;
+  color: var(--text-soft);
+  font-size: 0.75rem;
+  text-decoration: none;
+}
+
+.wikiLink img {
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+}
+
+.wikiLink:hover, .wikiLink:focus-visible {
+  background-color: #4a3f33;
+  color: var(--text-bright);
+}
+
+.shops .facts {
+  margin: 6px 0 4px;
+
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: baseline;
+  gap: 4px 10px;
+
+  font-size: 0.75rem;
+}
+
+.facts dt {
+  color: var(--text-muted);
+}
+
+.facts .explanation {
+  grid-column: 2;
+  color: var(--text-muted);
+}
+
+.locations, .choice {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+
+  --select-height: 24px;
+  --select-font-size: 0.75rem;
+  --select-background: #2f2820;
+  --select-border: #1d1813;
+  --select-text: var(--text-bright);
+}
+
+.choice {
+  flex-wrap: wrap;
+}
+
+/* As wide in every shop */
+.locationMenu {
+  flex: 0 1 11rem;
+  width: 11rem;
+  min-width: 7rem;
+}
+
+.locationCount {
+  flex: none;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+/* Fills the space beside the facts, and is as tall as them. The step details' small map sets its
+ * own size, which these outweigh. */
+.header > .map {
+  flex: 1 1 180px;
+  min-width: 110px;
+  height: auto;
+  min-height: 105px;
+  max-height: 150px;
+  margin: 0;
+  border-color: #1d1813;
+}
+
+.segments {
+  display: inline-flex;
+  border: 1px solid #1d1813;
+  border-radius: 5px;
+}
+
+.segments > .segment {
+  height: 22px;
+  padding: 1px 8px;
+
+  background-color: #3b3229;
+  color: var(--text-bright);
+}
+
+.segments > .segment + .segment {
+  border-left-color: #1d1813;
+}
+
+.segments > .segment:hover, .segments > .segment:focus-visible {
+  background-color: #4a3f33;
+}
+
+.segments > .segment[aria-pressed="true"] {
+  background-color: #2f4679;
+}
+
+/* Drawn rather than an icon, so that the "?" is bold */
+.explain {
+  position: relative;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  box-sizing: border-box;
+
+  display: inline-grid;
+  place-items: center;
+
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  background: none;
+  color: var(--text-soft);
+  font-family: var(--font-ui);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+/* Easier to hit than it looks */
+.explain::before {
+  content: "";
+  position: absolute;
+  inset: -7px;
+}
+
+.explain:hover, .explain[aria-expanded="true"] {
+  color: var(--text-bright);
+}
+
+.explain[aria-expanded="true"] {
+  background-color: rgba(255, 255, 255, 0.14);
+}
+
+.shops .groupHeading {
+  margin: 8px 0 4px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.shops .omitted {
+  margin-top: 8px;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.omitted a {
+  color: var(--text-bright);
+}
+
+/* An item's sellers */
+.itemHeader {
+  flex: none;
+  margin-top: 4px;
+
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.amount {
+  margin-left: auto;
+
+  display: flex;
+  align-items: center;
+  gap: 6px;
+
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.amount > .number {
+  border-color: #1d1813;
+  background-color: #2f2820;
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.listHeader {
+  flex: none;
+  min-height: 24px;
+  margin-top: 8px;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.shops .listHeader > h5 {
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.offer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.row.offer:has(.rowName:focus-visible) {
+  border-color: #5d5243;
+}
+
+.offerNote {
+  color: var(--text-soft);
+  font-size: 0.72rem;
+}
+
+.total {
+  flex: none;
+  text-align: right;
+}
+
+.tooltip {
+  max-width: 18rem;
+  pointer-events: none;
+}
+
+.tooltipName {
+  color: var(--text-bright);
+  font-weight: 600;
+}

@@ -70,8 +70,9 @@ final class ShopSearch(catalogue: ShopCatalogue, items: Item.ID => Item) {
     val foundItems =
       sold
         .flatMap(item => matchingAt(normalise(item.fullName), q).map((found, at) => (item, found, at)))
-        // The more shops that sell it, the likelier it's the one that's wanted
-        .sortBy((item, found, at) => (found, at, -catalogue.shopsSelling(item.id), item.fullName))
+        // Where a name only contains what was typed, how far along makes no difference. The more shops
+        // that sell an item, the likelier it's the one that's wanted.
+        .sortBy((item, found, at) => (found, at > 0, -catalogue.shopsSelling(item.id), item.fullName))
 
     val foundShops = List[(Tab, ShopPage => Iterable[String])](
       Tab.Name -> (page => List(page.name)),

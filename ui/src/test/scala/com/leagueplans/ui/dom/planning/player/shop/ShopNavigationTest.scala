@@ -1,0 +1,73 @@
+package com.leagueplans.ui.dom.planning.player.shop
+
+import com.leagueplans.common.model.{Item, Shop}
+import com.leagueplans.ui.dom.planning.player.shop.ShopNavigation.View
+import com.leagueplans.ui.model.player.shop.{ShopPage, ShopSearch}
+import com.leagueplans.ui.model.player.shop.TestShops.shop
+import com.raquo.airstream.core.Signal
+import com.raquo.airstream.ownership.ManualOwner
+import org.scalatest.freespec.AnyFreeSpec
+import org.scalatest.matchers.should.Matchers
+
+final class ShopNavigationTest extends AnyFreeSpec with Matchers {
+  private def now[T](signal: Signal[T]): T = {
+    val owner = ManualOwner()
+    try signal.observe(using owner).now() finally owner.killSubscriptions()
+  }
+
+  "ShopNavigation" - {
+    "goes back through the pages as they were left" in {
+      val navigation = ShopNavigation()
+      navigation.search("axe")
+      navigation.open(View.SellersOf(Item.ID(1)))
+      now(navigation.current).amount.set("500")
+      navigation.open(View.OfShop(3))
+      navigation.back()
+      now(navigation.current).view shouldBe View.SellersOf(Item.ID(1))
+      now(navigation.current).amount.now() shouldBe "500"
+      navigation.back()
+      navigation.back()
+      now(navigation.current).view shouldBe View.Home
+      now(navigation.query) shouldBe "axe"
+      now(navigation.previous) shouldBe None
+    }
+
+    "leaves the page for the results when something is typed" in {
+      val navigation = ShopNavigation()
+      navigation.open(View.OfShop(3))
+      navigation.search("a")
+      now(navigation.current).view shouldBe View.Home
+      now(navigation.previous) shouldBe None
+    }
+
+    "keeps the picked tab only while the same search is typed" in {
+      val navigation = ShopNavigation()
+      navigation.search("cat")
+      navigation.resultTab.set(Some(ShopSearch.Tab.Kind))
+      navigation.search("cath")
+      navigation.resultTab.now() shouldBe Some(ShopSearch.Tab.Kind)
+      navigation.search("axe")
+      navigation.resultTab.now() shouldBe None
+    }
+
+    "starts on the location that was searched for" in {
+      val page = ShopPage(1, List(shop.copy(locations = List("Varrock", "Catherby").map(Shop.Location(_, None, None)))))
+      val navigation = ShopNavigation()
+      now(navigation.locationOf(page)) shouldBe 0
+      navigation.search("cath")
+      now(navigation.locationOf(page)) shouldBe 1
+      navigation.chooseLocation(page, 0)
+      now(navigation.locationOf(page)) shouldBe 0
+    }
+
+    "shows the stock that was picked, or else the usual one" in {
+      val other = shop.copy(id = Shop.ID(9), label = Some("Gloves"))
+      val page = ShopPage(1, List(shop, other))
+      val navigation = ShopNavigation()
+      now(navigation.stockOf(page)) shouldBe Some(shop)
+      navigation.chooseStock(page, other.id)
+      now(navigation.stockOf(page)) shouldBe Some(other)
+      now(navigation.stockOf(ShopPage(2, List(other, other)))) shouldBe None
+    }
+  }
+}

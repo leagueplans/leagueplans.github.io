@@ -81,7 +81,7 @@ object Card {
     )
 
   @js.native @JSImport("/images/wiki-icon.png", JSImport.Default)
-  private val wikiIcon: String = js.native
+  val wikiIcon: String = js.native
 
   def closeButton(onClose: () => Unit): L.Button =
     L.button(

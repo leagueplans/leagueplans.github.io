@@ -9,19 +9,23 @@ import scala.scalajs.js.annotation.JSImport
 
 object StackIcon {
   def apply(stack: ItemStack): L.Div = {
-    val itemImage = L.img(
-      L.cls(Styles.item),
-      L.src(iconPath(stack.item, stack.quantity)),
-      L.alt(s"${stack.item.fullName} icon"),
-      // Otherwise dragging a stack would drag the image's address instead
-      L.draggable(false)
-    )
+    val itemImage =
+      image(stack.item, stack.quantity).amend(L.cls(Styles.item), L.alt(s"${stack.item.fullName} icon"))
 
     L.div(
       L.cls(Styles.icon, Styles.rootIcon),
       accountForNoting(itemImage, stack.noted)
     )
   }
+
+  /** Just the picture of that many of an item, for beside its name */
+  def image(item: Item, quantity: Int): L.Image =
+    L.img(
+      L.src(iconPath(item, quantity)),
+      L.alt(""),
+      // Otherwise dragging a stack would drag the image's address instead
+      L.draggable(false)
+    )
 
   @js.native @JSImport("/images/bank-note.png", JSImport.Default)
   private val note: String = js.native
