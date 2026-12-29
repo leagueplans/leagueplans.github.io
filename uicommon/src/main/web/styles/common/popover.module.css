@@ -19,3 +19,19 @@
 .card:focus {
   outline: none;
 }
+
+/* Dragged away from its anchor, whose position is set on the element itself */
+.moved {
+  left: var(--moved-x) !important;
+  top: var(--moved-y) !important;
+}
+
+.handle {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.handle:active {
+  cursor: grabbing;
+}

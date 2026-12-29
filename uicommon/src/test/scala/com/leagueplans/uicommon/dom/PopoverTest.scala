@@ -24,4 +24,19 @@ final class PopoverTest extends AnyFreeSpec with Matchers {
       Popover.fitsWithin(boundary, anchor = (282, 318), size = 300) shouldBe false
     }
   }
+
+  "keepWithin" - {
+    "leaves a card that's wholly in the window where it is" in {
+      Popover.keepWithin(edge = 40, size = 300, window = 1000) shouldBe 40
+    }
+
+    "stops a card at the window's edges" in {
+      Popover.keepWithin(edge = -20, size = 300, window = 1000) shouldBe 0
+      Popover.keepWithin(edge = 800, size = 300, window = 1000) shouldBe 700
+    }
+
+    "keeps the start of a card that's larger than the window" in {
+      Popover.keepWithin(edge = -50, size = 300, window = 200) shouldBe 0
+    }
+  }
 }

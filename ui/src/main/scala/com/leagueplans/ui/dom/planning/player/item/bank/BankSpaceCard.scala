@@ -69,6 +69,7 @@ object BankSpaceCard {
       L.cls(Card.Styles.card),
       L.div(
         L.cls(Card.Styles.head),
+        Popover.handle,
         L.div(
           L.cls(Card.Styles.titles),
           L.div(L.cls(Card.Styles.name), "Bank space"),
