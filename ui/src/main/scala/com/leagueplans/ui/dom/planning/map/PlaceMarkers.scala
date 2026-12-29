@@ -245,7 +245,8 @@ final class PlaceMarkers(map: LeafletMap, handler: PlaceMarkers.Handler, tooltip
   /** Clickable without the click reaching the marker, which would focus its step. While the
     * pointer is on it, its tooltip says what it does and the place's card closes, so that the two
     * don't overlap; back on the marker's body, the card opens again. The click is listened for
-    * directly, since Leaflet stops Laminar's listener from seeing it. */
+    * directly, since Leaflet stops Laminar's listener from seeing it. A click that places a step does
+    * reach the marker. */
   private def badge(place: Place, index: Int, classes: List[String], title: String, onClick: () => Unit)(
     content: L.Modifier[L.Div]*
   ): L.Div = {
@@ -261,7 +262,7 @@ final class PlaceMarkers(map: LeafletMap, handler: PlaceMarkers.Handler, tooltip
         }
       )
     )
-    element.ref.addEventListener("click", (event: dom.MouseEvent) => {
+    element.ref.addEventListener("click", (event: dom.MouseEvent) => if (!MapView.isPlacing(event)) {
       event.stopPropagation()
       onClick()
     })
