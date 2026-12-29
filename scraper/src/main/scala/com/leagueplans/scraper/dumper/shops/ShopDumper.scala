@@ -2,11 +2,13 @@ package com.leagueplans.scraper.dumper.shops
 
 import com.leagueplans.common.model.{AcceptedItems, ShopScrape}
 import com.leagueplans.scraper.dumper.JsonDumper
-import com.leagueplans.scraper.wiki.decoder.shops.StorelineRowDecoder
-import com.leagueplans.scraper.wiki.http.WikiClient
-import com.leagueplans.scraper.wiki.model.StorelineRow
+import com.leagueplans.scraper.wiki.decoder.shops.{ShopPageDecoder, StorelineRowDecoder}
+import com.leagueplans.scraper.wiki.http.{WikiClient, WikiContentType, WikiSelector}
+import com.leagueplans.scraper.wiki.model.{Page, PageDescriptor, ShopPage, StorelineRow}
+import com.leagueplans.scraper.wiki.parser.TermParser
+import com.leagueplans.scraper.wiki.streaming.*
 import io.circe.{Decoder, Json}
-import zio.{Task, Trace, ZIO}
+import zio.{Chunk, Task, Trace, UIO, ZIO}
 
 import java.nio.file.{Files, Path}
 import scala.util.Try
@@ -24,7 +26,7 @@ object ShopDumper {
 
 /** Reads every shop on the wiki, and writes them to a file. Their items are given by our own IDs. */
 final class ShopDumper(client: WikiClient, accepted: AcceptedItems, dumper: JsonDumper[ShopScrape]) {
-  def dump(using Trace): Task[Unit] =
+  def dump(using Trace): Task[Chunk[PageStream.Error]] =
     for {
       rows <- fetchRows[StorelineRow]("storeline", StorelineRowDecoder.columns)(using StorelineRowDecoder.given_Decoder_StorelineRow)
       infoboxes <- fetchRows[ItemMatcher.Infobox]("infobox_item", ItemMatcher.Infobox.columns)
@@ -32,10 +34,26 @@ final class ShopDumper(client: WikiClient, accepted: AcceptedItems, dumper: Json
       names = rows.flatMap(row => List(row.item, row.currency)).map(_.takeWhile(_ != '#')).filter(_.nonEmpty).distinct
       resolved <- client.resolveTitles((pages ++ names).distinct)
       pageIDs = pages.flatMap(page => resolved.get(page).flatMap(_.pageID).map(page -> _)).toMap
-      scrape = ShopAssembler.assemble(rows, pageIDs, ItemMatcher(resolved, infoboxes, accepted))
+      equipment <- fetchRows[ShopKinds.Equipment]("infobox_bonuses", ShopKinds.Equipment.columns)
+      (gardenerErrors, gardeners) <- client.fetchAllMembers(PageDescriptor.Name.Category("Group of Advanced Gardeners")).pageRun
+      (pageErrors, shopPages) <- fetchPages(pages)
+      details = ShopAssembler.Details(
+        pageIDs,
+        shopPages.map((page, details) => page.name.wikiName -> details).toMap,
+        gardeners.map((page, _) => page.name.wikiName).toSet,
+        equipment.map(equipment => equipment.item -> equipment).toMap
+      )
+      scrape = ShopAssembler.assemble(rows, details, ItemMatcher(resolved, infoboxes, accepted))
       _ <- ZIO.logInfo(s"Found ${scrape.shops.size} shops, selling ${scrape.shops.map(_.lines.size).sum} things")
       _ <- ZIO.fromTry(dumper.dump(scrape))
-    } yield ()
+    } yield gardenerErrors ++ pageErrors
+
+  private def fetchPages(titles: List[String])(using Trace): UIO[(Chunk[PageStream.Error], Chunk[Page[ShopPage]])] =
+    client
+      .fetch(WikiSelector.Pages(titles.map(PageDescriptor.Name.from).toVector), WikiContentType.Revisions)
+      .pageMapEither(TermParser.parse)
+      .pageMap(ShopPageDecoder.decode)
+      .pageRun
 
   private def fetchRows[T : Decoder](table: String, columns: List[String])(using Trace): Task[List[T]] =
     client

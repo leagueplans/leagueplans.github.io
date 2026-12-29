@@ -25,5 +25,5 @@ object ScrapeShopsRunner {
 
 final class ScrapeShopsRunner(dumper: ShopDumper) extends ScrapeRunner {
   def run(using Trace): RIO[Scope, Chunk[PageStream.Error]] =
-    dumper.dump.as(Chunk.empty)
+    dumper.dump
 }
