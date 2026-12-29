@@ -43,6 +43,12 @@ final class PlaceMatcherTest extends AnyFreeSpec with Matchers {
       PlaceMatcher(places)("place", limit = 8).size shouldBe 8
     }
 
+    "goes by the start of a long text" in {
+      val places = Vector(place("Lumbridge", Kind.Town), place("Clan Wars Challenge Area - Free-For-All Dangerous", Kind.Local))
+      names(PlaceMatcher(places)("clan wars challenge area - free-for-all dangerous", limit = 10)).size shouldBe 1
+      names(PlaceMatcher(places)("clan wars challenge area - free-" + "x" * 5000, limit = 10)).size shouldBe 1
+    }
+
     "finds nothing for an empty query" in {
       PlaceMatcher(Vector(place("Lumbridge", Kind.Town)))("  ", limit = 10) shouldBe Vector.empty
     }

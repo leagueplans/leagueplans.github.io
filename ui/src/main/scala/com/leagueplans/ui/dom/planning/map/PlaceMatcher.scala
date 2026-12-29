@@ -22,7 +22,7 @@ final class PlaceMatcher(places: Vector[Place]) {
     Fuse(ordered.map(place => PlaceMatcher.Entry(PlaceMatcher.normalise(place.name))).toList, PlaceMatcher.options)
 
   def apply(query: String, limit: Int): Vector[Place] = {
-    val wanted = PlaceMatcher.normalise(query)
+    val wanted = PlaceMatcher.normalise(query).take(PlaceMatcher.maxSearchLength)
     if (wanted.isEmpty) Vector.empty
     else fuse.searchIndices(wanted).iterator.take(limit).map(ordered).toVector
   }
@@ -43,6 +43,10 @@ object PlaceMatcher {
       // Matches later in the name cost a little, rather than being ruled out
       distance = js.defined(1000)
     }
+
+  /** Fuse searches every name again for each 32 characters it's given, so a long text pasted by
+    * mistake would hold the page up. Few names are longer than this. */
+  private val maxSearchLength = 32
 
   private def importance(kind: Place.Kind): Int =
     kind match {
