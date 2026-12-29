@@ -85,7 +85,8 @@
 
 .value {
   color: var(--text-bright);
-  font-family: ui-monospace, Consolas, monospace;
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
   font-weight: 500;
 }
 
@@ -120,7 +121,8 @@
   border-radius: 4px;
   background-color: var(--navy-deep);
   color: var(--text-bright);
-  font-family: ui-monospace, Consolas, monospace;
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
   font-size: 0.8rem;
 }
 
@@ -158,7 +160,8 @@
   border-radius: 4px;
   background-color: var(--navy-panel);
   color: var(--text-bright);
-  font-family: ui-monospace, Consolas, monospace;
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
   font-size: 0.72rem;
 }
 

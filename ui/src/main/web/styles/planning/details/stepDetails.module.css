@@ -41,7 +41,8 @@
 
 .count {
   color: var(--text-dim);
-  font-family: ui-monospace, Consolas, monospace;
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
   font-size: 0.7rem;
 }
 

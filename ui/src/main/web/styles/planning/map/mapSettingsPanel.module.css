@@ -41,7 +41,8 @@
   border-radius: 4px;
   background-color: var(--navy-well);
   color: var(--text-bright);
-  font-family: ui-monospace, Consolas, monospace;
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
   /* No spinner, as with item amounts: the arrow keys step the value */
   appearance: textfield;
   -moz-appearance: textfield;

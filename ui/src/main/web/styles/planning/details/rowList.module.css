@@ -94,7 +94,8 @@
 }
 
 .amount {
-  font-family: ui-monospace, Consolas, monospace;
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
   font-size: 0.75rem;
 }
 
@@ -125,7 +126,6 @@
 
 .met {
   color: var(--green);
-  font-family: ui-monospace, Consolas, monospace;
   font-size: 0.7rem;
   white-space: nowrap;
 }
