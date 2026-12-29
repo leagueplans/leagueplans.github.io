@@ -2,7 +2,7 @@ package com.leagueplans.ui.model.plan
 
 import com.leagueplans.codec.decoding.Decoder
 import com.leagueplans.codec.encoding.Encoder
-import com.leagueplans.common.model.{Item, Skill}
+import com.leagueplans.common.model.{Item, Shop, Skill}
 import com.leagueplans.ui.model.player.item.Depository
 import com.leagueplans.ui.model.player.skill.Exp
 
@@ -52,6 +52,16 @@ enum Effect {
     * target, which the multiplier can still carry a little past it. A skill already at the target
     * gains nothing. */
   case GainExpToTarget(skill: Skill, target: ExpTarget, expEach: Option[Exp])
+
+  /** Buys an item from a shop, into the inventory, which also pays for it. The cost isn't stored. It's
+    * worked out from the shop and the game mode each time the plan is replayed, so it keeps up with
+    * both.
+    *
+    * @param quantity how many of the item, however many each purchase gives
+    * @param perRefresh how many to buy each time the shop is full, or None for as many as it holds
+    * @param arrivalStock the stock when the player gets to the shop, or None if it's full
+    */
+  case BuyFromShop(shop: Shop.ID, item: Item.ID, quantity: Int, perRefresh: Option[Int], arrivalStock: Option[Int])
 }
 
 object Effect {

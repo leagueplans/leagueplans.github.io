@@ -10,6 +10,8 @@ import com.leagueplans.ui.model.player.item.{Depository, ItemEffects}
 import com.leagueplans.ui.model.player.league.LeagueStatus
 import com.leagueplans.ui.model.player.skill.Stats
 import com.leagueplans.ui.model.player.{Cache, GridStatus, Player}
+import com.leagueplans.ui.model.player.item.ItemRules
+import com.leagueplans.ui.model.player.shop.Purchases
 import org.scalacheck.Gen
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should.Matchers
@@ -18,7 +20,8 @@ import org.scalatestplus.scalacheck.ScalaCheckDrivenPropertyChecks
 /** Merging a step's effects mustn't change what the step does. For random players and effects,
   * the merged effects give the same player as the effects applied one by one, and run without
   * problems wherever the effects did. The later choice between an exact amount and the most
-  * deliberately changes the result, so it's left out here. */
+  * deliberately changes the result, so it's left out here. So does adding up purchases, which can
+  * change what they cost. */
 final class StepEffectsPropertyTest extends AnyFreeSpec with Matchers with ScalaCheckDrivenPropertyChecks {
   override implicit val generatorDrivenConfig: PropertyCheckConfiguration =
     PropertyCheckConfiguration(minSuccessful = 5000)
@@ -182,7 +185,7 @@ final class StepEffectsPropertyTest extends AnyFreeSpec with Matchers with Scala
       forAll(playerGen, effectsGen.map(_.flatten)) { (player, effects) =>
         run(player, effects).foreach { expected =>
           checked += 1
-          val merged = effects.foldLeft(EffectList.empty)(StepEffects.merged(_, _, items, keepLatestChoice = false, Some(player))).underlying
+          val merged = effects.foldLeft(EffectList.empty)(StepEffects.merged(_, _, ItemRules(items, Purchases.none), keepLatestChoice = false, Some(player))).underlying
           withClue(s"Merged $effects into $merged, from ${contents(player)}:") {
             run(player, merged).map(contents) shouldBe Some(contents(expected))
           }

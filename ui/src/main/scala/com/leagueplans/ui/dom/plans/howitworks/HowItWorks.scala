@@ -7,6 +7,7 @@ import com.leagueplans.ui.dom.planning.plan.step.StepBackground
 import com.leagueplans.ui.dom.planning.player.item.StackIcon
 import com.leagueplans.ui.dom.planning.player.stats.SkillRows
 import com.leagueplans.ui.dom.plans.howitworks.HowItWorksStory.Scene
+import com.leagueplans.ui.model.player.shop.Purchases
 import com.leagueplans.ui.model.player.item.ItemStack
 import com.leagueplans.ui.model.player.{Cache, Player}
 import com.leagueplans.ui.model.player.skill.{Exp, Stats}
@@ -266,7 +267,7 @@ object HowItWorks {
           scene.beat.steps(scene.beat.focus).effects.take(scene.beat.rowsShown).zipWithIndex.map((effect, i) => (effect, i, scene))
         ).split((_, i, scene) => (scene.beat.steps(scene.beat.focus).title, i)) { (_, initial, _) =>
           val (effect, _, firstScene) = initial
-          val content = RowContent.of(effect, cache, (_, _) => 1.0, Some(firstScene.before), contextMenu)
+          val content = RowContent.of(effect, cache, (_, _) => 1.0, Some(firstScene.before), Purchases.none, contextMenu)
           toRow(content, RowAmounts.of(effect, cache.items), problems = Val(List.empty))
         },
         L.child.maybe <-- scene.map(scene => scene.beat.requirementsOf(scene.beat.focus).nonEmpty).distinct.map(

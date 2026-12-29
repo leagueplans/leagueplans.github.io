@@ -9,6 +9,7 @@ import com.leagueplans.ui.model.player.mode.{LeaguesI, MainGame, Mode}
 import com.leagueplans.ui.model.player.skill.{Level, Stats}
 import com.leagueplans.ui.model.player.{Cache, GridStatus, Player, Quest}
 import com.leagueplans.ui.projection.model.StepError
+import com.leagueplans.ui.model.player.shop.Purchases
 import org.scalajs.dom.AbortController
 import org.scalajs.macrotaskexecutor.MacrotaskExecutor
 import org.scalatest.freespec.AsyncFreeSpec
@@ -24,7 +25,7 @@ final class StepErrorFinderTest extends AsyncFreeSpec with Matchers {
   private val leagueTask = LeagueTask(1, "Task", "Do a task", leagues1Props = Some(LeagueTaskTier.Easy))
   private val gridTile = GridTile(1, "Fill a tile", row = 0, column = 0)
   private val cache = Cache(Set.empty, Set(quest), Set(diaryTask), Set(leagueTask), Set(gridTile))
-  private val resolver = EffectResolver(List.empty, _ => 0, cache)
+  private val resolver = EffectResolver(List.empty, _ => 0, cache, Purchases.none)
   private val player = Player(Stats(), Map.empty, Set.empty, Set.empty, LeagueStatus(0, Set.empty, Skill.values.toSet), GridStatus(Set.empty))
 
   private def step(id: String, reps: Int, effects: Effect*): Step =

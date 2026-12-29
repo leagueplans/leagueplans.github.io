@@ -7,6 +7,8 @@ import com.leagueplans.ui.model.plan.{ItemChange, ItemQuantity}
 import com.leagueplans.ui.model.plan.{Effect, EffectList, Requirement, Step, StepDetails}
 import com.leagueplans.ui.model.player.item.Depository
 import com.leagueplans.ui.model.player.skill.{Exp, Level}
+import com.leagueplans.ui.model.player.item.ItemRules
+import com.leagueplans.ui.model.player.shop.Purchases
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -30,7 +32,7 @@ final class StepContentTransferTest extends AnyFreeSpec with Matchers {
     )
 
   private def transfer(dragged: Dragged.DraggedStepContent, source: Step, target: Step) =
-    StepContentTransfer(dragged, source, target, items, sourcePlayerBefore = None)
+    StepContentTransfer(dragged, source, target, ItemRules(items, Purchases.none), sourcePlayerBefore = None)
 
   private def step(id: String, effects: List[Effect] = List.empty, requirements: List[Requirement] = List.empty): Step =
     Step(Step.ID.fromString(id), StepDetails(id).copy(directEffects = EffectList(effects), requirements = requirements))

@@ -2,12 +2,17 @@ package com.leagueplans.ui.projection.calculation
 
 import com.leagueplans.common.model.LeagueTask
 import com.leagueplans.ui.model.plan.{Effect, ExpMultiplier, Plan, Step}
-import com.leagueplans.ui.model.player.item.ItemEffects
+import com.leagueplans.ui.model.player.item.ItemRules
+import com.leagueplans.ui.model.player.shop.Purchases
 import com.leagueplans.ui.model.player.skill.{Exp, ExpGain, Stats}
 import com.leagueplans.ui.model.player.{Cache, Player}
+import com.leagueplans.ui.projection.calculation.loops.Shortfalls
 
 trait EffectResolver {
   def resolve(player: Player, effect: Effect): Player
+
+  /** How many more of each item an effect tries to take than there are */
+  def shortfall(player: Player, effect: Effect): Shortfalls
   
   final def resolve(player: Player, effects: Effect*): Player =
     effects.foldLeft(player)(resolve)
@@ -26,21 +31,27 @@ object EffectResolver {
         case Some(scoring) => scoring.apply
         case None => (_: LeagueTask) => 0
       },
-      cache
+      cache,
+      Purchases(settings, cache)
     )
 
   def apply(
     expMultipliers: List[ExpMultiplier],
     leaguePointScoring: LeagueTask => Int,
-    cache: Cache
+    cache: Cache,
+    purchases: Purchases
   ): EffectResolver =
-    new EffectResolverImpl(expMultipliers, leaguePointScoring, cache)
+    new EffectResolverImpl(expMultipliers, leaguePointScoring, cache, ItemRules(cache.items, purchases))
 
   private final class EffectResolverImpl(
     expMultipliers: List[ExpMultiplier],
     leaguePointScoring: LeagueTask => Int,
-    cache: Cache
+    cache: Cache,
+    rules: ItemRules
   ) extends EffectResolver {
+    def shortfall(player: Player, effect: Effect): Shortfalls =
+      rules.shortfall(player, effect)
+
     def resolve(player: Player, effect: Effect): Player =
       effect match {
         case gain @ Effect.GainExp(skill, _, _) =>
@@ -59,8 +70,8 @@ object EffectResolver {
           val gained = ExpGain.toTarget(target.goal, current, expEach, multiplier).gained
           player.copy(stats = Stats(player.stats.raw + (skill -> (current + gained))))
 
-        case itemEffect: (Effect.AddItem | Effect.MoveItem | Effect.DepositAll | Effect.SetBankPin.type | Effect.BuyBankSpace) =>
-          ItemEffects(player, itemEffect, cache.items)
+        case itemEffect: (Effect.AddItem | Effect.MoveItem | Effect.DepositAll | Effect.SetBankPin.type | Effect.BuyBankSpace | Effect.BuyFromShop) =>
+          rules(player, itemEffect)
 
         case Effect.CompleteQuest(questID) =>
           player.copy(completedQuests = player.completedQuests + questID)

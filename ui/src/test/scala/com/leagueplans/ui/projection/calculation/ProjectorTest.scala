@@ -8,6 +8,7 @@ import com.leagueplans.ui.model.player.league.LeagueStatus
 import com.leagueplans.ui.model.player.skill.{Exp, Stats}
 import com.leagueplans.ui.model.player.{Cache, GridStatus, Player}
 import com.leagueplans.ui.projection.model.Projection
+import com.leagueplans.ui.model.player.shop.Purchases
 import org.scalajs.dom.AbortController
 import org.scalajs.macrotaskexecutor.MacrotaskExecutor
 import org.scalatest.freespec.AsyncFreeSpec
@@ -39,7 +40,7 @@ final class ProjectorTest extends AsyncFreeSpec with Matchers {
     )
 
   private def project(forest: Forest[Step.ID, Step], focus: Option[Step]): Future[Projection] =
-    new Projector(player, EffectResolver(List.empty, _ => 0, cache), cache)
+    new Projector(player, EffectResolver(List.empty, _ => 0, cache, Purchases.none), cache)
       .computeAsync(forest, focus.map(_.id), new AbortController().signal)
       .map(_.get)
 

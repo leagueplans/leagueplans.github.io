@@ -1,7 +1,7 @@
 package com.leagueplans.ui.model.plan
 
-import com.leagueplans.common.model.{Item, Skill}
-import com.leagueplans.ui.model.plan.Effect.{AddItem, DepositAll, DepositSource, MoveItem}
+import com.leagueplans.common.model.{Item, Shop, Skill}
+import com.leagueplans.ui.model.plan.Effect.{AddItem, BuyFromShop, DepositAll, DepositSource, MoveItem}
 import com.leagueplans.ui.model.plan.StopCondition.{Comparison, ItemCount, ItemForms, ItemLocation}
 import com.leagueplans.ui.model.player.item.Depository.Kind
 import com.leagueplans.ui.model.player.skill.Level
@@ -19,6 +19,7 @@ final class ItemsUsedTest extends AnyFreeSpec with Matchers {
       ItemsUsed.by(
         MoveItem(first, ItemQuantity.Max, Kind.Inventory, notedInSource = false, Kind.Bank, noteInTarget = false)
       ) shouldEqual Set(first)
+      ItemsUsed.by(BuyFromShop(Shop.ID(1), first, 1, None, None)) shouldEqual Set(first)
       ItemsUsed.by(DepositAll(DepositSource.Inventory)) shouldEqual Set.empty
     }
 
@@ -40,6 +41,7 @@ final class ItemsUsedTest extends AnyFreeSpec with Matchers {
         def effects(item: Item.ID): List[Effect] = List(
           AddItem(item, ItemChange.By(3), Kind.Bank, note = true),
           MoveItem(item, ItemQuantity.Max, Kind.Inventory, notedInSource = true, Kind.Bank, noteInTarget = false),
+          BuyFromShop(Shop.ID(1), item, 5, Some(2), Some(3)),
           AddItem(third, ItemChange.Fill, Kind.Inventory, note = false)
         )
         replaced(effects(first), List.empty, Repetitions.once).directEffects.underlying shouldEqual effects(second)

@@ -1,10 +1,12 @@
 package com.leagueplans.ui.projection.calculation.validation
 
-import com.leagueplans.common.model.{Item, Skill}
+import com.leagueplans.common.model.{Item, ShopPricing, Skill}
 import com.leagueplans.ui.model.plan.{ExpTarget, ItemChange}
-import com.leagueplans.ui.model.plan.Effect.{AddItem, DepositSource, MoveItem}
+import com.leagueplans.ui.model.plan.Effect.{AddItem, BuyFromShop, DepositSource, MoveItem}
 import com.leagueplans.ui.model.player.item.{BankSpace, Depository, ItemEffects, ItemRoute, UnknownItem}
 import com.leagueplans.ui.model.player.mode.Mode
+import com.leagueplans.ui.model.player.shop.Purchases
+import com.leagueplans.ui.model.player.shop.Purchases.Unavailable
 import com.leagueplans.ui.model.player.skill.Level
 import com.leagueplans.ui.model.player.{Cache, Player}
 import com.leagueplans.uicommon.utils.scala.IntOps.withCommas
@@ -78,6 +80,53 @@ object Validator {
             else Left(s"$costs, and the cost cannot be split between the inventory and the bank")
           case _ => Right(())
         }
+    }
+
+  /** The shop sells the item in the plan's game mode. If not, the purchase takes nothing. */
+  def soldAt(buy: BuyFromShop, purchases: Purchases): Validator =
+    new Validator {
+      def apply(player: Player, league: Option[Mode.League], cache: Cache): Either[String, Unit] = {
+        val item = cache.items(buy.item).fullName
+        purchases.terms(buy.shop, buy.item).map(_ => ()).left.map {
+          case Unavailable.NoSuchShop => s"The shop that this buys $item from is no longer in the game, so nothing is paid"
+          case Unavailable.NotSold(shop) => s"${shop.name} doesn't sell $item, so nothing is paid"
+          case Unavailable.OtherModes(shop) => s"${shop.name} doesn't sell $item in your configured game mode, so nothing is paid"
+        }
+      }
+    }
+
+  /** Something sold in bundles can only be bought in whole ones */
+  def wholeBundles(buy: BuyFromShop, purchases: Purchases): Validator =
+    new Validator {
+      def apply(player: Player, league: Option[Mode.League], cache: Cache): Either[String, Unit] =
+        purchases.terms(buy.shop, buy.item).map(line => ShopPricing.smallestBundle(line.pricing)) match {
+          case Right(bundle) if buy.quantity % bundle != 0 =>
+            Left(
+              s"${cache.items(buy.item).fullName} is only sold in lots of ${bundle.withCommas}, " +
+                s"so ${buy.quantity.withCommas} can't be bought. The cost is for the next amount up that can be."
+            )
+          case _ => Right(())
+        }
+    }
+
+  /** The inventory holds what a purchase costs */
+  def affordable(buy: BuyFromShop, purchases: Purchases): Validator =
+    new Validator {
+      def apply(player: Player, league: Option[Mode.League], cache: Cache): Either[String, Unit] = {
+        val short = purchases.shortfall(player, buy)
+        Either.cond(
+          short.isEmpty,
+          right = (),
+          left = {
+            val costs = purchases.itemCosts(buy)
+            val parts = short.keys.toList.sortBy(cache.items(_).fullName).map { item =>
+              val held = player.get(Depository.Kind.Inventory).count(item, noted = false)
+              s"${costs(item).withCommas} × ${cache.items(item).fullName}, but the inventory has ${if (held == 0) "none" else held.withCommas}"
+            }
+            s"This costs ${parts.mkString("; and ")}"
+          }
+        )
+      }
     }
 
   /** A place holds enough of an item for an exact removal or move */

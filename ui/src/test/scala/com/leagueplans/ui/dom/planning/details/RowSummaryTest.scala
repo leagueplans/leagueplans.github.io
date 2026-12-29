@@ -1,7 +1,7 @@
 package com.leagueplans.ui.dom.planning.details
 
 import cats.data.NonEmptyList
-import com.leagueplans.common.model.{InfoboxKey, Item, Skill}
+import com.leagueplans.common.model.{InfoboxKey, Item, Shop, Skill}
 import com.leagueplans.ui.model.plan.{Effect, ExpTarget, ItemChange, ItemQuantity, Requirement}
 import com.leagueplans.ui.model.player.Cache
 import com.leagueplans.ui.model.player.item.Depository.Kind
@@ -32,6 +32,13 @@ final class RowSummaryTest extends AnyFreeSpec with Matchers {
         test(add(ItemChange.By(5)), "Add 5 × Iron ore")
         test(add(ItemChange.By(-1)), "Remove Iron ore")
         test(add(ItemChange.Empty), "Remove all Iron ore")
+      }
+
+      "gives how many items a purchase buys" in {
+        def buy(quantity: Int) = Effect.BuyFromShop(Shop.ID(1), ore.id, quantity, perRefresh = None, arrivalStock = None)
+
+        test(buy(1200), "Buy 1,200 × Iron ore")
+        test(buy(1), "Buy Iron ore")
       }
 
       "gives how much xp an effect gains, or its target" in {

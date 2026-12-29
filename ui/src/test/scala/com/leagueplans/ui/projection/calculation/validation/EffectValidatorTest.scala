@@ -13,6 +13,8 @@ import com.leagueplans.ui.model.player.mode.{LeaguesI, LeaguesII, Mode}
 import com.leagueplans.ui.model.player.skill.{Exp, Level, Stats}
 import com.leagueplans.ui.model.player.{Cache, GridStatus, Player, Quest}
 import com.leagueplans.ui.projection.calculation.EffectResolver
+import com.leagueplans.ui.model.player.shop.Purchases
+import com.leagueplans.ui.model.player.shop.TestShops
 import org.scalatest.Assertion
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should.Matchers
@@ -43,13 +45,13 @@ final class EffectValidatorTest extends AnyFreeSpec with Matchers {
   private val stone = item(7, "Stone", noteable = false)
 
   private val cache = Cache(
-    Set(stone, logs, present, axe, shield, greatsword, relic),
+    Set(stone, logs, present, axe, shield, greatsword, relic) ++ TestShops.items,
     Set(Quest(1, "Cook's Assistant", points = 1)),
     Set(DiaryTask(1, DiaryRegion.Ardougne, DiaryTier.Easy, "Pick a flower")),
     Set(LeagueTask(1, "Task", "Do a task", leagues1Props = Some(LeagueTaskTier.Easy))),
     Set(GridTile(1, "Fill a tile", row = 0, column = 0))
   )
-  private val resolver = EffectResolver(List.empty, _ => 0, cache)
+  private val resolver = EffectResolver(List.empty, _ => 0, cache, TestShops.purchases)
 
   private def player(contents: ((Depository.Kind, Item), Int)*): Player =
     Player(
@@ -62,7 +64,7 @@ final class EffectValidatorTest extends AnyFreeSpec with Matchers {
     )
 
   private def problems(effect: Effect, player: Player, league: Option[Mode.League] = None): List[String] =
-    EffectValidator.validate(effect)(player, resolver.resolve(player, effect), league, cache)
+    EffectValidator.validate(effect)(player, resolver.resolve(player, effect), league, cache, TestShops.purchases)
 
   /** Nothing's wrong with an effect the first time, but there is when it's repeated */
   private def onlyOnce(effect: Effect, problem: String, league: Option[Mode.League] = None): Assertion = {
@@ -71,6 +73,42 @@ final class EffectValidatorTest extends AnyFreeSpec with Matchers {
   }
 
   "EffectValidator" - {
+    "buying from a shop" - {
+      import TestShops.{bark, basket, buy, coins, feather, gone, knife, rope, skull}
+      def holding(contents: (Item, Int)*) = player(contents.map((item, n) => (Kind.Inventory, item) -> n)*)
+
+      "needs the inventory to hold what it costs" in {
+        problems(buy(knife, 12), holding(coins -> 90)) shouldBe empty
+        problems(buy(knife, 12), holding(coins -> 89)) shouldBe List("This costs 90 × Coins, but the inventory has 89")
+        problems(buy(knife, 12), player((Kind.Bank, coins) -> 90)) shouldBe List("This costs 90 × Coins, but the inventory has none")
+        problems(buy(basket, 1), holding(bark -> 1)) shouldBe
+          List("This costs 2 × Bark, but the inventory has 1; and 10 × Coins, but the inventory has none")
+      }
+
+      "says a cost of more than a stack holds" in {
+        problems(buy(rope, 1000000000), holding(coins -> 5)).head shouldBe "This costs 3,000,000,000 × Coins, but the inventory has 5"
+      }
+
+      "needs a shop that sells the item in the game mode" in {
+        problems(buy(knife, 1).copy(shop = gone), holding(coins -> 9)) shouldBe
+          List("The shop that this buys Knife from is no longer in the game, so nothing is paid")
+        problems(buy(TestShops.logs, 1), holding(coins -> 9)) shouldBe List("Bob's Bits doesn't sell Logs, so nothing is paid")
+        problems(buy(skull, 1), holding(coins -> 9)) shouldBe
+          List("Bob's Bits doesn't sell Skull in your configured game mode, so nothing is paid")
+      }
+
+      "needs a whole number of bundles" in {
+        problems(buy(feather, 200), holding(coins -> 10)) shouldBe empty
+        problems(buy(feather, 150), holding(coins -> 10)) shouldBe
+          List("Feather is only sold in lots of 100, so 150 can't be bought. The cost is for the next amount up that can be.")
+      }
+
+      "needs space in the inventory" in {
+        problems(buy(knife, 27), holding(coins -> 1000)) shouldBe empty
+        problems(buy(knife, 28), holding(coins -> 1000)) should have size 1
+      }
+    }
+
     "gaining xp needs the skill to be unlocked" in {
       problems(GainExp(Skill.Fishing, 1, Exp(10)), player()) shouldBe empty
       problems(GainExp(Skill.Cooking, 1, Exp(10)), player()) shouldBe List("Cooking isn't unlocked at this step")
@@ -193,7 +231,7 @@ final class EffectValidatorTest extends AnyFreeSpec with Matchers {
       val fullBank = player((fillers.map(filler => (Kind.Bank, filler) -> 1) :+ ((Kind.Inventory, logs) -> 1))*)
       val bigCache = cache.copy(items = cache.items ++ fillers.map(i => i.id -> i))
       val deposit = DepositAll(DepositSource.Inventory)
-      EffectValidator.validate(deposit)(fullBank, EffectResolver(List.empty, _ => 0, bigCache).resolve(fullBank, deposit), None, bigCache) shouldBe
+      EffectValidator.validate(deposit)(fullBank, EffectResolver(List.empty, _ => 0, bigCache, Purchases.none).resolve(fullBank, deposit), None, bigCache, Purchases.none) shouldBe
         List("This would fill 901 bank slots, but there are only 900")
     }
 

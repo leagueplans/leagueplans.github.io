@@ -48,7 +48,7 @@ final class StopConditionsTest extends AnyFreeSpec with Matchers {
         depositories = places.map((kind, contents) => kind -> Depository(contents, kind))
       )
 
-    def ctx(p: Player, shortfalls: Map[(Item.ID, Kind, Boolean), Int] = Map.empty): LoopContext =
+    def ctx(p: Player, shortfalls: Map[(Item.ID, Kind, Boolean), Long] = Map.empty): LoopContext =
       LoopContext(p, lookup, shortfalls)
 
     def inv(contents: ((Item.ID, Boolean), Int)*): LoopContext =
@@ -180,7 +180,7 @@ final class StopConditionsTest extends AnyFreeSpec with Matchers {
         def held(
           where: ItemLocation,
           forms: ItemForms,
-          shortfalls: Map[(Item.ID, Kind, Boolean), Int]
+          shortfalls: Map[(Item.ID, Kind, Boolean), Long]
         ): Long =
           StopConditions.remaining(
             count(feathers, where, forms, Comparison.AtMost, 0),

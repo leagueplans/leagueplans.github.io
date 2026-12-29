@@ -12,6 +12,12 @@ object IntOps {
       case _ => None
     }
 
+  extension (self: Long) {
+    /** The number with thousands separators, such as 12,345 */
+    def withCommas: String =
+      String.format("%,d", self)
+  }
+
   extension (self: Int) {
     /** The number with thousands separators, such as 12,345 */
     def withCommas: String =

@@ -75,6 +75,10 @@ private[merge] object MergeRules {
             None
         }
 
+      // Each purchase starts from a full shop, so the merged one can cost a different amount
+      case (e: BuyFromShop, l: BuyFromShop) if e.copy(quantity = l.quantity) == l =>
+        sum(e.quantity, l.quantity).map(total => Merged.Into(List(e.copy(quantity = total))))
+
       // Equipping an unstackable item again swaps it for the one just equipped, which changes
       // nothing. Anything else equipping the same unstackable item twice is left as it is.
       case (e: MoveItem, l: MoveItem) if e.item == l.item && sameWay(e, l) && EquipPlan.equips(l, items) && !items(l.item).stackable =>

@@ -2,7 +2,8 @@ package com.leagueplans.ui.model.player.shop
 
 import cats.data.NonEmptyList
 import com.leagueplans.common.model.ShopLine.{Cost, Offer, Pricing}
-import com.leagueplans.common.model.{InfoboxKey, Item, Shop, ShopCurrency, ShopLine, ShopMode}
+import com.leagueplans.common.model.{InfoboxKey, Item, Shop, ShopCurrency, ShopLine, ShopMode, ShopRefresh}
+import com.leagueplans.ui.model.plan.Effect.BuyFromShop
 import com.leagueplans.ui.model.player.item.BankSpace
 
 /** A shop for specs to buy from, and what it sells */
@@ -72,4 +73,9 @@ object TestShops {
   val gone: Shop.ID = Shop.ID(3)
 
   val shops: Shops = Shops(List(shop), Map(replaced -> shop.id))
+
+  val purchases: Purchases = Purchases(shops, ShopRefresh.World, modes = Set.empty)
+
+  def buy(item: Item, quantity: Int): BuyFromShop =
+    BuyFromShop(shop.id, item.id, quantity, perRefresh = None, arrivalStock = None)
 }

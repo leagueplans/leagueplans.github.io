@@ -1,6 +1,7 @@
 package com.leagueplans.ui.integration
 
 import com.leagueplans.codec.decoding.Decoder
+import com.leagueplans.common.model.{Item, Shop}
 import com.leagueplans.ui.model.plan.{Effect, Plan, Repetitions, Requirement, Step}
 import com.leagueplans.ui.projection.calculation.{EffectResolver, StepErrorFinder}
 import com.leagueplans.ui.projection.model.StepError
@@ -91,9 +92,11 @@ final class TestPlansTest extends AsyncFreeSpec with Matchers {
     }
 
     "Every effect has every kind of effect, repetition, and requirement" in {
+      // Left out, as any purchase is a problem until the game data has shops
+      val purchase = Effect.BuyFromShop(Shop.ID(1), Item.ID(1), quantity = 1, perRefresh = None, arrivalStock = None)
       read("Every effect").map { plan =>
         val steps = stepsOf(plan)
-        steps.flatMap(_.directEffects.underlying).map(_.ordinal).toSet shouldBe casesOf[Effect]
+        steps.flatMap(_.directEffects.underlying).map(_.ordinal).toSet shouldBe casesOf[Effect] - purchase.ordinal
         steps.map(_.repetitions.ordinal).toSet shouldBe casesOf[Repetitions]
         steps.flatMap(_.requirements).map(_.ordinal).toSet shouldBe casesOf[Requirement]
       }

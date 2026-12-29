@@ -5,6 +5,7 @@ import com.leagueplans.ui.model.common.forest.Forest
 import com.leagueplans.ui.model.plan.Effect
 import com.leagueplans.ui.model.plan.Effect.{CompleteDiaryTask, CompleteGridTile, CompleteLeagueTask, CompleteQuest}
 import com.leagueplans.ui.model.plan.{ExpTarget, ItemsUsed, Plan, Repetitions, Step, StopCondition}
+import com.leagueplans.ui.model.player.shop.Purchases
 import com.leagueplans.ui.model.player.{Cache, Player, UnknownTask}
 import com.leagueplans.ui.projection.calculation.StepErrorFinder.Findings
 import com.leagueplans.ui.projection.calculation.loops.{LoopMessages, LoopTally, StopConditions}
@@ -44,6 +45,7 @@ object StepErrorFinder {
 /** @param initialPlayer the player before the plan's first step */
 final class StepErrorFinder(settings: Plan.Settings, initialPlayer: Player, resolver: EffectResolver, cache: Cache) {
   private val maybeLeague = settings.maybeLeaguePointScoring.map(_.league)
+  private val purchases = Purchases(settings, cache)
   /** The step that first completed something, and the position there of the effect that did. A step
     * that repeats completes it again without a problem, but another effect doesn't. */
   private type CompletedBy = (Step.ID, Int)
@@ -189,7 +191,7 @@ final class StepErrorFinder(settings: Plan.Settings, initialPlayer: Player, reso
           val postEffectPlayer = resolver.resolve(preEffectPlayer, effect)
           val errors =
             if (owners.get(effect).contains((stepId, index))) List.empty
-            else EffectValidator.validate(effect)(preEffectPlayer, postEffectPlayer, maybeLeague, cache)
+            else EffectValidator.validate(effect)(preEffectPlayer, postEffectPlayer, maybeLeague, cache, purchases)
           val newOwners = recordOwnership(effect, (stepId, index), owners)
           (errorAcc ++ errors.map(StepError(StepError.Source.Effect(index, effect), _)), postEffectPlayer, newOwners)
       }

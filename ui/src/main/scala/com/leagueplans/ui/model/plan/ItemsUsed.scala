@@ -9,6 +9,8 @@ object ItemsUsed {
     effect match {
       case Effect.AddItem(item, _, _, _) => Set(item)
       case Effect.MoveItem(item, _, _, _, _, _) => Set(item)
+      // What it costs isn't part of the effect
+      case buy: Effect.BuyFromShop => Set(buy.item)
       case _: (Effect.GainExp | Effect.GainExpToTarget | Effect.UnlockSkill | Effect.CompleteQuest |
         Effect.CompleteDiaryTask | Effect.CompleteLeagueTask | Effect.CompleteGridTile | Effect.DepositAll |
         Effect.BuyBankSpace) | Effect.SetBankPin => Set.empty
@@ -33,6 +35,7 @@ object ItemsUsed {
     effect match {
       case add: Effect.AddItem => add.copy(item = f(add.item))
       case move: Effect.MoveItem => move.copy(item = f(move.item))
+      case buy: Effect.BuyFromShop => buy.copy(item = f(buy.item))
       case _: (Effect.GainExp | Effect.GainExpToTarget | Effect.UnlockSkill | Effect.CompleteQuest |
         Effect.CompleteDiaryTask | Effect.CompleteLeagueTask | Effect.CompleteGridTile | Effect.DepositAll |
         Effect.BuyBankSpace) | Effect.SetBankPin => effect

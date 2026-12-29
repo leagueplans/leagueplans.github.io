@@ -1,11 +1,10 @@
 package com.leagueplans.ui.model.plan.merge
 
-import com.leagueplans.common.model.Item
 import com.leagueplans.ui.model.plan.{Effect, EffectList, ItemChange, ItemQuantity}
-import com.leagueplans.ui.model.plan.Effect.{AddItem, BuyBankSpace, DepositAll, MoveItem, SetBankPin}
+import com.leagueplans.ui.model.plan.Effect.{AddItem, BuyBankSpace, BuyFromShop, DepositAll, MoveItem, SetBankPin}
 import com.leagueplans.ui.model.plan.merge.MergeRules.Merged
 import com.leagueplans.ui.model.player.Player
-import com.leagueplans.ui.model.player.item.ItemEffects
+import com.leagueplans.ui.model.player.item.{ItemEffects, ItemRules}
 
 /** Keeps a step's effects merged, so that a step reads as what it does rather than every click
   * that made it. `MergeRules` says which pairs of effects make a single change, and an effect only
@@ -22,28 +21,30 @@ object StepEffects {
     * amount and the most, the later choice replaces the earlier.
     *
     * @param playerAtStart the player before the step's effects apply, if it's known
-    * @param items the item data, which tells whether an item can fill a place
+    * @param rules what effects do to items, which tells whether an item can fill a place, and what a
+    *              purchase costs
     */
-  def add(effects: EffectList, effect: Effect, playerAtStart: Option[Player], items: Item.ID => Item): EffectList =
+  def add(effects: EffectList, effect: Effect, playerAtStart: Option[Player], rules: ItemRules): EffectList =
     withoutMergedNoOps(
-      insert(unmerged(effects), Entry(effect, merged = false), items, keepLatestChoice = true, playerAtStart),
+      insert(unmerged(effects), Entry(effect, merged = false), rules, keepLatestChoice = true, playerAtStart),
       playerAtStart,
-      items
+      rules
     )
 
   /** Merges a step's effects again, as after deleting, reordering or editing one. Only merges that
-    * leave the step's result alone are made: keeping the later choice between an exact amount and
-    * the most is for when an effect is added, and would otherwise replace effects nobody touched.
+    * leave the step's result alone are made, apart from adding up purchases of the same thing, which
+    * can change what they cost. Keeping the later choice between an exact amount and the most is for
+    * when an effect is added, and would otherwise replace effects nobody touched.
     *
     * @param playerAtStart the player before the step's effects apply, if it's known
     */
-  def reconcile(effects: EffectList, playerAtStart: Option[Player], items: Item.ID => Item): EffectList =
+  def reconcile(effects: EffectList, playerAtStart: Option[Player], rules: ItemRules): EffectList =
     withoutMergedNoOps(
       effects.underlying.foldLeft(List.empty[Entry])((entries, effect) =>
-        insert(entries, Entry(effect, merged = false), items, keepLatestChoice = false, playerAtStart)
+        insert(entries, Entry(effect, merged = false), rules, keepLatestChoice = false, playerAtStart)
       ),
       playerAtStart,
-      items
+      rules
     )
 
   /** As `add`, without dropping anything. Tests turn off keeping the later choice to check that
@@ -51,11 +52,11 @@ object StepEffects {
   private[merge] def merged(
     effects: EffectList,
     effect: Effect,
-    items: Item.ID => Item,
+    rules: ItemRules,
     keepLatestChoice: Boolean,
     playerAtStart: Option[Player]
   ): EffectList =
-    EffectList(insert(unmerged(effects), Entry(effect, merged = false), items, keepLatestChoice, playerAtStart).map(_.effect))
+    EffectList(insert(unmerged(effects), Entry(effect, merged = false), rules, keepLatestChoice, playerAtStart).map(_.effect))
 
   /** An effect, and whether it came from merging others */
   private final case class Entry(effect: Effect, merged: Boolean)
@@ -68,28 +69,28 @@ object StepEffects {
   private def insert(
     entries: List[Entry],
     entry: Entry,
-    items: Item.ID => Item,
+    rules: ItemRules,
     keepLatestChoice: Boolean,
     playerAtStart: Option[Player]
   ): List[Entry] = {
     val effects = entries.map(_.effect)
     def canReach(i: Int): Boolean =
-      effects.drop(i + 1).forall(EffectDependencies.canMoveBefore(entry.effect, _, items))
+      effects.drop(i + 1).forall(EffectDependencies.canMoveBefore(entry.effect, _, rules))
     // The player where each effect applies
-    lazy val players = playerAtStart.map(start => effects.scanLeft(start)(applyIfItem(_, _, items)).toVector)
-    def again(entries: List[Entry], entry: Entry) = insert(entries, entry, items, keepLatestChoice, playerAtStart)
+    lazy val players = playerAtStart.map(start => effects.scanLeft(start)(applyIfItem(_, _, rules)).toVector)
+    def again(entries: List[Entry], entry: Entry) = insert(entries, entry, rules, keepLatestChoice, playerAtStart)
 
     effects.zipWithIndex.reverse
       .takeWhile((_, i) => canReach(i))
       .collectFirst(Function.unlift((existing, i) =>
-        MergeRules.merge(existing, entry.effect, items, keepLatestChoice, players.map(_(i))).map((_, i))
+        MergeRules.merge(existing, entry.effect, rules.items, keepLatestChoice, players.map(_(i))).map((_, i))
       ))
       match {
         case None =>
           entries :+ entry
         // The new effect stays at the end if the earlier one could move forward to meet it. It may
         // have freed space that what came between needed, say.
-        case Some((Merged.Later, i)) if effects.drop(i + 1).forall(EffectDependencies.canMoveBefore(_, effects(i), items)) =>
+        case Some((Merged.Later, i)) if effects.drop(i + 1).forall(EffectDependencies.canMoveBefore(_, effects(i), rules)) =>
           // The new effect may stand in for more of the earlier effects
           again(entries.patch(i, Nil, 1), entry.copy(merged = true))
         case Some((Merged.Later, i)) =>
@@ -103,30 +104,30 @@ object StepEffects {
   }
 
   /** Drops the effects that came from merging and come to nothing where they apply */
-  private def withoutMergedNoOps(entries: List[Entry], playerAtStart: Option[Player], items: Item.ID => Item): EffectList =
+  private def withoutMergedNoOps(entries: List[Entry], playerAtStart: Option[Player], rules: ItemRules): EffectList =
     playerAtStart match {
       case None =>
         EffectList(entries.map(_.effect))
       case Some(start) =>
         val (_, kept) = entries.foldLeft((start, List.empty[Effect])) { case ((player, kept), entry) =>
-          val keep = !entry.merged || !comesToNothing(entry.effect, player, items)
-          (applyIfItem(player, entry.effect, items), if (keep) kept :+ entry.effect else kept)
+          val keep = !entry.merged || !comesToNothing(entry.effect, player, rules)
+          (applyIfItem(player, entry.effect, rules), if (keep) kept :+ entry.effect else kept)
         }
         EffectList(kept)
     }
 
   /** Whether an effect that's worked out where it applies changes nothing */
-  private def comesToNothing(effect: Effect, player: Player, items: Item.ID => Item): Boolean =
+  private def comesToNothing(effect: Effect, player: Player, rules: ItemRules): Boolean =
     effect match {
-      case e @ AddItem(_, ItemChange.Fill | ItemChange.Empty, _, _) => ItemEffects.count(e, player, items) == 0
-      case e @ MoveItem(_, ItemQuantity.Max, _, _, _, _) => ItemEffects.count(e, player, items) == 0
-      case DepositAll(source) => ItemEffects.deposits(source, player, items).isEmpty
+      case e @ AddItem(_, ItemChange.Fill | ItemChange.Empty, _, _) => ItemEffects.count(e, player, rules.items) == 0
+      case e @ MoveItem(_, ItemQuantity.Max, _, _, _, _) => ItemEffects.count(e, player, rules.items) == 0
+      case DepositAll(source) => ItemEffects.deposits(source, player, rules.items).isEmpty
       case _ => false
     }
 
-  private def applyIfItem(player: Player, effect: Effect, items: Item.ID => Item): Player =
+  private def applyIfItem(player: Player, effect: Effect, rules: ItemRules): Player =
     effect match {
-      case e: (AddItem | MoveItem | DepositAll | SetBankPin.type | BuyBankSpace) => ItemEffects(player, e, items)
+      case e: (AddItem | MoveItem | DepositAll | SetBankPin.type | BuyBankSpace | BuyFromShop) => rules(player, e)
       case _ => player
     }
 }

@@ -3,7 +3,7 @@ package com.leagueplans.ui.model.plan.merge
 import com.leagueplans.common.model.{Item, Skill}
 import com.leagueplans.ui.model.plan.{Effect, ItemChange, ItemQuantity}
 import com.leagueplans.ui.model.plan.Effect.*
-import com.leagueplans.ui.model.player.item.{BankSpace, Depository, EquipPlan}
+import com.leagueplans.ui.model.player.item.{BankSpace, Depository, EquipPlan, ItemRules}
 import com.leagueplans.ui.model.player.item.Depository.Kind
 
 /** What an effect depends on and changes, so that a step can tell when two of its effects can
@@ -44,13 +44,13 @@ private[merge] object EffectDependencies {
     * have needed. Taking from a stack or a place's space before it's added to could leave too
     * little, or overfill the place.
     */
-  def canMoveBefore(later: Effect, earlier: Effect, items: Item.ID => Item): Boolean = {
-    val (l, e) = (access(later, items), access(earlier, items))
-    val overlaps = overlapping(items)
+  def canMoveBefore(later: Effect, earlier: Effect, rules: ItemRules): Boolean = {
+    val (l, e) = (access(later, rules), access(earlier, rules))
+    val overlaps = overlapping(rules.items)
     !overlaps(e.writes, l.reads) && !overlaps(l.writes, e.reads) && !overlaps(e.supplies, l.consumes)
   }
 
-  def access(effect: Effect, items: Item.ID => Item): Access =
+  def access(effect: Effect, rules: ItemRules): Access =
     effect match {
       case AddItem(item, change, place, noted) =>
         val stack = Resource.Stack(Some(item), Some(noted), place)
@@ -74,7 +74,7 @@ private[merge] object EffectDependencies {
           // Equipping takes off whatever's in the way, which depends on what's worn there, and
           // puts it where the item came from. The few items that can't go back to the bank aren't
           // allowed for: tracking the inventory too would stop withdrawals merging past every equip.
-          case slot: Kind.EquipmentSlot if EquipPlan.equips(move, items) =>
+          case slot: Kind.EquipmentSlot if EquipPlan.equips(move, rules.items) =>
             val slots = EquipPlan.slotsCleared(slot)
             val worn = slots.map(Resource.Stack(None, None, _))
             val returnTo = if (source == Kind.Bank) Kind.Bank else Kind.Inventory
@@ -96,6 +96,15 @@ private[merge] object EffectDependencies {
       case BuyBankSpace(_) =>
         val coins = Set(Kind.Inventory, Kind.Bank).map(place => Resource.Stack(Some(BankSpace.coins), Some(false), place))
         Access(coins, space(Kind.Inventory), coins)
+
+      // Spending the last of what it costs frees a slot
+      case buy: BuyFromShop =>
+        val costs = rules.purchases.itemCosts(buy).keySet.map(item => Resource.Stack(Some(item), Some(false), Kind.Inventory))
+        Access(
+          reads = Set.empty,
+          supplies = Set(Resource.Stack(Some(buy.item), Some(false), Kind.Inventory)) ++ (if (costs.isEmpty) Set.empty else space(Kind.Inventory)),
+          consumes = costs ++ space(Kind.Inventory)
+        )
 
       case GainExp(skill, _, _) =>
         Access(Set(Resource.ExpMultiplier), Set(Resource.SkillExp(skill)), Set.empty)

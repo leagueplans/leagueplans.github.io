@@ -4,6 +4,7 @@ import com.leagueplans.ui.model.plan.Effect.*
 import com.leagueplans.ui.model.plan.{Effect, ItemChange, ItemQuantity}
 import com.leagueplans.ui.model.player.item.{Depository, EquipPlan}
 import com.leagueplans.ui.model.player.mode.Mode
+import com.leagueplans.ui.model.player.shop.Purchases
 import com.leagueplans.ui.model.player.{Cache, Player}
 
 sealed trait EffectValidator[E <: Effect] {
@@ -15,12 +16,13 @@ sealed trait EffectValidator[E <: Effect] {
   ): List[String]
 }
 
-object EffectValidator extends EffectValidator[Effect] {
+object EffectValidator {
   def validate(effect: Effect)(
     preEffectPlayer: Player,
     postEffectPlayer: Player,
     league: Option[Mode.League],
-    cache: Cache
+    cache: Cache,
+    purchases: Purchases
   ): List[String] =
     effect match {
       case e: GainExp => gainExpValidator.validate(e)(preEffectPlayer, postEffectPlayer, league, cache)
@@ -35,7 +37,18 @@ object EffectValidator extends EffectValidator[Effect] {
       case SetBankPin => setBankPinValidator.validate(SetBankPin)(preEffectPlayer, postEffectPlayer, league, cache)
       case e: BuyBankSpace => buyBankSpaceValidator.validate(e)(preEffectPlayer, postEffectPlayer, league, cache)
       case e: GainExpToTarget => gainExpToTargetValidator.validate(e)(preEffectPlayer, postEffectPlayer, league, cache)
+      case e: BuyFromShop => buyFromShopValidator(purchases).validate(e)(preEffectPlayer, postEffectPlayer, league, cache)
     }
+
+  private def buyFromShopValidator(purchases: Purchases): EffectValidator[BuyFromShop] =
+    from(
+      pre = buy => List(
+        Validator.soldAt(buy, purchases),
+        Validator.wholeBundles(buy, purchases),
+        Validator.affordable(buy, purchases)
+      ),
+      post = _ => List(Validator.depositorySize(Depository.Kind.Inventory))
+    )
 
   private val gainExpToTargetValidator: EffectValidator[GainExpToTarget] =
     from(
