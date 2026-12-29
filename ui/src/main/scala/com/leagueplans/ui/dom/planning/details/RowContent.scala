@@ -6,7 +6,7 @@ import com.leagueplans.ui.dom.planning.player.stats.{SkillIcon, SkillRows}
 import com.leagueplans.ui.model.plan.{Effect, ExpTarget, ItemChange, ItemQuantity, Requirement}
 import com.leagueplans.ui.model.player.skill.{ExpGain, Level}
 import com.leagueplans.ui.model.player.{Cache, Player, UnknownTask}
-import com.leagueplans.ui.model.player.item.{BankSpace, Depository, EquipPlan, ItemEffects, ItemRoute, ItemStack}
+import com.leagueplans.ui.model.player.item.{BankSpace, EquipPlan, ItemEffects, ItemRoute, ItemStack}
 import com.leagueplans.uicommon.dom.ContextMenu
 import com.leagueplans.uicommon.utils.scala.IntOps.withCommas
 import com.raquo.airstream.core.Observer
@@ -109,7 +109,7 @@ object RowContent {
         val unequips = displacedHere(move, playerAt, cache)
         RowContent(
           itemIcon(item, iconCount(quantity, countHere(move)), noted, cache),
-          s"${moveVerb(source, target)} ${itemTitle(item, noted, cache)}",
+          s"${RowSummary.moveVerb(source, target)} ${itemTitle(item, noted, cache)}",
           s"${ItemRoute.of(move).label}$unequips",
           editableDetail = Some((onChange, _) => L.span(MoveLocations(move, cache.items(item), contextMenu, onChange), unequips))
         )
@@ -203,16 +203,6 @@ object RowContent {
       case Requirement.Holds(item, where) => s"${cache.items(item).fullName} (${where.description})"
       case Requirement.And(left, right) => s"(${describe(left, cache)} and ${describe(right, cache)})"
       case Requirement.Or(left, right) => s"(${describe(left, cache)} or ${describe(right, cache)})"
-    }
-
-  /** The button on an item's card that makes the move, or "Move" for routes no button takes */
-  private def moveVerb(source: Depository.Kind, target: Depository.Kind): String =
-    (source, target) match {
-      case (Depository.Kind.Bank, Depository.Kind.Inventory) => "Withdraw"
-      case (_, Depository.Kind.Bank) => "Bank"
-      case (_, _: Depository.Kind.EquipmentSlot) => "Equip"
-      case (_: Depository.Kind.EquipmentSlot, Depository.Kind.Inventory) => "Unequip"
-      case _ => "Move"
     }
 
   /** Such as " · unequips Dragon dagger", for a move that equips an item */
