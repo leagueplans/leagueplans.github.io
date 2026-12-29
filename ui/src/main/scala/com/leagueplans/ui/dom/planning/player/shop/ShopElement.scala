@@ -105,8 +105,8 @@ object ShopElement {
   private def contents(table: Shop, page: ShopPage, ctx: ShopContext): List[L.HtmlElement] = {
     val (limited, usual) = ctx.catalogue.stock(table).partition(_.modes.nonEmpty)
     val heading = limited.headOption.flatMap(_.modes.headOption).fold("")(mode => s"Only in ${mode.wikiLabel}")
-    group(Option.when(limited.nonEmpty)(heading), limited, ctx) ++
-      group(Option.when(limited.nonEmpty)("Usual stock"), usual, ctx) ++
+    group(Option.when(limited.nonEmpty)(heading), limited, table, ctx) ++
+      group(Option.when(limited.nonEmpty)("Usual stock"), usual, table, ctx) ++
       Option.when(limited.isEmpty && usual.isEmpty)(L.p(L.cls(ShopStyles.empty), "This shop sells nothing in this game mode.")) ++
       Option.when(table.omittedTrades > 0)(
         L.p(
@@ -117,14 +117,14 @@ object ShopElement {
       )
   }
 
-  private def group(heading: Option[String], lines: Seq[ShopLine], ctx: ShopContext): List[L.HtmlElement] =
+  private def group(heading: Option[String], lines: Seq[ShopLine], table: Shop, ctx: ShopContext): List[L.HtmlElement] =
     if (lines.isEmpty) List.empty
     else
       heading.map(L.h5(L.cls(Styles.groupHeading), _)).toList :+
         L.div(
           L.cls(ShopStyles.tiles),
           L.cls(Styles.wideTiles) := lines.exists(StockTile.firstTotal(_).sizeIs > 1),
-          lines.map(StockTile(_, ctx)).toList
+          lines.map(StockTile(_, table, ctx)).toList
         )
 
   @js.native @JSImport("/styles/planning/player/shop/shopElement.module.css", JSImport.Default)

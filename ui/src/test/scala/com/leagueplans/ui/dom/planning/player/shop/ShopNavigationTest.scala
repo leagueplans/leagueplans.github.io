@@ -32,6 +32,37 @@ final class ShopNavigationTest extends AnyFreeSpec with Matchers {
       now(navigation.previous) shouldBe None
     }
 
+    "opens an item's card with its shop, once" in {
+      val navigation = ShopNavigation()
+      navigation.openAt(3, Item.ID(1), Some(500))
+      now(navigation.current).view shouldBe View.OfShop(3)
+      navigation.takeCard(Item.ID(2)) shouldBe None
+      navigation.takeCard(Item.ID(1)) shouldBe Some(Some(500))
+      navigation.takeCard(Item.ID(1)) shouldBe None
+    }
+
+    "compares sellers for the amount that was being bought" in {
+      val navigation = ShopNavigation()
+      navigation.openSellers(Item.ID(1), 12)
+      now(navigation.current).view shouldBe View.SellersOf(Item.ID(1))
+      now(navigation.current).amount.now() shouldBe "12"
+    }
+
+    "picks stock that sells an item, unless that depends on the player's progress" in {
+      val usual = shop.copy(id = Shop.ID(1), label = None)
+      val other = shop.copy(id = Shop.ID(2), label = Some("Ring of Charos"))
+      val page = ShopPage(1, List(usual, other))
+      val navigation = ShopNavigation()
+      navigation.chooseStockWith(page, _ => true)
+      now(navigation.stockOf(page)) shouldBe Some(usual)
+      navigation.chooseStockWith(page, _ == other)
+      now(navigation.stockOf(page)) shouldBe Some(other)
+
+      val byProgress = ShopPage(2, List(other.copy(label = Some("1 Subquest")), other.copy(label = Some("2 Subquests"))))
+      navigation.chooseStockWith(byProgress, _ => true)
+      now(navigation.stockOf(byProgress)) shouldBe None
+    }
+
     "leaves the page for the results when something is typed" in {
       val navigation = ShopNavigation()
       navigation.open(View.OfShop(3))

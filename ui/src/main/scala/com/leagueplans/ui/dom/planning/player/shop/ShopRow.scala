@@ -113,7 +113,10 @@ object ShopRow {
       L.tpe("button"),
       L.aria.label(s"${item.fullName}, at ${page.name}"),
       ItemPicture.small(item),
-      L.onClick --> (_ => ctx.navigation.open(View.OfShop(page.id))),
+      L.onClick --> { _ =>
+        ctx.navigation.chooseStockWith(page, ctx.catalogue.stock(_).exists(_.item == item.id))
+        ctx.navigation.openAt(page.id, item.id, amount = None)
+      },
       ctx.tooltip.register(
         StockTile.tooltip(item, ctx.navigation.stockOf(page).map(stockFacts(_, item, page, ctx))),
         FloatingConfig.basicTooltip(Placement.bottom, offset = 6)

@@ -3,7 +3,7 @@ package com.leagueplans.ui.dom.planning.player.shop
 import com.leagueplans.common.model.{Item, Shop, ShopCurrency, ShopPricing}
 import com.leagueplans.ui.dom.planning.player.card.Card
 import com.leagueplans.ui.dom.planning.player.item.AmountStepKeys
-import com.leagueplans.ui.dom.planning.player.shop.ShopNavigation.{View, Visit}
+import com.leagueplans.ui.dom.planning.player.shop.ShopNavigation.Visit
 import com.leagueplans.ui.model.plan.ItemQuantity
 import com.leagueplans.ui.model.player.Player
 import com.leagueplans.ui.model.player.item.BankSpace
@@ -27,7 +27,7 @@ object ItemSellers {
   def apply(itemID: Item.ID, visit: Visit, player: Signal[Player], ctx: ShopContext): L.Div = {
     val item = ctx.item(itemID)
     val amount = visit.amount.signal
-      .map(text => ItemQuantity.parse(text).toOption.collect { case ItemQuantity.Exact(n) => n })
+      .map(count)
       // What's being typed keeps the last amount on show until it makes sense
       .scanLeft(_.getOrElse(1))((last, next) => next.getOrElse(last))
       .distinct
@@ -66,7 +66,7 @@ object ItemSellers {
         L.div(
           L.cls(ShopStyles.rows),
           L.children <-- Signal.combine(sorted, visit.showAll.signal).map((offers, all) =>
-            (if (all) offers else offers.take(shown)).map(row(_, ctx))
+            (if (all) offers else offers.take(shown)).map(row(_, visit, ctx))
           )
         ),
         L.child <-- offers.map(_.size).distinct.map(size =>
@@ -127,7 +127,7 @@ object ItemSellers {
       )
     )
 
-  private def row(offer: Offer, ctx: ShopContext): L.Div = {
+  private def row(offer: Offer, visit: Visit, ctx: ShopContext): L.Div = {
     val page = offer.seller.page
     L.div(
       L.cls(ShopStyles.row, Styles.offer),
@@ -138,7 +138,7 @@ object ItemSellers {
           page.name,
           L.onClick --> { _ =>
             if (page.tables.sizeIs > 1) ctx.navigation.chooseStock(page, offer.table.id)
-            ctx.navigation.open(View.OfShop(page.id))
+            ctx.navigation.openAt(page.id, offer.seller.line.item, count(visit.amount.now()))
           }
         ),
         L.div(L.cls(ShopStyles.detail), ShopRow.locations(page, ctx), s" · ${ShopText.stock(offer.seller.line).toLowerCase}"),
@@ -151,6 +151,9 @@ object ItemSellers {
       )
     )
   }
+
+  private def count(text: String): Option[Int] =
+    ItemQuantity.parse(text).toOption.collect { case ItemQuantity.Exact(n) => n }
 
   private def held(item: Item.ID, player: Player): Int =
     player.depositories.values.map(depository =>

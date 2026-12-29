@@ -2,9 +2,9 @@ package com.leagueplans.ui.dom.planning.section
 
 import com.leagueplans.common.model.Shop
 import com.leagueplans.ui.dom.planning.player.shop.ShopNavigation.{View, Visit}
-import com.leagueplans.ui.dom.planning.player.shop.{ItemSellers, ShopContext, ShopElement, ShopHome, ShopInventory, ShopNavigation, ShopRow, ShopStyles}
+import com.leagueplans.ui.dom.planning.player.shop.{ItemSellers, ShopBuying, ShopContext, ShopElement, ShopHome, ShopInventory, ShopNavigation, ShopRow, ShopStyles}
 import com.leagueplans.ui.model.plan.Effect
-import com.leagueplans.ui.model.player.shop.{Purchases, ShopCatalogue, ShopPage}
+import com.leagueplans.ui.model.player.shop.{Purchases, ShopPage}
 import com.leagueplans.uicommon.facades.floatingui.Placement
 import com.leagueplans.uicommon.facades.fontawesome.freesolid.FreeSolid
 import com.leagueplans.uicommon.utils.laminar.FontAwesome
@@ -24,8 +24,10 @@ import scala.scalajs.js.annotation.JSImport
 object ShopsSection {
   def apply(ctx: SectionContext): L.Div = {
     val navigation = ShopNavigation()
+    var section = Option.empty[L.Div]
+    val buying = ShopBuying(ctx, () => section.map(_.ref))
     val shops = ctx.settings.map(settings => (settings.shopRefresh, settings.shopMode)).distinct.map((refresh, mode) =>
-      ShopContext(ShopCatalogue(Purchases(ctx.cache.shops, refresh, mode)), refresh, ctx.cache, navigation, ctx.tooltip)
+      ShopContext(Purchases(ctx.cache.shops, refresh, mode), ctx.cache, navigation, buying, ctx.tooltip)
     )
     val used = ctx.forester.signal.map(forest =>
       forest.toList.flatMap(forest.nodes.get).flatMap(_.directEffects.underlying).collect {
@@ -33,7 +35,7 @@ object ShopsSection {
       }.distinct
     ).distinct
 
-    L.div(
+    val element = L.div(
       L.cls(Styles.section),
       L.div(
         L.cls(Styles.layout),
@@ -50,6 +52,8 @@ object ShopsSection {
         ShopInventory(ctx).amend(L.cls(Styles.inventory))
       )
     )
+    section = Some(element)
+    element
   }
 
   private def page(visit: Visit, used: Signal[List[Shop.ID]], shops: ShopContext, ctx: SectionContext): L.Div =

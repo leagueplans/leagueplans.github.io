@@ -13,6 +13,7 @@ object ShopStyles extends js.Object {
   val listHeader: String = js.native
   val tiles: String = js.native
   val tile: String = js.native
+  val selected: String = js.native
   val tileText: String = js.native
   val tileName: String = js.native
   val wrappingName: String = js.native

@@ -20,6 +20,8 @@ import com.raquo.airstream.state.Var
   * @param baseline the state before the focused step, for showing what the step changed
   * @param focusID the focused step, if there is one
   * @param effectObserver adds effects to the focused step, if there is one
+  * @param effectEditor changes the focused step's effects, if there is one, for what adding to the end of
+  *                     them can't do
   * @param requirementObserver adds a requirement to the focused step, if there is one
   * @param focusChanges fires when a different step is focused. Sections use it to clear drafts
   *                     built from the old step's state, such as an open menu showing a stack's
@@ -46,6 +48,7 @@ final case class SectionContext(
   baseline: Signal[Option[Player]],
   focusID: Signal[Option[Step.ID]],
   effectObserver: Signal[Option[Observer[Effect | Seq[Effect]]]],
+  effectEditor: Signal[Option[(List[Effect] => List[Effect]) => Unit]],
   requirementObserver: Signal[Option[Observer[Requirement]]],
   focusChanges: EventStream[Unit],
   settings: Signal[Plan.Settings],

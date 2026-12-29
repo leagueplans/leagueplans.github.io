@@ -47,6 +47,10 @@ final class StepEditor(forester: Forester[Step.ID, Step], focusContext: FocusCon
       }
     ))
 
+  /** Changes the focused step's effects, if there is one. See [[editEffects]]. */
+  val effectEditor: Signal[Option[(List[Effect] => List[Effect]) => Unit]] =
+    focusedID.map(_.map(step => edit => editEffects(step)(edit)))
+
   /** Adds a requirement to the focused step, if there is one */
   val requirementObserver: Signal[Option[Observer[Requirement]]] =
     focusedID.map(_.map(step =>
