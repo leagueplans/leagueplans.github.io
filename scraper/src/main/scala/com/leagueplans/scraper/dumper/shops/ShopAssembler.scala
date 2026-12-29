@@ -1,0 +1,227 @@
+package com.leagueplans.scraper.dumper.shops
+
+import cats.data.NonEmptyList
+import com.leagueplans.common.model.ShopLine.{Cost, Offer, Pricing}
+import com.leagueplans.common.model.ShopScrape.Finding
+import com.leagueplans.common.model.{ScrapedShop, Shop, ShopCurrency, ShopLine, ShopMode, ShopPricing, ShopScrape}
+import com.leagueplans.scraper.wiki.decoder.shops.PlaceNameDecoder
+import com.leagueplans.scraper.wiki.model.StorelineRow
+import com.leagueplans.scraper.wiki.model.StorelineRow.Stock
+
+import scala.collection.mutable
+
+object ShopAssembler {
+  /** What the wiki gives as the currency of things that are free */
+  private val free = "None"
+
+  private val bundleAfterName = """.*\(x([\d,]+)\)""".r
+  private val bundleBeforeName = """([\d,]+) × .*""".r
+
+  /** @param pageIDs the ID of each shop's page, by its title */
+  def assemble(rows: List[StorelineRow], pageIDs: Map[String, Int], items: ItemMatcher): ShopScrape =
+    new ShopAssembler(pageIDs, items, spellings(rows.map(_.currency))).assemble(rows)
+
+  /** The commonest way that each name is capitalised, by the name in lower case */
+  private def spellings(names: List[String]): Map[String, String] =
+    names.groupBy(_.toLowerCase).view.mapValues(same =>
+      same.groupBy(identity).toList.maxBy((name, uses) => (uses.size, name))._1
+    ).toMap
+
+  /** How many of an item each purchase gives, which the wiki only says as part of the item's name */
+  private def bundleSize(displayName: String): Int =
+    (displayName match {
+      case bundleAfterName(size) => size.replace(",", "").toIntOption
+      case bundleBeforeName(size) => size.replace(",", "").toIntOption
+      case _ => None
+    }).filter(_ > 0).getOrElse(1)
+
+  /** Shop labels are often reworded in ways that don't matter */
+  private def simplified(label: String): String =
+    label.toLowerCase.filter(_.isLetterOrDigit)
+
+  private val modes: Map[String, ShopMode] =
+    ShopMode.values.map(mode => simplified(mode.wikiLabel) -> mode).toMap
+}
+
+/** Turns the wiki's list of what shops sell into [[ScrapedShop]]s, noting what a person should check.
+  *
+  * Trades that aren't sales, such as what a shop buys, are left out.
+  */
+private final class ShopAssembler(pageIDs: Map[String, Int], items: ItemMatcher, currencies: Map[String, String]) {
+  import ShopAssembler.*
+
+  private val findings = mutable.LinkedHashMap.empty[String, mutable.LinkedHashSet[String]]
+
+  private def note(title: String, entry: String): Unit =
+    findings.getOrElseUpdate(title, mutable.LinkedHashSet.empty).add(entry): Unit
+
+  def assemble(rows: List[StorelineRow]): ShopScrape = {
+    val shops =
+      rows
+        .filter(isForSale)
+        .groupBy(_.page)
+        .toVector
+        .sortBy((page, _) => page)
+        .flatMap(onPage)
+
+    ShopScrape(shops, findings.toList.map((title, entries) => Finding(title, entries.toList.sorted)))
+  }
+
+  private def isForSale(row: StorelineRow): Boolean =
+    row.price.nonEmpty && row.stock != Stock.Limited(0)
+
+  private def onPage(page: String, rows: List[StorelineRow]): List[ScrapedShop] =
+    pageIDs.get(page) match {
+      case None =>
+        note("Shops without a page, which were left out", page)
+        List.empty
+
+      case Some(pageID) =>
+        val tables = rows.groupBy(_.label.map(simplified))
+        val main = tables.getOrElse(None, List.empty)
+        val (forModes, labelled) =
+          tables
+            .toList
+            .collect { case (Some(simple), rows) => (simple, rows) }
+            .sortBy(_._1)
+            .partition((simple, _) => modes.contains(simple))
+        val mainLines = toLines(main)
+        val sold = mainLines.map(_.item).toSet
+
+        // A table that shares nothing with the main one has more of what the shop sells, rather than
+        // the same things on other terms
+        val (separate, joined) =
+          labelled
+            .map((_, rows) => (rows.flatMap(_.label).headOption, rows, toLines(rows)))
+            .partition((_, _, lines) => main.isEmpty || lines.exists(line => sold.contains(line.item)))
+        val allMainLines =
+          mainLines ++
+            joined.flatMap((label, _, lines) => lines.map(_.copy(label = label))) ++
+            sharedBetweenModes(forModes.flatMap((simple, rows) => toLines(rows).map(_.copy(modes = Set(modes(simple))))))
+
+        separate.foreach((label, _, _) => label.foreach(label =>
+          note("Labels that tell stock tables apart. One that's a game mode has to be added to ShopMode.", label)
+        ))
+        joined.foreach((label, _, lines) => label.foreach(label =>
+          note("Labelled tables that were joined to the shop's main one", s"$page: $label (${lines.size} items)")
+        ))
+
+        val mainRows = main ++ joined.flatMap(_._2) ++ forModes.flatMap(_._2)
+        ((None, mainRows, allMainLines) :: separate)
+          .filter((_, _, lines) => lines.nonEmpty)
+          .map((label, rows, lines) =>
+            ScrapedShop(
+              pageID,
+              page,
+              label,
+              kinds = List.empty,
+              locations(page, rows),
+              omittedTrades = 0,
+              lines.sortBy(line => (line.item: Int, line.modes.map(_.wikiLabel).toList.sorted.mkString))
+            )
+          )
+    }
+
+  private def sharedBetweenModes(lines: List[ShopLine]): List[ShopLine] =
+    lines.groupMapReduce(_.copy(modes = Set.empty))(_.modes)(_ ++ _).toList.map((line, modes) => line.copy(modes = modes))
+
+  private def locations(page: String, rows: List[StorelineRow]): List[Shop.Location] =
+    rows
+      .flatMap(_.places)
+      .distinct
+      .flatMap((wikitext, region) =>
+        PlaceNameDecoder.decode(wikitext).map { name =>
+          if (PlaceNameDecoder.hasFormatting(name))
+            note("Places that still have formatting in them", s"$page: $name")
+
+          val found = Regions.of(name, region)
+          if (found.isEmpty)
+            note("Places without a region", s"$name ($page)")
+
+          Shop.Location(name, found, point = None)
+        }
+      )
+      .distinctBy(_.name)
+
+  private def toLines(rows: List[StorelineRow]): Vector[ShopLine] = {
+    // Something sold in several places can be listed once for each
+    val matched =
+      rows.distinctBy(_.copy(places = List.empty)).flatMap { row =>
+        val found = items.find(row.item)
+        if (found.isEmpty)
+          note("Things for sale that aren't one of our items, which were left out", s"${row.displayName} (${row.page})")
+        found.map(row -> _)
+      }
+
+    matched
+      .groupBy((_, found) => found.item)
+      .toVector
+      .map((_, sameItem) => toLine(sameItem.map(_._1), sameItem.head._2))
+      .sortBy(line => line.item: Int)
+  }
+
+  private def toLine(rows: List[StorelineRow], found: ItemMatcher.Match): ShopLine = {
+    val row = rows.head
+    val stocks = rows.map(_.stock).distinct
+    if (stocks.sizeIs > 1)
+      note("Items listed twice with different stock, of which the first was used", s"${row.displayName} (${row.page})")
+
+    ShopLine(
+      found.item,
+      pricing(rows, found.value),
+      row.stock match {
+        case Stock.Limited(quantity) => Some(quantity)
+        case Stock.Unlimited => None
+        case Stock.Unstated =>
+          note("Things for sale without a stock number, which were taken as unlimited", s"${row.displayName} (${row.page})")
+          None
+      },
+      row.restockTicks,
+      modes = Set.empty,
+      label = None
+    )
+  }
+
+  private def pricing(rows: List[StorelineRow], value: Int): Pricing = {
+    val offers = rows.map(row => Offer(bundleSize(row.displayName), price(row)))
+
+    (rows, offers) match {
+      case (List(row @ StorelineRow(page = page, stock = Stock.Limited(_))), List(offer)) if row.rise > 0 =>
+        offer match {
+          case Offer(1, List(Cost(currency, amount))) =>
+            val rising = new Pricing.Rising(currency, value, row.markup, row.rise)
+            if (ShopPricing.unitPrice(rising, alreadySold = 0) == amount)
+              return rising
+            else
+              note(
+                "Prices set by hand on the wiki in a table whose prices rise. They were taken as never changing.",
+                s"${row.displayName} ($page): $amount, where the item's value gives ${ShopPricing.unitPrice(rising, alreadySold = 0)}"
+              )
+          case Offer(size, _) if size > 1 =>
+            note("Bundles with a limited stock and a price that rises, which was taken as never changing", s"${row.displayName} ($page)")
+          case _ => ()
+        }
+      case _ =>
+        if (rows.sizeIs > 1 && rows.exists(row => row.rise > 0 && row.stock.isInstanceOf[Stock.Limited]))
+          note("Items sold in several ways with a price that rises, which was taken as never changing", s"${rows.head.displayName} (${rows.head.page})")
+    }
+
+    rows.zip(offers).foreach { case (row, offer) =>
+      if (offer.size > 1 && row.stock.isInstanceOf[Stock.Limited])
+        note("Bundles with a limited stock, which was taken as a number of bundles", s"${row.displayName} (${row.page})")
+    }
+    Pricing.Fixed(NonEmptyList.fromListUnsafe(offers.distinct))
+  }
+
+  private def price(row: StorelineRow): List[Cost] =
+    row.price.filter(_ > 0 && !row.currency.equalsIgnoreCase(free)).toList.map(Cost(currency(row), _))
+
+  private def currency(row: StorelineRow): ShopCurrency =
+    items.find(row.currency) match {
+      case Some(found) => ShopCurrency.OfItem(found.item)
+      case None =>
+        val name = currencies.getOrElse(row.currency.toLowerCase, row.currency)
+        note("Currencies that aren't items, which were taken as points", name)
+        ShopCurrency.Points(name)
+    }
+}
