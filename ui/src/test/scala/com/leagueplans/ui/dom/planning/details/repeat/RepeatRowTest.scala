@@ -12,7 +12,7 @@ final class RepeatRowTest extends AnyFreeSpec with Matchers {
 
       label(1, totalReps = 1, insideLoop = false) shouldBe "Times to repeat: 1"
       label(5, totalReps = 5, insideLoop = false) shouldBe "Times to repeat: 5"
-      label(5, totalReps = 5000, insideLoop = true) shouldBe "Times to repeat: 5, making 5,000 in its loop"
+      label(5, totalReps = 5000, insideLoop = true) shouldBe "Times to repeat: 5, making 5,000 in all"
     }
   }
 }

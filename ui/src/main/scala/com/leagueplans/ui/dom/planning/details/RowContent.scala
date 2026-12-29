@@ -82,7 +82,7 @@ object RowContent {
             )
           // The least xp that reaches the target, so the detail says where the skill starts from
           case None =>
-            val detail = playerAt.map(_.stats(skill)).fold("The least xp that reaches it") { current =>
+            val detail = playerAt.map(_.stats(skill)).fold("The least xp that reaches the target") { current =>
               val from = target match {
                 case ExpTarget.AtLevel(_) => s"level ${Level.of(current)}"
                 case ExpTarget.AtExp(_) => RowAmounts.formatXp(current)

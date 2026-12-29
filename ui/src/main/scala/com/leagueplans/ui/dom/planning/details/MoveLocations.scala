@@ -45,7 +45,7 @@ object MoveLocations {
   private def toButton(description: String, label: String, openMenu: Observer[Event]): L.Button =
     Button(_.handledWith(identity) --> openMenu).amend(
       L.cls(Styles.location),
-      L.aria.label(s"$description. Change where it's moved"),
+      L.aria.label(s"$description. Change where the item is moved"),
       L.aria.hasPopup(true),
       label
     )

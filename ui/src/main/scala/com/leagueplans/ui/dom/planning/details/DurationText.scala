@@ -62,14 +62,14 @@ object DurationText {
 
   private def toSeconds(seconds: BigInt): Either[String, Duration] =
     if (seconds > maxSeconds)
-      Left(s"Break this up with a \"log back in\" step (max ${format(Duration.seconds(maxSeconds))})")
+      Left(s"Break the time up with a \"log back in\" step (max ${format(Duration.seconds(maxSeconds))})")
     else
       Right(Duration.seconds(seconds.toInt))
 
   private def toTicks(ticks: String): Either[String, Duration] = {
     val count = BigInt(ticks)
     if (count > maxTicks)
-      Left(s"Break this up with a \"log back in\" step (max $maxTicks ticks)")
+      Left(s"Break the time up with a \"log back in\" step (max $maxTicks ticks)")
     else
       Right(Duration.ticks(count.toInt))
   }
