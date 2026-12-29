@@ -1,6 +1,6 @@
 package com.leagueplans.ui.model.player.mode
 
-import com.leagueplans.common.model.{LeagueTask, LeagueTaskArea, LeagueTaskTier, Skill}
+import com.leagueplans.common.model.{LeagueTask, LeagueTaskArea, LeagueTaskTier, ShopMode, ShopRefresh, Skill}
 import com.leagueplans.common.model.Skill.{Agility, Herblore, Hitpoints}
 import com.leagueplans.ui.model.plan.{ExpMultiplier, LeaguePointScoring, Plan}
 import com.leagueplans.ui.model.player.skill.{Level, Stats}
@@ -8,6 +8,8 @@ import com.leagueplans.ui.model.player.skill.{Level, Stats}
 object LeaguesI extends Mode.League {
   val name: String = "Twisted League"
   val key: String = "leagues-1"
+  val shopRefresh: ShopRefresh = ShopRefresh.World
+  val shopModes: Set[ShopMode] = Set(ShopMode.TwistedLeague)
 
   def tierOf(task: LeagueTask): Option[LeagueTaskTier] =
     task.leagues1Props

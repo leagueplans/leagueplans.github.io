@@ -1,7 +1,7 @@
 package com.leagueplans.ui.model.player.mode
 
 import com.leagueplans.common.model.Skill.Hitpoints
-import com.leagueplans.common.model.{Item, Skill}
+import com.leagueplans.common.model.{Item, ShopMode, ShopRefresh, Skill}
 import com.leagueplans.ui.model.plan.Plan
 import com.leagueplans.ui.model.player.{GridStatus, Player}
 import com.leagueplans.ui.model.player.item.Depository
@@ -11,6 +11,8 @@ import com.leagueplans.ui.model.player.skill.{Level, Stats}
 object MainGame extends Mode {
   val name: String = "Main game"
   val key: String = "main-game"
+  val shopRefresh: ShopRefresh = ShopRefresh.World
+  val shopModes: Set[ShopMode] = Set.empty
 
   val initialInventory: Map[(Item.ID, Boolean), Int] =
     Map(
