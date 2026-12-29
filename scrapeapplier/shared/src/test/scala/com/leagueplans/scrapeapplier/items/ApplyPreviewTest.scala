@@ -43,6 +43,7 @@ final class ApplyPreviewTest extends AnyFreeSpec with Matchers {
       modified = List(ItemChangeset.Modified(key(5), item("Rake"), item("Rake", hash = "new"))),
       reimaged = List(key(6) -> NonEmptyList.of(ItemData.Image(Item.Image.Bin(1), "png", "redrawn", "0123abcd"))),
       withheld = List.empty,
+      unreadablePages = List.empty,
       failedRequests = List.empty
     )
 

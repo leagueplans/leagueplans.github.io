@@ -39,8 +39,8 @@ object AutomaticReviewReport {
       ),
       section(
         "Modifications held back",
-        "A game ID passed from one item to another, or may have, as some requests failed. So these pages may now be for different items, and accepting that could swap items in saved plans. They were left as they were.",
-        review.heldBackModifications.map(describe)
+        "A game ID passed from one item to another, or may have, as some requests failed or a page couldn't be read. So these pages may now be for different items, and accepting that could swap items in saved plans. They were left as they were.",
+        review.heldBackModifications.map(change => s"${describe(change)}${unreadablePage(review, change)}")
       ),
       section(
         "Couldn't be read",
@@ -86,6 +86,12 @@ object AutomaticReviewReport {
       s"${link(held.key, held.item)}$resembles"
     }
   }
+
+  /** The page that may be the changed item's new one, if one with its old name couldn't be read */
+  private def unreadablePage(review: AutomaticReview, change: ItemChangeset.Modified): String =
+    review.changeset.unreadablePages.find(_.name == change.original.name).fold("")(page =>
+      s". It may have moved to the page ${code(page.name)}, which couldn't be read"
+    )
 
   private def moves(review: AutomaticReview, preview: ApplyPreview): List[String] = {
     val added = review.changeset.added.toMap

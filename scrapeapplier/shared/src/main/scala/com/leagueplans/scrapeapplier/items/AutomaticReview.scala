@@ -17,12 +17,15 @@ object AutomaticReview {
     val kept = changeset.removed.filterNot((key, _) => moves.contains(key))
     val candidates = MoveCandidates.from(changeset.copy(removed = kept))
     val formerHolders = findReusedGameIDs(changeset, claimed)
+    val unreadableNames = changeset.unreadablePages.map(_.name).toSet
     val (heldBackModifications, acceptedModifications) =
       changeset.modified.partition(change =>
         gameIDChanged(change) && (
           (change.original.gameID ++ change.updated.gameID).exists(formerHolders.contains) ||
-            // The page that took its old game ID may be one that was never fetched
-            (changeset.failedRequests.nonEmpty && change.original.gameID.nonEmpty)
+            // The page that took its old game ID may be one that was never fetched, or couldn't be read.
+            // Some pages can never be read, so it takes one with the item's old name.
+            (change.original.gameID.nonEmpty &&
+              (changeset.failedRequests.nonEmpty || unreadableNames.contains(change.original.name)))
         )
       )
 
@@ -153,8 +156,9 @@ object AutomaticReview {
   * left out.
   *
   * [[heldBackModifications]] are modifications where a game ID passed from one item to another, so
-  * the page may now be for a different item, or could have after a failed request. Accepting one
-  * could change what an ID in a saved plan means.
+  * the page may now be for a different item, or could have, after a failed request or when a page
+  * with the item's old name couldn't be read. Accepting one could change what an ID in a saved plan
+  * means.
   *
   * Both are left out of [[changeset]], which is the one to apply, so the next scrape reports them
   * again too.

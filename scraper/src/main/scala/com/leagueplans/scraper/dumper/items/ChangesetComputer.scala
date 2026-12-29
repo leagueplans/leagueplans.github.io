@@ -3,13 +3,13 @@ package com.leagueplans.scraper.dumper.items
 import com.leagueplans.common.model.{InfoboxKey, ItemChangeset, ItemData}
 
 private[items] object ChangesetComputer {
-  /** `failedPages` are the IDs of pages the scrape fetched but could not read, and
+  /** `failedPages` are the names, by ID, of pages the scrape fetched but could not read, and
     * `failedRequests` the requests it could not complete at all.
     */
   def compute(
     previousItems: Map[InfoboxKey, ItemData],
     newItems: Map[InfoboxKey, ItemData],
-    failedPages: Set[Int],
+    failedPages: Map[Int, String],
     failedRequests: List[String]
   ): ItemChangeset = {
     val added =
@@ -30,6 +30,13 @@ private[items] object ChangesetComputer {
         .toList
         .partition((key, _) => failedPages.contains(key.pageID))
 
+    val acceptedPages = previousItems.keySet.map(_.pageID)
+    val unreadablePages =
+      failedPages
+        .removedAll(acceptedPages)
+        .toList
+        .map(ItemChangeset.UnreadablePage(_, _))
+
     // An item whose data and images both changed is only reported as modified. Its images
     // are dumped regardless, since that is decided per image rather than per item.
     val (dataChanges, rest) =
@@ -49,7 +56,7 @@ private[items] object ChangesetComputer {
           key -> newItems(key).images
       }
 
-    ItemChangeset(added, removed, modified, reimaged, withheld, failedRequests).sorted
+    ItemChangeset(added, removed, modified, reimaged, withheld, unreadablePages, failedRequests).sorted
   }
 
   /** Whether the two differ in any field a reviewer would want to see.

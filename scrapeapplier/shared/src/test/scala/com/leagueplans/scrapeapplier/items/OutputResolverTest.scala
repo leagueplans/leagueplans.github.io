@@ -363,6 +363,7 @@ final class OutputResolverTest extends AnyFreeSpec with Matchers {
           modified = List(ItemChangeset.Modified(key(5), rake, item("Rake", hash = "new"))),
           reimaged = List(key(6) -> NonEmptyList.of(image(1, "redrawn"))),
           withheld = List.empty,
+          unreadablePages = List.empty,
           failedRequests = List.empty
         )
 

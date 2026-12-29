@@ -11,10 +11,16 @@ object ItemChangeset {
 
   final case class Modified(key: InfoboxKey, original: ItemData, updated: ItemData)
 
+  object UnreadablePage {
+    given Codec[UnreadablePage] = deriveCodec
+  }
+
+  final case class UnreadablePage(id: Int, name: String)
+
   given Codec[ItemChangeset] = deriveCodec
 
   val empty: ItemChangeset =
-    ItemChangeset(List.empty, List.empty, List.empty, List.empty, List.empty, List.empty)
+    ItemChangeset(List.empty, List.empty, List.empty, List.empty, List.empty, List.empty, List.empty)
 
   /** The directory an item's icons are dumped under alongside its changeset, relative to
     * the dump's images root.
@@ -50,6 +56,9 @@ object ItemChangeset {
   * rather than offered as a removal. The next scrape that reads the page reports it as
   * normal.
   *
+  * [[unreadablePages]] are the pages that failed to parse and hold no accepted item. One may be
+  * the new page of an item whose old page is now for something else, which its name can show.
+  *
   * [[failedRequests]] are requests the scrape could not complete. Unlike a page failure, a
   * failed request cannot be traced to the pages it would have returned, so any of the
   * removals may be pages that were simply never fetched.
@@ -60,6 +69,7 @@ final case class ItemChangeset(
   modified: List[ItemChangeset.Modified],
   reimaged: List[(InfoboxKey, NonEmptyList[ItemData.Image])],
   withheld: List[(InfoboxKey, ItemData)],
+  unreadablePages: List[ItemChangeset.UnreadablePage],
   failedRequests: List[String]
 ) {
   /** The reimaged items whose icons now show a different picture.
@@ -76,8 +86,8 @@ final case class ItemChangeset(
       )
     )
 
-  /** Whether there is anything to review. Withheld items and failed requests are not
-    * changes, only reasons the changes may be incomplete.
+  /** Whether there is anything to review. Withheld items, unreadable pages, and failed
+    * requests are not changes, only reasons the changes may be incomplete.
     */
   def isEmpty: Boolean =
     added.isEmpty && removed.isEmpty && modified.isEmpty && reimaged.isEmpty
@@ -93,6 +103,7 @@ final case class ItemChangeset(
       modified.sortBy(change => (change.updated.name, change.key)),
       reimaged.sortBy(_._1),
       withheld.sortBy((key, item) => (item.name, key)),
+      unreadablePages.sortBy(page => (page.name, page.id)),
       failedRequests.sorted
     )
 }
