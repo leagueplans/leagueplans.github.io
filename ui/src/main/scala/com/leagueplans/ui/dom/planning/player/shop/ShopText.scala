@@ -182,6 +182,34 @@ object ShopText {
       }
     )
 
+  /** What the player does to buy everything, to follow how many they buy each time, such as "a world,
+    * 3 worlds, the last 2" */
+  def afterEach(quote: ShopPricing.Quote, refresh: ShopRefresh): String = {
+    val times = quote.times
+    val last = if (quote.batches.sizeIs > 1) s", the last ${quote.batches.last.quantity.withCommas}" else ""
+    refresh match {
+      case ShopRefresh.World if times <= 1 => "a world"
+      case ShopRefresh.World => s"a world, ${count(times, "world")}$last"
+      case ShopRefresh.Reopen if times <= 1 => "each time you open the shop"
+      case ShopRefresh.Reopen => s"a time, opened ${times.withCommas} times$last"
+      case ShopRefresh.Click => s"a click, ${count(times, "click")}$last"
+    }
+  }
+
+  /** The clicks that buy everything, such as "In 4 clicks: 5, 5, 1, and 1" */
+  def clicks(quote: ShopPricing.Quote): String = {
+    val in = s"In ${count(quote.times, "click")}"
+    quote.batches match {
+      case Nil => in
+      case _ if quote.times == 1 => in
+      case List(all) => s"$in of ${all.quantity.withCommas}"
+      case batches if quote.times <= mostClicksListed =>
+        s"$in: ${list(batches.flatMap(batch => List.fill(batch.times)(batch.quantity.withCommas)))}"
+      case batches =>
+        s"$in: ${list(batches.map(batch => if (batch.times == 1) batch.quantity.withCommas else s"${batch.times.withCommas} × ${batch.quantity.withCommas}"))}"
+    }
+  }
+
   /** What tells apart two purchases of the same thing, such as "5 a world" */
   def splitChoice(purchase: BuyFromShop, quote: ShopPricing.Quote, refresh: ShopRefresh): String = {
     val each = quote.batches.headOption.fold(0)(_.quantity).withCommas

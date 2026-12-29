@@ -82,7 +82,7 @@ object StepDetails {
     def run(row: Row, command: Command): Unit =
       command match {
         case Command.Delete =>
-          current.flatMap(nameOf(row, _, cache, contextMenu)).foreach(name =>
+          current.flatMap(nameOf(row, _, cache, contextMenu, tooltip)).foreach(name =>
             undoToasts.report(s"Deleted $name", change = "the deletion")(
               update(row.kind)([T] => (list: List[T]) => {
                 if (list.indices.contains(row.index)) deleting = Some(row)
@@ -182,7 +182,8 @@ object StepDetails {
                 ExpMultiplier.calculateMultiplier(settings.expMultipliers)(_, _, cache),
                 playersAt.lift(i),
                 Purchases(settings, cache),
-                contextMenu
+                contextMenu,
+                tooltip
               )
           ),
           RowAmounts.of(_, cache.items),
@@ -230,14 +231,14 @@ object StepDetails {
   }
 
   /** What the message about deleting a row calls it, or nothing if there's no such row */
-  private def nameOf(row: Row, step: Step, cache: Cache, contextMenu: ContextMenu): Option[String] =
+  private def nameOf(row: Row, step: Step, cache: Cache, contextMenu: ContextMenu, tooltip: Tooltip): Option[String] =
     row.kind match {
       case Kind.Effects =>
         step.directEffects.underlying.lift(row.index).map(effect =>
           RowSummary.of(
             effect,
             cache.items,
-            title = RowContent.of(effect, cache, multiplierOf = (_, _) => 1, playerAt = None, Purchases.none, contextMenu).title
+            title = RowContent.of(effect, cache, multiplierOf = (_, _) => 1, playerAt = None, Purchases.none, contextMenu, tooltip).title
           )
         )
       case Kind.Requirements =>

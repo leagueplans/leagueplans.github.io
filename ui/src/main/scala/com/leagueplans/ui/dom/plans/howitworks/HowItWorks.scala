@@ -129,7 +129,7 @@ object HowItWorks {
         inert(true),
         ariaHidden := "true",
         toSteps(scene),
-        toDetails(scene, cache, contextMenu),
+        toDetails(scene, cache, contextMenu, tooltip),
         toAccount(scene, displayed, cache, tooltip)
       ),
       L.div(
@@ -255,7 +255,7 @@ object HowItWorks {
       }
     )
 
-  private def toDetails(scene: Signal[Scene], cache: Cache, contextMenu: ContextMenu): L.Div = {
+  private def toDetails(scene: Signal[Scene], cache: Cache, contextMenu: ContextMenu, tooltip: Tooltip): L.Div = {
     val focused = scene.map(scene => scene.beat.steps(scene.beat.focus))
     L.div(
       L.cls(Styles.column, Styles.details),
@@ -267,7 +267,7 @@ object HowItWorks {
           scene.beat.steps(scene.beat.focus).effects.take(scene.beat.rowsShown).zipWithIndex.map((effect, i) => (effect, i, scene))
         ).split((_, i, scene) => (scene.beat.steps(scene.beat.focus).title, i)) { (_, initial, _) =>
           val (effect, _, firstScene) = initial
-          val content = RowContent.of(effect, cache, (_, _) => 1.0, Some(firstScene.before), Purchases.none, contextMenu)
+          val content = RowContent.of(effect, cache, (_, _) => 1.0, Some(firstScene.before), Purchases.none, contextMenu, tooltip)
           toRow(content, RowAmounts.of(effect, cache.items), problems = Val(List.empty))
         },
         L.child.maybe <-- scene.map(scene => scene.beat.requirementsOf(scene.beat.focus).nonEmpty).distinct.map(

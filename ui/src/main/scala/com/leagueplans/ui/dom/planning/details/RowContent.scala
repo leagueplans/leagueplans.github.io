@@ -1,6 +1,6 @@
 package com.leagueplans.ui.dom.planning.details
 
-import com.leagueplans.common.model.{Item, ShopCurrency, ShopPricing, ShopRefresh, Skill}
+import com.leagueplans.common.model.{Item, Skill}
 import com.leagueplans.ui.dom.planning.player.item.StackIcon
 import com.leagueplans.ui.dom.planning.player.stats.{SkillIcon, SkillRows}
 import com.leagueplans.ui.model.plan.{Effect, ExpTarget, ItemChange, ItemQuantity, Requirement}
@@ -8,7 +8,7 @@ import com.leagueplans.ui.model.player.skill.{ExpGain, Level}
 import com.leagueplans.ui.model.player.{Cache, Player, UnknownTask}
 import com.leagueplans.ui.model.player.item.{BankSpace, EquipPlan, ItemEffects, ItemRoute, ItemStack}
 import com.leagueplans.ui.model.player.shop.Purchases
-import com.leagueplans.uicommon.dom.ContextMenu
+import com.leagueplans.uicommon.dom.{ContextMenu, Tooltip}
 import com.leagueplans.uicommon.utils.scala.IntOps.withCommas
 import com.raquo.airstream.core.{Observer, Signal}
 import com.raquo.laminar.api.{L, textToTextNode}
@@ -20,12 +20,14 @@ import scala.scalajs.js.annotation.JSImport
   *
   * @param icon creates the row's icon
   * @param editableDetail shown in place of the detail, for rows that can be changed from it
+  * @param price creates what follows the amount, for something that's paid for
   */
 final case class RowContent[T](
   icon: () => L.Node,
   title: String,
   detail: String,
-  editableDetail: Option[RowContent.EditableDetail[T]] = None
+  editableDetail: Option[RowContent.EditableDetail[T]] = None,
+  price: () => Option[L.Node] = () => None
 )
 
 object RowContent {
@@ -53,7 +55,8 @@ object RowContent {
     multiplierOf: (Skill, Player) => Double,
     playerAt: Option[Player],
     purchases: Purchases,
-    contextMenu: ContextMenu
+    contextMenu: ContextMenu,
+    tooltip: Tooltip
   ): RowContent[Effect] = {
     def countHere(effect: Effect.AddItem | Effect.MoveItem): Option[Int] =
       playerAt.map(ItemEffects.count(effect, _, cache.items))
@@ -139,12 +142,13 @@ object RowContent {
         }
         RowContent(image(icon), title, "Banks everything that can be banked")
 
-      case buy @ Effect.BuyFromShop(shop, item, quantity, _, _) =>
-        val seller = purchases.shops.get(shop).fold("A shop that's no longer in the game")(_.name)
+      case buy @ Effect.BuyFromShop(_, item, quantity, _, _) =>
         RowContent(
           itemIcon(item, quantity, noted = false, cache),
           s"Buy ${itemTitle(item, noted = false, cache)}",
-          (seller :: purchases.quote(buy).map(describe(_, purchases.refresh, cache)).toList).mkString(" · ")
+          PurchaseDetail.text(buy, purchases),
+          editableDetail = Some(PurchaseDetail.editable(buy, purchases, cache, contextMenu, tooltip)),
+          price = () => PurchaseDetail.price(buy, purchases, cache, tooltip)
         )
 
       case Effect.UnlockSkill(skill) =>
@@ -230,23 +234,6 @@ object RowContent {
       case Requirement.And(left, right) => s"(${describe(left, cache)} and ${describe(right, cache)})"
       case Requirement.Or(left, right) => s"(${describe(left, cache)} or ${describe(right, cache)})"
     }
-
-  /** Such as "98 coins, in 2 worlds" */
-  private def describe(quote: ShopPricing.Quote, refresh: ShopRefresh, cache: Cache): String = {
-    val costs = quote.total.toList.map {
-      case (ShopCurrency.OfItem(item), amount) if item == BankSpace.coins => s"${amount.withCommas} ${if (amount == 1) "coin" else "coins"}"
-      case (ShopCurrency.OfItem(item), amount) => s"${amount.withCommas} × ${cache.items(item).fullName}"
-      case (ShopCurrency.Points(name), amount) => s"${amount.withCommas} $name"
-    }.sorted
-    val times = quote.times
-    val split = refresh match {
-      case _ if times <= 1 => ""
-      case ShopRefresh.World => s", in ${times.withCommas} worlds"
-      case ShopRefresh.Reopen => s", opening the shop ${times.withCommas} times"
-      case ShopRefresh.Click => s", in ${times.withCommas} clicks"
-    }
-    s"${if (costs.isEmpty) "Free" else costs.mkString(" and ")}$split"
-  }
 
   /** Such as " · unequips Dragon dagger", for a move that equips an item */
   private def displacedHere(move: Effect.MoveItem, playerAt: Option[Player], cache: Cache): String =
