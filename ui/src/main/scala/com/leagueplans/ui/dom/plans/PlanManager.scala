@@ -56,16 +56,6 @@ object PlanManager {
     lastOpen
       .filter(plans.contains)
       .orElse(plans.maxByOption((_, metadata) => metadata.timestamp.getTime()).map((id, _) => id))
-
-  /** Combines statuses, so that a problem anywhere shows over work in progress, and work in
-    * progress shows over idleness */
-  def worst(a: StatusTracker.Status, b: StatusTracker.Status): StatusTracker.Status =
-    (a, b) match {
-      case (problem: StatusTracker.Status.Problem, _) => problem
-      case (_, problem: StatusTracker.Status.Problem) => problem
-      case (StatusTracker.Status.Busy, _) | (_, StatusTracker.Status.Busy) => StatusTracker.Status.Busy
-      case _ => StatusTracker.Status.Idle
-    }
 }
 
 /** Opens, switches between, creates and deletes plans. There's one for each tab, and it lasts as
@@ -93,11 +83,6 @@ final class PlanManager(val storage: StorageClient, val toasts: ToastHub.Publish
   private val waitingForSavesVar = Var(Option.empty[PlanID])
   /** The plan the user picked, while the open plan finishes saving its changes */
   val waitingForSaves: StrictSignal[Option[PlanID]] = waitingForSavesVar.signal
-
-  /** The status of everything this tab is doing with storage: requests about the list of plans,
-    * and saving changes to the open plan */
-  val status: Signal[StatusTracker.Status] =
-    Signal.combine(storage.status, openPlanStatus).map(worst).distinct
 
   /** Whether the open plan has changes that haven't been saved yet. Reading plans isn't counted,
     * since nothing's lost if the tab closes while one is being read. */

@@ -22,7 +22,6 @@ import scala.scalajs.js
 import scala.util.{Failure, Success, Try}
 
 object StorageClient {
-  val statusKey = "storage-client"
   private val answerMillis = 2000.0
 
   def apply(): StorageClient =

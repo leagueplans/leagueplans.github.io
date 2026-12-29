@@ -1,6 +1,5 @@
 package com.leagueplans.ui.dom.plans
 
-import com.leagueplans.ui.model.status.StatusTracker.Status
 import com.leagueplans.ui.storage.model.{PlanID, PlanMetadata, SchemaVersion}
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should.Matchers
@@ -31,24 +30,6 @@ final class PlanManagerTest extends AnyFreeSpec with Matchers {
 
       "picks nothing when there are no plans" in {
         PlanManager.choose(Map.empty, lastOpen = Some(older)) shouldEqual None
-      }
-    }
-
-    "combining statuses" - {
-      val problem = Status.Failed("broken")
-
-      "shows a problem over anything else" in {
-        PlanManager.worst(Status.Busy, problem) shouldEqual problem
-        PlanManager.worst(problem, Status.Idle) shouldEqual problem
-      }
-
-      "shows work in progress over idleness" in {
-        PlanManager.worst(Status.Idle, Status.Busy) shouldEqual Status.Busy
-        PlanManager.worst(Status.Busy, Status.Idle) shouldEqual Status.Busy
-      }
-
-      "is idle when both are" in {
-        PlanManager.worst(Status.Idle, Status.Idle) shouldEqual Status.Idle
       }
     }
   }
