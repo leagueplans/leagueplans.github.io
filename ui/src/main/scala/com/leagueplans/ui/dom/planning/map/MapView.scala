@@ -244,7 +244,7 @@ final class MapView(
 
   private def focusIsInView(): Boolean =
     focus.flatMap(MapScene.framing(plan, _).headOption).exists(located =>
-      located.view == view && map.getBounds().contains(latLng(located.point.x, located.point.y))
+      located.view == view && isInView(located.point)
     )
 
   /** Takes down the markers and cards until the next [[update]]. The tooltips on markers keep hold of
@@ -524,7 +524,8 @@ final class MapView(
   }
 
   /** Keeps a pinned card on its steps' marker, whichever that is now: zooming merges and splits
-    * markers, and a change to the plan can move or remove the steps */
+    * markers, and a change to the plan can move or remove the steps. While the marker is out of view,
+    * the card is too, as it would only cover the map's edge. */
   private def showPinned(): Unit =
     pin.foreach { (steps, at) =>
       val members = plan.located.indices.filter(index => steps.contains(plan.located(index).step)).toSet
@@ -532,6 +533,9 @@ final class MapView(
         case _ if !stepsShown => unpin()
         case Some(index) if scene.places(index).side.view != view => unpin()
         case None => unpin()
+        case Some(index) if !isInView(scene.places(index).anchor) =>
+          if (pinShown.nonEmpty) popover.close()
+          pinShown = None
         case Some(index) =>
           val place = scene.places(index)
           if (pinShown.exists((shownScene, shownIndex) => (shownScene eq scene) && shownIndex == index)) {
@@ -544,6 +548,9 @@ final class MapView(
           }
       }
     }
+
+  private def isInView(point: WorldPoint): Boolean =
+    map.getBounds().contains(latLng(point.x, point.y))
 
   private def card(place: Place) =
     PlaceCard(place, plan, focus, pathOf, atlas.name, onFocus, tooltip)
