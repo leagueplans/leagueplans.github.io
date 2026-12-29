@@ -63,8 +63,9 @@ object Card {
   /** The card's last row, with a link to a wiki page if there is one
     *
     * @param leading anything to show on the left, opposite the wiki link
+    * @param wikiLabel what the link says, for cards that have less room for it
     */
-  def footer(wikiURL: Option[String], leading: L.Modifier[L.HtmlElement] = L.emptyMod): L.Div =
+  def footer(wikiURL: Option[String], leading: L.Modifier[L.HtmlElement] = L.emptyMod, wikiLabel: String = "Open on the wiki"): L.Div =
     L.div(
       L.cls(Styles.foot),
       leading,
@@ -75,7 +76,7 @@ object Card {
           L.target("_blank"),
           L.rel("noopener noreferrer"),
           L.img(L.src(wikiIcon), L.alt("")),
-          "Open on the wiki"
+          wikiLabel
         )
       )
     )

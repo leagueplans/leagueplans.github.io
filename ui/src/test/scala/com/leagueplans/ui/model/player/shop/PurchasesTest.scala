@@ -1,6 +1,6 @@
 package com.leagueplans.ui.model.player.shop
 
-import com.leagueplans.common.model.{Item, ShopMode, ShopRefresh}
+import com.leagueplans.common.model.{Item, Shop, ShopMode, ShopRefresh}
 import com.leagueplans.ui.model.plan.Effect.BuyFromShop
 import com.leagueplans.ui.model.player.item.Depository
 import com.leagueplans.ui.model.player.league.LeagueStatus
@@ -98,6 +98,15 @@ final class PurchasesTest extends AnyFreeSpec with Matchers {
       purchases.terms(gone, knife.id) shouldBe Left(Unavailable.NoSuchShop)
       purchases.terms(shop.id, logs.id) shouldBe Left(Unavailable.NotSold(shop))
       purchases.terms(shop.id, skull.id) shouldBe Left(Unavailable.OtherModes(shop))
+    }
+
+    "counts the shops that sell an item in the game mode, not their stock tables" in {
+      val gloves = shop.copy(id = Shop.ID(10), label = Some("Gloves"))
+      val other = shop.copy(id = Shop.ID(11), pageID = 2, lines = shop.lines.filter(_.item == knife.id))
+      val purchases = TestShops.purchases.copy(shops = Shops(List(shop, gloves, other)))
+      purchases.shopsSelling(knife.id) shouldBe 2
+      purchases.shopsSelling(rope.id) shouldBe 1
+      purchases.shopsSelling(skull.id) shouldBe 0
     }
 
     "puts the game mode's own terms ahead of the usual ones" in {

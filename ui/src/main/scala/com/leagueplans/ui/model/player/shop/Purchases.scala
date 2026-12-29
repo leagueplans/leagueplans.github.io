@@ -63,6 +63,10 @@ final case class Purchases(shops: Shops, refresh: ShopRefresh, mode: Option[Shop
     shop.lines.filter(line => line.modes.exists(mode.contains) || (line.modes.isEmpty && !replaced(line.item)))
   }
 
+  /** How many shops sell an item in the plan's game mode. A shop with several stock tables is one shop. */
+  def shopsSelling(item: Item.ID): Int =
+    shops.all.filter(shop => terms(shop.id, item).isRight).map(_.pageID).toSet.size
+
   /** The price of a purchase, and how it splits up, or None if the shop doesn't sell the item */
   def quote(buy: BuyFromShop): Option[ShopPricing.Quote] =
     terms(buy.shop, buy.item).toOption.map(

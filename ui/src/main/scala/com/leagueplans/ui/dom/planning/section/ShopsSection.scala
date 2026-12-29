@@ -24,7 +24,7 @@ import scala.scalajs.js.annotation.JSImport
   */
 object ShopsSection {
   def apply(ctx: SectionContext): L.Div = {
-    val navigation = ShopNavigation()
+    val navigation = ctx.shopNavigation
     var section = Option.empty[L.Div]
     val buying = ShopBuying(ctx, () => section.map(_.ref))
     val steps = Signal.combine(ctx.forester.signal, ctx.focusID).map((forest, focus) =>

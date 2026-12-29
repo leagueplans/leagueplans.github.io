@@ -132,7 +132,7 @@ object ItemCardParts {
   /** The foot of the item cards, with a link to the item's wiki page */
   /** @param leading anything to show on the left, opposite the wiki link */
   def footer(item: Item, leading: L.Modifier[L.HtmlElement] = L.emptyMod): L.Div =
-    Card.footer(ItemWikiPage.url(item), leading)
+    Card.footer(ItemWikiPage.url(item), leading, wikiLabel = "Wiki")
 
   /** How many of the item are held in each place, noted or not */
   def facts(item: Item, playerSignal: Signal[Player]): L.Div =

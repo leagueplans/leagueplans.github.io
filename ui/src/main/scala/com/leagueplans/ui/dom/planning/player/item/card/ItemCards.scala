@@ -30,6 +30,7 @@ final class ItemCards(
   cache: Cache,
   transferSettings: StrictSignal[ItemTransfer.Settings],
   undoToasts: UndoToasts,
+  shopsLink: ShopsLink,
   tooltip: Tooltip,
   boundary: () => Option[Element]
 ) {
@@ -72,7 +73,7 @@ final class ItemCards(
           if (isOpen) popover.close()
           else popover.open(
             node.ref,
-            AddItemCard(item, addDraft, runner, requirementObserver, undoToasts, tooltip, () => popover.close()),
+            AddItemCard(item, addDraft, runner, requirementObserver, undoToasts, shopsLink, tooltip, () => popover.close()),
             boundary(),
             below = true
           )
@@ -84,7 +85,7 @@ final class ItemCards(
     tooltip.close()
     popover.open(
       anchor,
-      ItemCard(holding, ItemCards.initialAmount(holding, transferSettings.now().quantity), runner, requirementObserver, cache, undoToasts, tooltip, () => popover.close()),
+      ItemCard(holding, ItemCards.initialAmount(holding, transferSettings.now().quantity), runner, requirementObserver, cache, undoToasts, shopsLink, tooltip, () => popover.close()),
       boundary()
     )
   }

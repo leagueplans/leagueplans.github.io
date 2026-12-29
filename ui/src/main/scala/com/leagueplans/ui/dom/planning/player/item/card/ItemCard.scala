@@ -30,6 +30,7 @@ object ItemCard {
     requirementObserver: Signal[Option[Observer[Requirement]]],
     cache: Cache,
     undoToasts: UndoToasts,
+    shopsLink: ShopsLink,
     tooltip: Tooltip,
     close: () => Unit
   ): L.Div = {
@@ -105,7 +106,10 @@ object ItemCard {
           L.child.maybe <-- amountText.signal.map(amountProblem(_).map(warning))
         )
       ),
-      footer(holding.item, leading = requireButton(holding.item, requirementObserver, undoToasts, tooltip, close))
+      footer(holding.item, leading = List(
+        requireButton(holding.item, requirementObserver, undoToasts, tooltip, close),
+        shopsLink.button(holding.item, amount = () => 1, close)
+      ))
     )
   }
 
