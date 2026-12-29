@@ -79,6 +79,28 @@ final class MigratorTest extends AsyncFreeSpec with Matchers with EitherValues w
       }
     }
 
+    "tells a plan from a newer version apart from a damaged one" in {
+      def run(version: Encoding): Future[Any] = {
+        val metadata = Encoder.encode((Encoder.encode("Plan"), Encoder.encode(0.0), version))
+        val owner = new ManualOwner
+        val result = Promise[Any]()
+        Migrator.run(PlanExport(metadata, metadata, metadata, Map.empty)).foreach(r => result.trySuccess(r): Unit)(using owner)
+        result.future.map { result => owner.killSubscriptions(); result }
+      }
+      // One past the last version, with the same empty contents
+      val number = Encoder.encode(SchemaVersion.values.length)(using Encoder.unsignedIntEncoder)
+      val (_, contents) = Encoder.encode(SchemaVersion.values.last).as[(Encoding, Encoding)].value
+      val next = Encoder.encode((number, contents))
+      for {
+        newer <- run(next)
+        damaged <- run(Encoder.encode("not a version"))
+      } yield {
+        newer shouldEqual Left(MigrationError.FromNewerVersion)
+        damaged should not equal newer
+        damaged shouldBe a[Left[?, ?]]
+      }
+    }
+
     "says when a migration can't be downloaded, rather than never finishing" in {
       val plan = PlanExport(Encoding.Len(Array.empty), Encoding.Len(Array.empty), Encoding.Len(Array.empty), Map.empty)
       val missing = js.Promise.reject(js.Error("Failed to fetch")).asInstanceOf[js.Promise[PlanMigration]]
