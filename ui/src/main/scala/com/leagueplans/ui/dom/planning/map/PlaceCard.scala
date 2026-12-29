@@ -95,7 +95,7 @@ object PlaceCard {
           L.cls(Styles.faded) := visit.phase == Phase.Before,
           path(pathOf(visit.members)),
           visit.members.map(index => row(index, tagged.get(index))),
-          ways(visit, from.filterNot(tagged.contains), to.filterNot(tagged.contains))
+          ways(from.filterNot(tagged.contains), to.filterNot(tagged.contains))
         ))
       ).flatten
     }
@@ -139,13 +139,13 @@ object PlaceCard {
 
     /** Where the plan was before the visit's steps on the route, and where it goes after, as steps
       * to click, with stairs where that changes level and a folded map where it changes map */
-    private def ways(visit: Visit, from: Option[Int], to: Option[Int]): Option[L.Div] = {
-      val here = plan.located(visit.members.head)
+    private def ways(from: Option[Int], to: Option[Int]): Option[L.Div] = {
+      // The visit's own steps can be on several floors, so each way is compared with the step next to it
       val entries =
-        List(from.map("From" -> _), to.map("To" -> _)).flatten.flatMap((label, index) =>
+        List(from.map(from => ("From", from, from + 1)), to.map(to => ("To", to, to - 1))).flatten.flatMap((label, index, beside) =>
           plan.located.lift(index).toList.flatMap { other =>
             val icon =
-              PlaceVisits.change(here, other).map {
+              PlaceVisits.change(plan.located(beside), other).map {
                 case PlaceVisits.Change.Level(up) => L.span(L.cls(Styles.wayIcon), PlaceMarkers.stairs(up))
                 case PlaceVisits.Change.Map(view) =>
                   L.span(
