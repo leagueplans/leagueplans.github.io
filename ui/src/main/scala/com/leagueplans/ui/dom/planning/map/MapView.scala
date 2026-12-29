@@ -112,6 +112,8 @@ final class MapView(
   private var highlighted = Option.empty[Step.ID]
   /** The place whose marker the pointer is over, if it has told [[onHover]] so */
   private var hovered = Option.empty[Int]
+  /** The steps that the last card to open without being pinned is for */
+  private var previewed = Set.empty[Step.ID]
   /** The steps of the pinned card, and where it pointed */
   private var pin = Option.empty[(Set[Step.ID], WorldPoint)]
   /** The scene and place the pinned card was last drawn for */
@@ -125,9 +127,13 @@ final class MapView(
   private val markers = PlaceMarkers(map, new PlaceMarkers.Handler {
     def entered(place: Place, index: Int): Unit = {
       // A pinned card stays until it's closed, so hovering elsewhere leaves it be
-      if (!popover.isPinned) popover.open(index, place.anchor, pin = false)(card(place))
+      val steps = stepsAt(place)
+      if (!popover.isPinned) {
+        popover.open(index, place.anchor, pin = false)(card(place))
+        previewed = steps
+      }
       hovered = Some(index)
-      onHover(place.members.map(plan.located(_).step).toSet)
+      onHover(steps)
     }
     def left(): Unit = {
       popover.scheduleClose()
@@ -158,7 +164,7 @@ final class MapView(
   private def pinCard(place: Place): Unit = {
     val index = scene.places.indexOf(place)
     if (popover.openKey.exists(_ != index)) popover.close()
-    pin = Some((place.members.map(plan.located(_).step).toSet, place.anchor))
+    pin = Some((stepsAt(place), place.anchor))
     pinShown = Some((scene, index))
     popover.open(index, place.anchor, pin = true)(card(place))
   }
@@ -293,6 +299,9 @@ final class MapView(
     } yield scene.places.indices.filter(index =>
       scene.places(index).members.exists(member => range.phaseOf(plan.located(member).position) == Phase.Focus)
     ).toSet).getOrElse(Set.empty)
+
+  private def stepsAt(place: Place): Set[Step.ID] =
+    place.members.map(plan.located(_).step).toSet
 
   private def unhover(): Unit =
     if (hovered.nonEmpty) {
@@ -456,11 +465,12 @@ final class MapView(
       badge = scene.badges.get(index),
       mapMove = scene.mapBadges.get(index).map(move => (move, atlas.name(move.otherView)))
     ))
-    // A marker that goes doesn't say that the pointer left it
-    if (hovered.exists(!markers.isDrawn(_))) {
+    // Zooming merges and splits places, so a card's marker can go, or its number go to other steps. The
+    // pointer can be on the card by then, rather than on the marker.
+    if (popover.openKey.exists(index => !markers.isDrawn(index) || !scene.places.lift(index).exists(stepsAt(_) == previewed)))
       popover.closeUnpinned()
-      unhover()
-    }
+    // A marker that goes doesn't say that the pointer left it
+    if (hovered.exists(!markers.isDrawn(_))) unhover()
     markers.highlight(highlightedPlaces)
     if (stepsShown) lines.draw(scene, view, settings.longHop, pxPerTile, visible)
     drawLinks(visible)
