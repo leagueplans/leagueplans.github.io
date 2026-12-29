@@ -6,10 +6,8 @@ import com.leagueplans.ui.model.plan.ItemQuantity
 import com.leagueplans.ui.model.player.item.ItemActions.Action
 import com.leagueplans.ui.model.player.item.ItemTransfer.{Quantity, Settings}
 import com.leagueplans.ui.model.player.Player
-import com.leagueplans.uicommon.dom.Tooltip
+import com.leagueplans.uicommon.dom.{ExplanationMark, Tooltip}
 import com.leagueplans.uicommon.facades.floatingui.Placement
-import com.leagueplans.uicommon.facades.fontawesome.freesolid.FreeSolid
-import com.leagueplans.uicommon.utils.laminar.FontAwesome
 import com.leagueplans.uicommon.utils.laminar.LaminarOps.onKey
 import com.leagueplans.uicommon.utils.scala.IntOps.withCommas
 import com.leagueplans.uicommon.wrappers.floatingui.FloatingConfig
@@ -65,7 +63,7 @@ object BankFooter {
               L.cls(Styles.over) <-- Signal.combine(slotsUsed, capacity).map(_ > _),
               L.text <-- Signal.combine(slotsUsed, capacity).map((used, capacity) => s"$used/$capacity")
             ),
-            FontAwesome.icon(FreeSolid.faCircleInfo).amend(L.svg.cls(Styles.slotsIcon))
+            ExplanationMark()
           )
         ),
         L.span(
@@ -217,7 +215,6 @@ object BankFooter {
     val group: String = js.native
     val label: String = js.native
     val slots: String = js.native
-    val slotsIcon: String = js.native
     val used: String = js.native
     val over: String = js.native
     val segments: String = js.native

@@ -1,0 +1,24 @@
+.mark {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  box-sizing: border-box;
+
+  display: inline-grid;
+  place-items: center;
+
+  border: 1px solid currentcolor;
+  border-radius: 50%;
+  color: var(--text-muted);
+  font: 700 12px/1 var(--font-ui);
+}
+
+:is(button:hover, button:focus-visible) > .mark {
+  color: var(--text-bright);
+}
+
+button[aria-expanded="true"] > .mark {
+  border-color: var(--text-bright);
+  background-color: var(--text-bright);
+  color: var(--navy-deep);
+}

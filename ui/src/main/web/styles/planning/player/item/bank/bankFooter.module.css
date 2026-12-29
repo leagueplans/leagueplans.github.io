@@ -23,7 +23,9 @@
 
 /* The slot count, on a button like the footer's others, which opens the bank space card */
 .slots {
-  padding: 3px 8px;
+  /* As tall as the footer's other buttons, with the mark filling it */
+  height: 22px;
+  padding: 0 3px 0 8px;
 
   display: inline-flex;
   align-items: center;
@@ -42,11 +44,6 @@
 
 .slots[aria-expanded="true"] {
   background-color: #2f4679;
-}
-
-.slotsIcon {
-  color: var(--text-muted);
-  font-size: 0.7rem;
 }
 
 .used {
