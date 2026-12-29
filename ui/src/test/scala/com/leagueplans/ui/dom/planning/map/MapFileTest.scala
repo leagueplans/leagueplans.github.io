@@ -49,6 +49,18 @@ final class MapFileTest extends AsyncFreeSpec with Matchers {
       }
     }
 
+    "isn't asked for again by what only wants it asked for once" in {
+      val answers = Answers[Int]()
+      answers.file.loadOnce()
+      val failing = answers.file.load()
+      answers.requests.head.success(None)
+      failing.map { _ =>
+        answers.time = MapFile.retryDelay.toMillis.toDouble
+        answers.file.loadOnce()
+        answers.requests.size shouldBe 1
+      }
+    }
+
     "is asked for again only when it's next needed, if it couldn't be had" in {
       val answers = Answers[Int]()
       val states = mutable.ListBuffer.empty[State[Int]]

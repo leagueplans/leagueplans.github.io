@@ -12,6 +12,17 @@ final class PlaceMatcherTest extends AnyFreeSpec with Matchers {
       names(PlaceMatcher(places)("lumbrige", limit = 10)) shouldBe Vector("Lumbridge")
     }
 
+    "leaves out names that are only a little alike" in {
+      val places = Vector(place("Lumbridge", Kind.Town), place("Burthorpe", Kind.Town), place("Tutorial Island", Kind.Town))
+      names(PlaceMatcher(places)("lumbrige", limit = 10)) shouldBe Vector("Lumbridge")
+      names(PlaceMatcher(places)("tumbrydge", limit = 10)) shouldBe Vector.empty
+    }
+
+    "finds a word at the end of a long name" in {
+      val places = Vector(place("The Node Junction of the Old Mining Tunnels", Kind.Local))
+      names(PlaceMatcher(places)("tunnels", limit = 10)).size shouldBe 1
+    }
+
     "puts an exact name first" in {
       val places = Vector(place("Varrock Palace", Kind.Kingdom), place("Varrock", Kind.Town))
       names(PlaceMatcher(places)("varrock", limit = 10)) shouldBe Vector("Varrock", "Varrock Palace")
