@@ -23,6 +23,8 @@ import scala.scalajs.js.annotation.JSImport
   *
   * @param initial the condition the row starts as, which sets its layout. The row is only ever
   *                given conditions of the same kind.
+  * @param isDraft whether it isn't in the plan yet, which can stop being so while the row's shown
+  * @param autofocus whether its number takes the focus as the row appears
   * @param onChange told about a setting changed
   * @param onCommit told about a number saved
   * @param subjectPicker the list to change the condition's skill or item, for a condition with one
@@ -33,7 +35,8 @@ object ConditionRow {
   def apply(
     initial: Leaf,
     leaf: Signal[Leaf],
-    isDraft: Boolean,
+    isDraft: Signal[Boolean],
+    autofocus: Boolean,
     items: Item.ID => Item,
     onChange: Observer[Leaf],
     onCommit: Observer[Leaf],
@@ -43,20 +46,21 @@ object ConditionRow {
     popover: Popover
   ): L.Div = {
     var current = initial
+    var isDraftNow = false
     val number = NumberField[Leaf](
-      saved = leaf.map(leaf => if (isDraft) "" else ConditionFields.text(leaf)),
-      placeholder = leaf.map(leaf => if (isDraft) ConditionFields.text(leaf) else ""),
+      saved = Signal.combine(leaf, isDraft).map((leaf, isDraft) => if (isDraft) "" else ConditionFields.text(leaf)),
+      placeholder = Signal.combine(leaf, isDraft).map((leaf, isDraft) => if (isDraft) ConditionFields.text(leaf) else ""),
       parse = ConditionFields.parse(current, _),
       onCommit,
-      blank = Option.when(isDraft)(() => current),
-      onEscape = () => if (isDraft) onRemove()
+      blank = Option.when(isDraftNow)(() => current),
+      onEscape = () => if (isDraftNow) onRemove()
     )
     def change(f: Leaf => StopCondition): Unit = onChange.onNext(ConditionFields.asLeaf(f(current)))
 
     val numberInput = number.input(
       label = leaf.map(numberLabel).distinct,
       inputMode = if (initial.isInstanceOf[StopCondition.TimeElapsed]) "text" else "numeric",
-      autofocus = isDraft
+      autofocus
     ).amend(L.cls(Styles.number), L.when(initial.isInstanceOf[StopCondition.TimeElapsed])(L.cls(Styles.wide)))
 
     val remove = removeButton("Remove condition", number, onRemove)
@@ -169,19 +173,20 @@ object ConditionRow {
     L.div(
       L.cls(Styles.condition),
       leaf --> (leaf => current = leaf),
+      isDraft --> (isDraft => isDraftNow = isDraft),
       L.div(
         L.cls(Styles.box),
-        L.when(isDraft)(L.cls(Styles.draft)),
+        L.cls(Styles.draft) <-- isDraft,
         L.cls(Styles.bad) <-- problems.map(_.nonEmpty),
         // Focused by the repeat row's count of problems
         L.tabIndex(-1),
         lines,
         L.child.maybe <-- problems
       ),
-      L.child <-- number.error.map {
-        case Some(error) => L.p(L.cls(Styles.error), error)
-        case None if isDraft => L.p(L.cls(Styles.pending), L.text <-- leaf.map(draftHint).distinct)
-        case None => L.emptyNode
+      L.child <-- Signal.combine(number.error, isDraft).map {
+        case (Some(error), _) => L.p(L.cls(Styles.error), error)
+        case (None, true) => L.p(L.cls(Styles.pending), L.text <-- leaf.map(draftHint).distinct)
+        case (None, false) => L.emptyNode
       }
     )
   }
