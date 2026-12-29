@@ -58,8 +58,13 @@
   color: var(--text-bright);
 }
 
+/* Inside the button, as the list cuts off what's outside it */
+.plane.plane:focus-visible {
+  outline-offset: -2px;
+}
+
 .plane.active {
-  background-color: var(--navy-accent);
+  background-color: #2f4679;
   color: var(--text-bright);
 }
 
