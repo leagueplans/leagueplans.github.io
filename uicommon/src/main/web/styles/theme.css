@@ -8,7 +8,7 @@
   --warning:   #e3b341;
   --error:     #e5534b;
 
-  --font-ui:   'IBM Plex Sans', sans-serif;
+  --font-ui:   'IBM Plex Sans Variable', sans-serif;
 
   /* The navy of the planning page's plan and step details, from darkest to lightest */
   --navy-deep:       #0b0f19; /* tooltips, menus */
