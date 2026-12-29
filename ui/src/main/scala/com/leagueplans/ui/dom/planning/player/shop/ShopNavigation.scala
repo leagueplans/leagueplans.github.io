@@ -1,6 +1,7 @@
 package com.leagueplans.ui.dom.planning.player.shop
 
 import com.leagueplans.common.model.{Item, Shop}
+import com.leagueplans.ui.dom.planning.map.PinnedMap
 import com.leagueplans.ui.model.player.shop.{ShopPage, ShopSearch}
 import com.raquo.airstream.core.Signal
 import com.raquo.airstream.state.Var
@@ -26,6 +27,9 @@ object ShopNavigation {
     val amount: Var[String] = Var("1")
     val cheapestFirst: Var[Boolean] = Var(true)
     val showAll: Var[Boolean] = Var(false)
+    /** Whether its shops are on a map, rather than in a list */
+    val showsMap: Var[Boolean] = Var(false)
+    val mapPosition: Var[Option[PinnedMap.Position]] = Var(None)
     /** An item whose card opens with the page, and how many of the item it starts on */
     private[ShopNavigation] var card: Option[(Item.ID, Option[Int])] = None
   }
@@ -52,15 +56,21 @@ final class ShopNavigation {
   val previous: Signal[Option[Visit]] = visits.signal.map(_.drop(1).headOption).distinct
   val query: Signal[String] = queryState.signal
 
+  /** Whether maps of shops have the plan's other steps on them */
+  val showSteps: Var[Boolean] = Var(false)
   val homeTab: Var[Option[HomeTab]] = Var(None)
   /** The results tab that was picked, if one was. Otherwise, the closest match decides. */
   val resultTab: Var[Option[ShopSearch.Tab]] = Var(None)
 
   def search(text: String): Unit = {
-    if (isNewSearch(queryState.now(), text)) resultTab.set(None)
+    val isNew = isNewSearch(queryState.now(), text)
+    if (isNew) resultTab.set(None)
+    val visit = Visit(View.Home)
+    // Correcting a search while looking at the map keeps the map
+    if (!isNew) visits.now().headOption.filter(_.view == View.Home).foreach(last => visit.showsMap.set(last.showsMap.now()))
     locationChoices.set(Map.empty)
     queryState.set(text)
-    visits.set(List(Visit(View.Home)))
+    visits.set(List(visit))
   }
 
   def home(): Unit = search("")

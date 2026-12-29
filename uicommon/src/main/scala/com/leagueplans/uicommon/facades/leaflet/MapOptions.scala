@@ -25,6 +25,8 @@ trait MapOptions extends js.Object {
   var trackResize: js.UndefOr[Boolean] = js.undefined
   /** Whether the map can be dragged (true) */
   var dragging: js.UndefOr[Boolean] = js.undefined
+  /** Whether the map carries on moving for a moment after it's dragged (true) */
+  var inertia: js.UndefOr[Boolean] = js.undefined
   /** Whether the mouse wheel zooms the map (true) */
   var scrollWheelZoom: js.UndefOr[Boolean] = js.undefined
   /** Whether a double click zooms in (true) */

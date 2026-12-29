@@ -1,0 +1,172 @@
+.container {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin-top: 6px;
+  /* The list of other maps can be taller than what the map leaves it, when narrow */
+  overflow-y: auto;
+
+  display: flex;
+  flex-direction: column;
+}
+
+/* Kept in a layer of its own, as Leaflet's parts have high z-indexes */
+.map {
+  position: relative;
+  isolation: isolate;
+  flex: 0 1 370px;
+  min-height: 200px;
+  height: 370px;
+  box-sizing: border-box;
+  overflow: hidden;
+
+  border: 1px solid #1d1813;
+  border-radius: 4px;
+  /* Leaflet's own stylesheet gives the map a light grey background */
+  background-color: var(--bg-sunken) !important;
+}
+
+/* As sharp as the game, though only once each tile's pixel fills at least one of the screen's */
+.closeUp :global(.leaflet-tile) {
+  image-rendering: pixelated;
+}
+
+.pin {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  padding: 0;
+  box-sizing: border-box;
+
+  border: 2px solid var(--navy-deep);
+  border-radius: 50%;
+  background-color: #d86bff;
+  box-shadow: 0 0 0 1px #f3d6ff;
+  cursor: pointer;
+}
+
+.pin:hover, .pin:focus-visible {
+  background-color: white;
+}
+
+.pin.several {
+  min-width: 24px;
+  width: 24px;
+  height: 24px;
+  margin: -12px 0 0 -12px;
+
+  display: grid;
+  place-items: center;
+
+  background-color: #8a35ad;
+  color: white;
+  font-family: var(--font-ui);
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.pin.several:hover, .pin.several:focus-visible {
+  background-color: #a94fd0;
+}
+
+.landmark {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  margin: -4.5px 0 0 -4.5px;
+  box-sizing: border-box;
+
+  border: 1px solid var(--navy-deep);
+  border-radius: 50%;
+  background-color: var(--text-bright);
+  opacity: 0.75;
+}
+
+/* A drop, whose point is on the place, clear of a pin there */
+.here {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  box-sizing: border-box;
+
+  border: 2px solid var(--navy-deep);
+  border-radius: 50% 50% 0 50%;
+  background-color: var(--green);
+  box-shadow: 0 0 0 1px #d6f5da;
+  transform: translateY(-20px) rotate(45deg);
+}
+
+.zoom {
+  position: absolute;
+  z-index: 1000;
+  top: 6px;
+  right: 6px;
+
+  display: flex;
+  flex-direction: column;
+}
+
+.zoom button {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+
+  border: 1px solid #1d1813;
+  background-color: #3b3229;
+  color: var(--text-bright);
+  font-family: var(--font-ui);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.zoom button:hover, .zoom button:focus-visible {
+  background-color: #4a3f33;
+}
+
+.bar {
+  flex: none;
+  margin-top: 6px;
+
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+
+  font-size: 0.75rem;
+}
+
+.others {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.othersLabel {
+  color: var(--text-muted);
+}
+
+.other {
+  padding: 1px 7px;
+
+  border: 1px solid #1d1813;
+  border-radius: 4px;
+  background-color: #3b3229;
+  color: var(--text-bright);
+  font-family: inherit;
+  font-size: inherit;
+  cursor: pointer;
+}
+
+.other:hover, .other:focus-visible {
+  background-color: #4a3f33;
+}
+
+.count {
+  margin-left: 5px;
+  color: var(--text-muted);
+}

@@ -59,16 +59,26 @@ object ItemSellers {
       L.div(
         L.cls(ShopStyles.listHeader),
         L.h5(s"Sold by ${ShopText.count(ctx.catalogue.shopsSelling(itemID), "shop")}"),
-        L.child.maybe <-- offers.map(_.map(_.quote.times).distinct.sizeIs > 1).distinct.map(Option.when(_)(order(visit, ctx)))
+        L.span(
+          L.cls(Styles.listOptions),
+          // The map has no order
+          L.child.maybe <-- Signal.combine(offers, visit.showsMap.signal)
+            .map((offers, isMap) => !isMap && offers.map(_.quote.times).distinct.sizeIs > 1)
+            .distinct
+            .map(Option.when(_)(order(visit, ctx))),
+          ShopMap.switch(visit)
+        )
       ),
-      L.div(
-        L.cls(ShopStyles.scroller),
+      ShopMap.orList(visit, sorted.map(_.map(entry(_, visit, ctx))), ctx)(
         L.div(
-          L.cls(ShopStyles.rows),
-          L.children <-- sorted.flatMapSwitch(ShopRow.shownOf(_, shown, visit.showAll)(row(_, visit, ctx)))
-        ),
-        L.child <-- offers.map(_.size).distinct.map(size =>
-          L.div(ShopRow.showAllButton(size, shown, "options", visit.showAll))
+          L.cls(ShopStyles.scroller),
+          L.div(
+            L.cls(ShopStyles.rows),
+            L.children <-- sorted.flatMapSwitch(ShopRow.shownOf(_, shown, visit.showAll)(row(_, visit, ctx)))
+          ),
+          L.child <-- offers.map(_.size).distinct.map(size =>
+            L.div(ShopRow.showAllButton(size, shown, "options", visit.showAll))
+          )
         )
       )
     )
@@ -125,6 +135,21 @@ object ItemSellers {
       )
     )
 
+  private def entry(offer: Offer, visit: Visit, ctx: ShopContext): ShopMap.Entry =
+    ShopMap.Entry(
+      offer.seller.page,
+      Some(s"${ShopText.total(offer.quote.total, ctx.cache)} · ${ShopText.times(offer.quote.times, ctx.refresh)}"),
+      _ == offer.seller.line.item,
+      () => open(offer, visit, ctx)
+    )
+
+  /** Opens the shop with the card ready for the amount */
+  private def open(offer: Offer, visit: Visit, ctx: ShopContext): Unit = {
+    val page = offer.seller.page
+    if (page.tables.sizeIs > 1) ctx.navigation.chooseStock(page, offer.table.id)
+    ctx.navigation.openAt(page.id, offer.seller.line.item, count(visit.amount.now()))
+  }
+
   private def row(offer: Offer, visit: Visit, ctx: ShopContext): L.Div = {
     val page = offer.seller.page
     L.div(
@@ -134,10 +159,7 @@ object ItemSellers {
           L.cls(ShopStyles.rowName),
           L.tpe("button"),
           page.name,
-          L.onClick --> { _ =>
-            if (page.tables.sizeIs > 1) ctx.navigation.chooseStock(page, offer.table.id)
-            ctx.navigation.openAt(page.id, offer.seller.line.item, count(visit.amount.now()))
-          }
+          L.onClick --> (_ => open(offer, visit, ctx))
         ),
         L.div(L.cls(ShopStyles.detail), ShopRow.locations(page, ctx), s" · ${ShopText.stock(offer.seller.line).toLowerCase}"),
         offer.note.map(note => L.div(L.cls(Styles.offerNote), note))
@@ -166,6 +188,7 @@ object ItemSellers {
     val itemHeader: String = js.native
     val amount: String = js.native
     val number: String = js.native
+    val listOptions: String = js.native
     val offer: String = js.native
     val offerNote: String = js.native
     val total: String = js.native

@@ -1,8 +1,9 @@
 package com.leagueplans.ui.dom.planning.section
 
 import com.leagueplans.common.model.Shop
+import com.leagueplans.ui.dom.planning.map.PinnedMap.Landmark
 import com.leagueplans.ui.dom.planning.player.shop.ShopNavigation.{View, Visit}
-import com.leagueplans.ui.dom.planning.player.shop.{ItemSellers, ShopBuying, ShopContext, ShopElement, ShopHome, ShopInventory, ShopNavigation, ShopRow, ShopStyles}
+import com.leagueplans.ui.dom.planning.player.shop.{ItemSellers, ShopBuying, ShopContext, ShopElement, ShopHome, ShopInventory, ShopMap, ShopNavigation, ShopRow, ShopStyles, ShopText}
 import com.leagueplans.ui.model.plan.Effect
 import com.leagueplans.ui.model.player.shop.{Purchases, ShopPage}
 import com.leagueplans.uicommon.facades.floatingui.Placement
@@ -26,8 +27,13 @@ object ShopsSection {
     val navigation = ShopNavigation()
     var section = Option.empty[L.Div]
     val buying = ShopBuying(ctx, () => section.map(_.ref))
+    val steps = Signal.combine(ctx.forester.signal, ctx.focusID).map((forest, focus) =>
+      forest.toList.flatMap(forest.nodes.get).flatMap(step =>
+        step.location.map(Landmark(step.description, _, isHere = focus.contains(step.id)))
+      )
+    ).distinct
     val shops = ctx.settings.map(settings => (settings.shopRefresh, settings.shopMode)).distinct.map((refresh, mode) =>
-      ShopContext(Purchases(ctx.cache.shops, refresh, mode), ctx.cache, navigation, buying, ctx.tooltip)
+      ShopContext(Purchases(ctx.cache.shops, refresh, mode), ctx.cache, navigation, buying, ctx.tooltip, ctx.contextMenu, steps)
     )
     val used = ctx.forester.signal.map(forest =>
       forest.toList.flatMap(forest.nodes.get).flatMap(_.directEffects.underlying).collect {
@@ -71,8 +77,10 @@ object ShopsSection {
   private def group(name: String, pages: Vector[ShopPage], visit: Visit, shops: ShopContext): L.Div =
     L.div(
       L.cls(ShopStyles.page),
-      L.div(L.cls(ShopStyles.listHeader), L.h4(name), L.span(L.cls(ShopStyles.detail), s"${pages.size} ${if (pages.size == 1) "shop" else "shops"}")),
-      L.div(L.cls(ShopStyles.scroller), ShopRow.list(pages.toList, shops, visit.showAll))
+      L.div(L.cls(ShopStyles.listHeader), L.h4(name), L.span(L.cls(Styles.listCount), ShopText.count(pages.size, "shop")), ShopMap.switch(visit)),
+      ShopMap.orList(visit, Signal.fromValue(pages.toList.map(ShopMap.entry(_, shops))), shops)(
+        L.div(L.cls(ShopStyles.scroller), ShopRow.list(pages.toList, shops, visit.showAll))
+      )
     )
 
   /** Leaves a page's list where it was when it's come back to */
@@ -137,6 +145,7 @@ object ShopsSection {
     val layout: String = js.native
     val shops: String = js.native
     val inventory: String = js.native
+    val listCount: String = js.native
     val search: String = js.native
     val home: String = js.native
     val searchInput: String = js.native

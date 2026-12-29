@@ -7,9 +7,6 @@ import com.leagueplans.uicommon.utils.scala.IntOps.withCommas
 import com.raquo.airstream.core.Signal
 import com.raquo.laminar.api.{L, eventPropToProcessor, nodeOptionToModifier, seqToModifier, textToTextNode}
 
-import scala.scalajs.js
-import scala.scalajs.js.annotation.JSImport
-
 /** The front page, for browsing shops, and the results of a search, which take its place */
 object ShopHome {
   private val itemsShown = 30
@@ -118,18 +115,18 @@ object ShopHome {
           case ShopSearch.Tab.Items => L.div(L.cls(ShopStyles.scroller), itemTiles(found.items, visit, ctx))
           case tab =>
             val shops = found.shops(tab)
+            val matched = found.items.map(_.id).toSet
             L.div(
               L.cls(ShopStyles.page),
-              L.p(L.cls(Styles.summary), s"${ShopText.count(shops.size, "shop")} ${reason(tab)}"),
               L.div(
-                L.cls(ShopStyles.scroller),
-                ShopRow.list(
-                  shops.toList,
-                  ctx,
-                  visit.showAll,
-                  query,
-                  first = found.items.map(_.id).toSet,
-                  note = ShopRow.matchedKind(query)
+                L.cls(ShopStyles.listHeader),
+                L.p(L.cls(ShopStyles.detail), s"${ShopText.count(shops.size, "shop")} ${reason(tab)}"),
+                ShopMap.switch(visit)
+              ),
+              ShopMap.orList(visit, Signal.fromValue(shops.toList.map(ShopMap.entry(_, ctx, matched))), ctx)(
+                L.div(
+                  L.cls(ShopStyles.scroller),
+                  ShopRow.list(shops.toList, ctx, visit.showAll, query, matched, note = ShopRow.matchedKind(query))
                 )
               )
             )
@@ -204,9 +201,4 @@ object ShopHome {
     "Woodcutting" -> Item.ID(8386), // Rune axe
     "Construction" -> Item.ID(8733) // Saw
   )
-
-  @js.native @JSImport("/styles/planning/player/shop/shopHome.module.css", JSImport.Default)
-  private object Styles extends js.Object {
-    val summary: String = js.native
-  }
 }
