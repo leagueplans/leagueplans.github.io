@@ -112,6 +112,8 @@ final class MapView(
   private var highlighted = Option.empty[Step.ID]
   /** The place whose marker the pointer is over, if it has told [[onHover]] so */
   private var hovered = Option.empty[Int]
+  /** Where the pointer last was, in pixels from the map's top left */
+  private var pointer = (0.0, 0.0)
   /** The steps that the last card to open without being pinned is for */
   private var previewed = Set.empty[Step.ID]
   /** The steps of the pinned card, and where it pointed */
@@ -221,6 +223,15 @@ final class MapView(
     else
       unpin()
   )
+  host.addEventListener("mousemove", (event: dom.MouseEvent) => {
+    val at = host.getBoundingClientRect()
+    pointer = (event.clientX - at.left, event.clientY - at.top)
+  })
+  // Once the markers have been drawn again: one doesn't say that it has moved from under the pointer
+  map.on[LeafletEvent]("moveend", _ => {
+    if (popover.openKey.exists(!isPointedAt(_))) popover.closeUnpinned()
+    if (hovered.exists(!isPointedAt(_))) unhover()
+  })
 
   /** Catches up with a change to the size of the map's element. The map keeps its centre, so narrowing
     * it can push the focused step's marker off the side. If so, it's brought back, unless the player
@@ -302,6 +313,13 @@ final class MapView(
 
   private def stepsAt(place: Place): Set[Step.ID] =
     place.members.map(plan.located(_).step).toSet
+
+  /** Whether the pointer is about where the place's marker is */
+  private def isPointedAt(index: Int): Boolean =
+    scene.places.lift(index).exists { place =>
+      val at = map.latLngToContainerPoint(centre(place.anchor))
+      Math.hypot(at.x - pointer._1, at.y - pointer._2) <= radius
+    }
 
   private def unhover(): Unit =
     if (hovered.nonEmpty) {
