@@ -18,6 +18,12 @@ final class PlaceVisitsTest extends AnyFreeSpec with Matchers {
         )
       }
 
+      "split them even if the plan only makes one stop elsewhere" in {
+        val (a, b, c) = (at("a", 0), at("b", 1), at("c", 0))
+        visits(forest(List(a, b, c)), focus = None).map(visit => (visit.members, visit.gap)) shouldBe
+          Vector((Vector(0), 0), (Vector(2), 1))
+      }
+
       "keep steps in a row together, whatever their phase" in {
         val (a, b, c) = (at("a", 0), at("b", 0), at("c", 0))
         visits(forest(List(a, b, c)), focus = Some(b)) shouldBe Vector(

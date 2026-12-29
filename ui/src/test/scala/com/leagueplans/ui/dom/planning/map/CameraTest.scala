@@ -32,6 +32,7 @@ final class CameraTest extends AnyFreeSpec with Matchers {
         misses(point(3350, 3100), point(3350, 3400))
       }
       "but not one that stops short of it" in misses(point(3000, 3250), point(3100, 3250))
+      "nor one that stops short of its corner" in misses(point(3000, 3000), point(3100, 3150))
       "nor a single point outside it" in misses(point(3100, 3250), point(3100, 3250))
     }
 
@@ -45,7 +46,9 @@ final class CameraTest extends AnyFreeSpec with Matchers {
 
     "pans to a route near the view's edge, keeping the zoom" in {
       // Inside the view, but within its 8% margin
-      Camera.follow(Vector(point(3203, 3250)), view, pxPerTile = 4, mapSize) shouldBe Move.Pan(3203.5, 3250.5)
+      List((3203, 3250), (3296, 3250), (3250, 3203), (3250, 3296)).foreach { (x, y) =>
+        withClue((x, y))(Camera.follow(Vector(point(x, y)), view, pxPerTile = 4, mapSize) shouldBe Move.Pan(x + 0.5, y + 0.5))
+      }
     }
 
     "pans to the middle of a route that fits" in {
@@ -57,6 +60,8 @@ final class CameraTest extends AnyFreeSpec with Matchers {
       Camera.fittingZoom(Area(0, 0, 100, 100), Size(400, 400), padding = 0) shouldBe 2
       // The padding leaves 360 px, 3.6 px per tile, so only zoom 1
       Camera.fittingZoom(Area(0, 0, 100, 100), Size(400, 400), padding = 20) shouldBe 1
+      Camera.fittingZoom(Area(0, 0, 100, 1), Size(420, 400), padding = 20) shouldBe 1
+      Camera.fittingZoom(Area(0, 0, 1, 100), Size(400, 420), padding = 20) shouldBe 1
       // The narrower side decides
       Camera.fittingZoom(Area(0, 0, 100, 25), Size(400, 200), padding = 0) shouldBe 2
       // A large area needs a zoom out past the tiles' own size
@@ -67,6 +72,8 @@ final class CameraTest extends AnyFreeSpec with Matchers {
       // 81 tiles is 324 px, more than 80% of the map
       Camera.follow(Vector(point(3400, 3400), point(3480, 3400)), view, pxPerTile = 4, mapSize) shouldBe
         Move.Fit(Area(3400, 3400, 3481, 3401))
+      Camera.follow(Vector(point(3400, 3400), point(3400, 3480)), view, pxPerTile = 4, mapSize) shouldBe
+        Move.Fit(Area(3400, 3400, 3401, 3481))
     }
   }
 

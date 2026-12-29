@@ -19,6 +19,7 @@ final class MapSettingsTest extends AnyFreeSpec with Matchers {
 
       "keeps each value within its range" in {
         MapSettings.parse("-3,1000,100000") shouldBe Some(MapSettings(behind = 0, ahead = 999, longHop = 2048))
+        MapSettings.parse("0,0,1") shouldBe Some(MapSettings(behind = 0, ahead = 0, longHop = 16))
       }
 
       "reads nothing from anything else" in {

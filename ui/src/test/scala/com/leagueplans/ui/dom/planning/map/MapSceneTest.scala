@@ -55,6 +55,14 @@ final class MapSceneTest extends AnyFreeSpec with Matchers {
         scene(plan, pxPerTile = 0.125).places.map(_.members) shouldBe Vector(Vector(0, 1))
       }
 
+      "merge with the nearest step whichever way it is, and not with one further off" in {
+        // 6 tiles apart is 24 px, within the 26 px radius, and in the next cell of the grid
+        val middle = at("middle", 3200, 3200)
+        List((3206, 3200), (3194, 3200), (3200, 3206), (3200, 3194)).foreach { (x, y) =>
+          withClue((x, y))(scene(forest(List(middle, at("other", x, y)))).places.size shouldBe 1)
+        }
+      }
+
       "are earlier, focused or later than the focused step" in {
         val (a, b, c) = (at("a", 0), at("b", 1), at("c", 2))
         scene(forest(List(a, b, c)), focus = Some(b)).places.map(_.phase) shouldBe
@@ -232,7 +240,7 @@ final class MapSceneTest extends AnyFreeSpec with Matchers {
 
       "is nowhere when the focus has a location, or nothing before it does" in {
         val (a, b, c) = (unlocated("a"), at("b", 0), at("c", 1))
-        scene(forest(List(a, b, c)), focus = Some(b)).since shouldBe None
+        scene(forest(List(a, b, c)), focus = Some(c)).since shouldBe None
         scene(forest(List(a, b, c)), focus = Some(a)).since shouldBe None
       }
     }
@@ -335,6 +343,13 @@ final class MapSceneTest extends AnyFreeSpec with Matchers {
 
       "are none when nothing is focused" in {
         scene(forest(List(at("a", 0), at("b", 1)))).upcoming shouldBe Set.empty
+      }
+    }
+
+    "isSurface" - {
+      "is everything south of the row that dungeons start at" in {
+        MapScene.isSurface(WorldPoint(3200, 4159, plane = 0)) shouldBe true
+        MapScene.isSurface(WorldPoint(3200, 4160, plane = 0)) shouldBe false
       }
     }
 

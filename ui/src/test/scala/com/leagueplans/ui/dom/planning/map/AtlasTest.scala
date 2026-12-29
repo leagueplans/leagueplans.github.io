@@ -1,6 +1,7 @@
 package com.leagueplans.ui.dom.planning.map
 
 import com.leagueplans.common.model.GameMap.{Link, Point}
+import com.leagueplans.common.model.{GameMap, GameMaps}
 import com.leagueplans.ui.dom.planning.map.Camera.Area
 import com.leagueplans.ui.dom.planning.map.TestAtlas.{atlas, cellar, surface}
 import com.leagueplans.ui.model.plan.WorldPoint
@@ -36,6 +37,11 @@ final class AtlasTest extends AnyFreeSpec with Matchers {
     "views are the surface, the rest by name, then elsewhere, or none without maps" in {
       atlas.views shouldBe List(surface, cellar, Atlas.elsewhere)
       Atlas.empty.views shouldBe List.empty
+
+      val named = List(5 -> "Zanaris", 6 -> "Abyss").map((id, name) =>
+        GameMap(id, name, surface = false, Point(id, 0, 0, 0), List.empty, List.empty)
+      )
+      Atlas(GameMaps(named ++ atlas.maps.maps, List.empty)).views shouldBe List(surface, 6, cellar, 5, Atlas.elsewhere)
     }
 
     "names elsewhere, and counts the surface's and elsewhere's floors as the world's" in {
