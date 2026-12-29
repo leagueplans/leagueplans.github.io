@@ -5,7 +5,7 @@ import com.leagueplans.common.model.ShopLine.{Cost, Offer, Pricing}
 import com.leagueplans.common.model.{AcceptedItems, InfoboxKey, Item, ItemData, ScrapedShop, Shop, ShopCurrency, ShopLine, ShopMode, ShopScrape}
 import com.leagueplans.scraper.dumper.shops.ItemMatcher.Infobox
 import com.leagueplans.scraper.wiki.model.StorelineRow.Stock
-import com.leagueplans.scraper.wiki.model.{MapPin, ResolvedTitle, ShopPage, StorelineRow}
+import com.leagueplans.scraper.wiki.model.{MapPin, ResolvedTitle, ShopPage, ShopTrade, StorelineRow}
 import org.scalatest.Assertion
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should.Matchers
@@ -81,7 +81,8 @@ final class ShopAssemblerTest extends AnyFreeSpec with Matchers {
       pageIDs = Map("General Store" -> 10),
       pages = Map("General Store" -> ShopPage(Some("General store"), Vector(pin(3214, 3246)))),
       gardeners = Set.empty,
-      equipment = Map.empty
+      equipment = Map.empty,
+      trades = Map.empty
     )
 
   private def pin(x: Int, y: Int, mapID: Option[Int] = None, shopVersion: Option[String] = None): ShopPage.Pin =
@@ -188,6 +189,32 @@ final class ShopAssemblerTest extends AnyFreeSpec with Matchers {
         onlyLine(single, single.copy(displayName = "2 × Knife", price = Some(10))).pricing shouldBe
           fixed(1 -> List(Cost(coins, 7)), 2 -> List(Cost(coins, 10)))
       }
+    }
+
+    "trades from the wiki's recipes" - {
+      val sold = knife.copy(currency = "Bark", price = Some(50), stock = Stock.Unlimited)
+      val trade = ShopTrade(List("General Store"), "Knife", Some(1), List("Bark" -> Some(50), "Rod" -> Some(3)))
+
+      def test(row: StorelineRow, trades: ShopTrade*)(price: List[Cost], omittedTrades: Int): Assertion = {
+        val shop = assembleWith(details.copy(trades = Map("General Store" -> trades.toList)), row).shops.head
+        shop.lines.map(_.pricing) shouldBe Vector(fixed(1 -> price))
+        shop.omittedTrades shouldBe omittedTrades
+      }
+
+      val bark = ShopCurrency.OfItem(Item.ID(5))
+      val rod = ShopCurrency.OfItem(Item.ID(6))
+
+      "give the whole price, if the shop's is part of it" in
+        test(sold, trade)(List(Cost(bark, 50), Cost(rod, 3)), omittedTrades = 0)
+
+      "are left out and counted if they're another way to get the item" in
+        test(sold, trade.copy(materials = List("Bark" -> Some(49), "Rod" -> Some(3))))(List(Cost(bark, 50)), 1)
+
+      "are left out and counted if they make something else, or another amount" in
+        test(sold, trade.copy(item = "Coins"), trade.copy(quantity = Some(3)))(List(Cost(bark, 50)), 2)
+
+      "aren't counted if they're the price that the shop already gives" in
+        test(sold, trade.copy(materials = List("Bark" -> Some(50))))(List(Cost(bark, 50)), 0)
     }
 
     "takes a price without a stock number as unlimited, and reports it" in {

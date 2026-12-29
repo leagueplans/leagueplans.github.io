@@ -5,7 +5,7 @@ import com.leagueplans.common.model.ShopLine.{Cost, Offer, Pricing}
 import com.leagueplans.common.model.ShopScrape.Finding
 import com.leagueplans.common.model.{ScrapedShop, Shop, ShopCurrency, ShopLine, ShopMode, ShopPricing, ShopScrape}
 import com.leagueplans.scraper.wiki.decoder.shops.PlaceNameDecoder
-import com.leagueplans.scraper.wiki.model.{ShopPage, StorelineRow}
+import com.leagueplans.scraper.wiki.model.{ShopPage, ShopTrade, StorelineRow}
 import com.leagueplans.scraper.wiki.model.StorelineRow.Stock
 
 import scala.collection.mutable
@@ -27,12 +27,14 @@ object ShopAssembler {
     *
     * @param gardeners the pages of the gardeners who look after crops
     * @param equipment what can be worn, by the [[ItemMatcher.Infobox.fullName]] of its infobox
+    * @param trades what can be made at each shop, some of which is how the shop sells it
     */
   final case class Details(
     pageIDs: Map[String, Int],
     pages: Map[String, ShopPage],
     gardeners: Set[String],
-    equipment: Map[String, ShopKinds.Equipment]
+    equipment: Map[String, ShopKinds.Equipment],
+    trades: Map[String, List[ShopTrade]]
   )
 
   def assemble(rows: List[StorelineRow], details: Details, items: ItemMatcher): ShopScrape =
@@ -124,6 +126,7 @@ private final class ShopAssembler(details: ShopAssembler.Details, items: ItemMat
           note("Labelled tables that were joined to the shop's main one", s"$page: $label (${lines.size} items)")
         ))
 
+        val omittedTrades = tradesAt(page).count(trade => !rows.exists(isPrice(trade, _)))
         val mainRows = main ++ joined.flatMap(_._2) ++ forModes.flatMap(_._2)
         ((None, mainRows, allMainLines) :: separate)
           .filter((_, _, lines) => lines.nonEmpty)
@@ -134,7 +137,7 @@ private final class ShopAssembler(details: ShopAssembler.Details, items: ItemMat
               label,
               kinds(page, rows),
               locations(page, rows),
-              omittedTrades = 0,
+              omittedTrades,
               lines.sortBy(line => (line.item: Int, line.modes.map(_.wikiLabel).toList.sorted.mkString))
             )
           )
@@ -231,7 +234,7 @@ private final class ShopAssembler(details: ShopAssembler.Details, items: ItemMat
         val found = items.find(row.item)
         if (found.isEmpty)
           note("Things for sale that aren't one of our items, which were left out", s"${row.displayName} (${row.page})")
-        found.map(row -> _)
+        found.filterNot(_ => ShopTrades.isMadeFromAnother(row.item)).map(row -> _)
       }
 
     matched
@@ -294,7 +297,37 @@ private final class ShopAssembler(details: ShopAssembler.Details, items: ItemMat
     Pricing.Fixed(NonEmptyList.fromListUnsafe(offers.distinct))
   }
 
+  private def tradesAt(page: String): List[ShopTrade] =
+    details.trades.getOrElse(page, List.empty)
+
+  /** Whether a trade is how the shop sells something, rather than another way to get it. The shop's
+    * table only has one part of a price that's in several items, which is how to tell. */
+  private def isPrice(trade: ShopTrade, row: StorelineRow): Boolean =
+    !ShopTrades.isMadeFromAnother(row.item) &&
+      trade.quantity.contains(bundleSize(row.displayName)) &&
+      trade.materials.exists((name, quantity) => name.equalsIgnoreCase(row.currency) && quantity == row.price) &&
+      items.find(trade.item).map(_.item) == items.find(row.item).map(_.item)
+
   private def price(row: StorelineRow): List[Cost] =
+    tradesAt(row.page).filter(_.materials.sizeIs > 1).find(isPrice(_, row)) match {
+      case Some(trade) =>
+        note(
+          "Prices in several items. Check that none of them becomes what's bought, and if one does, add it to ShopTrades.",
+          s"${row.displayName} (${row.page}): ${trade.materials.map((name, quantity) => s"${quantity.getOrElse("?")} $name").mkString(", ")}"
+        )
+        trade.materials.flatMap((name, quantity) =>
+          items.find(name).zip(quantity) match {
+            case Some((found, quantity)) => Some(Cost(ShopCurrency.OfItem(found.item), quantity))
+            case None =>
+              note("Parts of a price that couldn't be read, which were left out of it", s"$name for ${row.displayName} (${row.page})")
+              None
+          }
+        )
+
+      case None => singlePrice(row)
+    }
+
+  private def singlePrice(row: StorelineRow): List[Cost] =
     row.price.filter(_ > 0 && !row.currency.equalsIgnoreCase(free)).toList.map(Cost(currency(row), _))
 
   private def currency(row: StorelineRow): ShopCurrency =
