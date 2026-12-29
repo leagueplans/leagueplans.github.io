@@ -205,7 +205,6 @@
   background-color: var(--navy-line);
   color: var(--text-bright);
   opacity: 1;
-  outline: none;
 }
 
 .remove svg {
