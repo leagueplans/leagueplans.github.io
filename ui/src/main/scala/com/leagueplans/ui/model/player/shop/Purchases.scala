@@ -55,6 +55,14 @@ final case class Purchases(shops: Shops, refresh: ShopRefresh, mode: Option[Shop
         .toRight(if (lines.isEmpty) Unavailable.NotSold(shop) else Unavailable.OtherModes(shop))
     }
 
+  /** What a shop sells in the plan's game mode, in the shop's order. An item is only in it once, on the
+    * terms that [[terms]] gives. */
+  def stock(shop: Shop): Vector[ShopLine] = {
+    val inMode = shop.lines.filter(_.modes.exists(modes.contains))
+    val replaced = inMode.map(_.item).toSet
+    shop.lines.filter(line => line.modes.exists(modes.contains) || (line.modes.isEmpty && !replaced(line.item)))
+  }
+
   /** The price of a purchase, and how it splits up, or None if the shop doesn't sell the item */
   def quote(buy: BuyFromShop): Option[ShopPricing.Quote] =
     terms(buy.shop, buy.item).toOption.map(
