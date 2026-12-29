@@ -99,7 +99,7 @@ object StepElement {
         toFocusListeners(stepID, header, isFocused, focusOnCreation, focusController),
         substepFocused --> (_ => animationController.open()),
         // A new step being typed in among the substeps must be visible
-        newStepDraft.position.changes.filter(_.exists(_.parent.contains(stepID))) --> (_ => animationController.open()),
+        newStepDraft.shownIn.filter(_.contains(stepID)) --> (_ => animationController.open()),
         animationController.statusSignal.changes.collect {
           case InvertibleAnimationController.Status.Open => false
           case InvertibleAnimationController.Status.Closed => true
