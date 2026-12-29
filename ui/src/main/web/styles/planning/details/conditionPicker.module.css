@@ -22,6 +22,10 @@
   font-size: 0.78rem;
 }
 
+.search::placeholder {
+  color: var(--text-dim);
+}
+
 .search:focus {
   outline: none;
 }

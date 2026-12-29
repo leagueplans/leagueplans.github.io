@@ -20,6 +20,10 @@
   border-color: var(--navy-line);
 }
 
+.description::placeholder {
+  color: var(--text-dim);
+}
+
 .description:focus {
   border-color: var(--navy-accent);
   background-color: var(--navy-well);
