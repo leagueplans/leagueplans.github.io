@@ -61,6 +61,30 @@ final class StorageClientTest extends AnyFreeSpec with Matchers {
   }
 
   "StorageClient" - {
+    "says when plans are being created or deleted, and only then" in test { (client, coordinator) =>
+      val owner = new ManualOwner
+      val isChanging = client.isChangingPlans.observe(using owner)
+      client.refreshPlans()
+      client.fetch(planID, includeDamaged = false)
+      isChanging.now() shouldBe false
+
+      client.create(PlanMetadata("Plan"), plan)
+      client.delete(planID)
+      isChanging.now() shouldBe true
+      coordinator.sent.toList.foreach {
+        case ToCoordinator.Create(id, _, _) => coordinator.reply(ToClient.CreateSucceeded(id, planID))
+        case _ => ()
+      }
+      isChanging.now() shouldBe true
+      coordinator.sent.toList.foreach {
+        case ToCoordinator.Delete(id, _) =>
+          coordinator.reply(ToClient.DeleteFailed(id, planID, DeletionError.PlanOpenInAnotherWindow))
+        case _ => ()
+      }
+      isChanging.now() shouldBe false
+      owner.killSubscriptions()
+    }
+
     "records each failure in the page's console, with what was being done, the plan, and the detail" in test { (client, coordinator) =>
       val error = FileSystemError.Damaged("settings.bin: No data")
       client.delete(planID)
