@@ -108,7 +108,9 @@
   width: 100%;
   box-sizing: border-box;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-columns: auto;
+  grid-auto-flow: column;
   align-items: center;
   column-gap: 6px;
   padding: 7px 8px;
@@ -139,7 +141,7 @@
   line-height: 1.45;
 }
 
-.download {
+.iconButton {
   display: grid;
   place-items: center;
   width: 26px;
@@ -152,12 +154,12 @@
   color: var(--text-dim);
 }
 
-.download:hover, .download:focus-visible {
+.iconButton:hover, .iconButton:focus-visible {
   border-color: var(--navy-border);
   color: var(--text-bright);
 }
 
-.download svg {
+.iconButton svg {
   width: 12px;
   height: 12px;
 }

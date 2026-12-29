@@ -11,7 +11,8 @@ import com.raquo.airstream.core.EventStream
 import com.raquo.airstream.ownership.ManualOwner
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should.Matchers
-import org.scalatest.{EitherValues, OptionValues}
+import org.scalatest.Inspectors.forAll
+import org.scalatest.{Assertion, EitherValues, OptionValues}
 
 import scala.scalajs.js.Date
 import scala.util.Using
@@ -125,6 +126,30 @@ final class PlansDirectoryTest extends AnyFreeSpec with Matchers with EitherValu
         val saved = Saved()
         run(saved.directory.delete(saved.id)).value
         run(saved.root.listSubDirectories()).value shouldBe empty
+      }
+
+      "leaves nothing behind when the plan is too damaged to open" - {
+        def test(damage: Saved => Unit): Assertion = {
+          val saved = Saved()
+          damage(saved)
+          run(saved.directory.delete(saved.id)).value
+          run(saved.root.listSubDirectories()).value shouldBe empty
+        }
+
+        "as each of its files is missing in turn" in
+          forAll(run(Saved().files.listFiles()).value)(file => test(saved => run(saved.files.removeFile(file)).value))
+
+        "as its steps are missing" in test(saved => run(saved.files.removeDirectory("steps")).value)
+
+        "as each of its files can't be read in turn" in
+          forAll(run(Saved().files.listFiles()).value)(file =>
+            test(saved => run(saved.files.replaceFileContent(file, "nonsense")).value: Unit)
+          )
+
+        "as its folder is empty" in test { saved =>
+          run(saved.root.removeDirectory(saved.id)).value
+          run(saved.root.acquireSubDirectory(saved.id)).value: Unit
+        }
       }
     }
   }

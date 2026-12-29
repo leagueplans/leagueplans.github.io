@@ -78,7 +78,7 @@ object PlanningPageBootstrap {
       manager,
       openPlan,
       planStorage,
-      PlanSwitcher(manager, current, popover, tooltip, onNewPlan, onImport),
+      PlanSwitcher(manager, current, popover, modal, tooltip, onNewPlan, onImport),
       locked,
       LoadingStatus(manager.state, Val(LoadingStatus.GameData.Loaded)),
       settings.signal,

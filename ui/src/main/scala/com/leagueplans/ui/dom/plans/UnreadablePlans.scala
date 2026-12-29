@@ -1,14 +1,14 @@
 package com.leagueplans.ui.dom.plans
 
-import com.leagueplans.ui.dom.plans.actions.DownloadButton
+import com.leagueplans.ui.dom.plans.actions.{DeleteButton, DownloadButton}
 import com.leagueplans.ui.model.HelpContact
 import com.leagueplans.ui.storage.model.PlanID
-import com.leagueplans.uicommon.dom.Tooltip
+import com.leagueplans.uicommon.dom.{Modal, Tooltip}
 import com.raquo.laminar.api.{L, textToTextNode}
 
 /** Plans whose details couldn't be read, such as ones saved by a newer version of the site. They
   * can't be opened, but their files can be downloaded, to share when asking for help. Lists of plans
-  * show them apart from the plans that can be opened, each with a download button.
+  * show them apart from the plans that can be opened, each with buttons to download and delete it.
   */
 object UnreadablePlans {
   val note: String =
@@ -26,6 +26,9 @@ object UnreadablePlans {
 
   def downloadButton(manager: PlanManager, id: PlanID, tooltip: Tooltip): L.Button =
     DownloadButton.icon(id, () => s"Unreadable plan ${shortID(id)}", manager.storage, manager.toasts, tooltip)
+
+  def deleteButton(manager: PlanManager, id: PlanID, modal: Modal, tooltip: Tooltip): L.Button =
+    DeleteButton.unreadableIcon(id, manager, modal, tooltip)
 
   private def shortID(id: PlanID): String =
     id.take(8)

@@ -145,13 +145,13 @@ object Bootstrap {
         )
 
       case (PageKey.Picker(notice), _, _) =>
-        PlanPicker(manager, notice, tooltipController, onNewPlan, onImport)
+        PlanPicker(manager, notice, modal, tooltipController, onNewPlan, onImport)
 
       case (PageKey.Welcome, _, _) =>
         WelcomePage(manager, cache, tooltipController, contextMenu, onStart)
 
       case (_, _, signal) =>
-        LoadingPage(manager, signal.map { case (_, (state, _)) => state }, gameData, popover, tooltipController, onNewPlan, onImport)
+        LoadingPage(manager, signal.map { case (_, (state, _)) => state }, gameData, popover, modal, tooltipController, onNewPlan, onImport)
     }
   }
 

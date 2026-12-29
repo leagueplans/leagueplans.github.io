@@ -2,7 +2,7 @@ package com.leagueplans.ui.dom.plans
 
 import com.leagueplans.ui.dom.plans.PlanManager.State
 import com.leagueplans.ui.storage.model.{PlanID, PlanMetadata}
-import com.leagueplans.uicommon.dom.{Button, Popover, Tooltip}
+import com.leagueplans.uicommon.dom.{Button, Modal, Popover, Tooltip}
 import com.leagueplans.uicommon.utils.laminar.EventProcessorOps.{handled, handledWith}
 import com.raquo.airstream.core.{Observer, Signal}
 import com.raquo.laminar.api.{L, enrichSource, seqToModifier, textToTextNode}
@@ -31,6 +31,7 @@ object PlanSwitcher {
     manager: PlanManager,
     current: Signal[Option[(PlanID, String)]],
     popover: Popover,
+    modal: Modal,
     tooltip: Tooltip,
     onNewPlan: () => Unit,
     onImport: () => Unit
@@ -41,7 +42,7 @@ object PlanSwitcher {
       manager.refreshPlans()
       popover.open(
         anchor,
-        toPanel(manager, current, popover, tooltip, onNewPlan, onImport),
+        toPanel(manager, current, popover, modal, tooltip, onNewPlan, onImport),
         below = true,
         alignStart = true,
         immediately = immediately
@@ -128,7 +129,7 @@ object PlanSwitcher {
     val row: String = js.native
     val rowText: String = js.native
     val note: String = js.native
-    val download: String = js.native
+    val iconButton: String = js.native
     val footer: String = js.native
     val footerButton: String = js.native
   }
@@ -151,6 +152,7 @@ object PlanSwitcher {
     manager: PlanManager,
     current: Signal[Option[(PlanID, String)]],
     popover: Popover,
+    modal: Modal,
     tooltip: Tooltip,
     onNewPlan: () => Unit,
     onImport: () => Unit
@@ -202,7 +204,8 @@ object PlanSwitcher {
               L.div(
                 L.cls(Styles.row),
                 UnreadablePlans.describe(id, rowClasses),
-                UnreadablePlans.downloadButton(manager, id, tooltip).amend(L.cls(Styles.download))
+                UnreadablePlans.downloadButton(manager, id, tooltip).amend(L.cls(Styles.iconButton)),
+                UnreadablePlans.deleteButton(manager, id, modal, tooltip).amend(L.cls(Styles.iconButton))
               )
             )
         )

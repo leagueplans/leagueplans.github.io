@@ -91,7 +91,7 @@
   background-color: var(--navy-panel);
 }
 
-/* A plan's row, with its download button beside it */
+/* A plan's row, with its download and delete buttons beside it */
 .entry {
   flex: none;
   display: flex;
@@ -129,13 +129,13 @@
   outline-offset: -3px;
 }
 
-.download {
+.iconButton {
   flex: none;
   display: grid;
   place-items: center;
   width: 30px;
   height: 30px;
-  margin-right: 10px;
+  margin-right: 6px;
   padding: 0;
 
   border: 1px solid var(--navy-border);
@@ -144,12 +144,16 @@
   color: var(--text-muted);
 }
 
-.download:hover, .download:focus-visible {
+.iconButton:last-child {
+  margin-right: 10px;
+}
+
+.iconButton:hover, .iconButton:focus-visible {
   background-color: var(--navy-bar-hover);
   color: var(--text-bright);
 }
 
-.download svg {
+.iconButton svg {
   width: 13px;
   height: 13px;
 }
