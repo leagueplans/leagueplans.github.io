@@ -1,6 +1,7 @@
 package com.leagueplans.ui.dom.planning.details
 
 import com.leagueplans.ui.dom.planning.details.RowAmounts.Tone
+import com.leagueplans.ui.dom.planning.details.RowKeys.Keyed
 import com.leagueplans.uicommon.dom.{ArrowText, Button, DragSortableList, InlineEdit, Tooltip}
 import com.leagueplans.uicommon.facades.floatingui.Placement
 import com.leagueplans.uicommon.facades.fontawesome.freesolid.FreeSolid
@@ -49,24 +50,28 @@ object RowList {
     emptyText: String,
     tooltip: Tooltip
   ): L.Div = {
-    // Equal values get separate rows, told apart by how many equal values come before them
-    val keyed = items.map(numberOccurrences)
-    given HasID.Aux[(T, Int), (T, Int)] = HasID.identity
+    val rowKeys = RowKeys[T]()
+    val keyed = items.map(rowKeys.of)
+    given HasID.Aux[Keyed[T], Int] = HasID(_.key)
+    val onEdit = Observer[(Int, T)] { (index, value) =>
+      rowKeys.willReplace(index, value)
+      onReplace.onNext((index, value))
+    }
 
     L.div(
       L.cls(Styles.container),
-      DragSortableList[(T, Int)](
+      DragSortableList[Keyed[T]](
         id = s"step-details-$kind",
         keyed,
-        onReorder.contramap(_.map(_._1)),
+        onReorder.contramap(_.map(_.value)),
         (key, _, keyedValue, dragIcon) => {
-          val index = keyed.map(_.indexOf(key)).distinct
+          val index = keyed.map(_.indexWhere(_.key == key)).distinct
           toRow(
-            kind, keyedValue.map(_._1), index, dragIcon, content, amount, withAmount, errors, showMet,
-            selection, editRequests, onReplace, onDelete, tooltip
+            kind, keyedValue.map(_.value), index, dragIcon, content, amount, withAmount, errors, showMet,
+            selection, editRequests, onEdit, onDelete, tooltip
           )
         },
-        onDragStarted.contramap((event, keyedValue, index) => (event, keyedValue._1, index))
+        onDragStarted.contramap((event, keyedValue, index) => (event, keyedValue.value, index))
       ).amend(L.cls(Styles.rows)),
       L.child.maybe <-- items.map(_.isEmpty).distinct.map(isEmpty =>
         Option.when(isEmpty)(L.p(L.cls(Styles.empty), emptyText))
@@ -74,36 +79,20 @@ object RowList {
     )
   }
 
-  private def numberOccurrences[T](items: List[T]): List[(T, Int)] =
-    items.foldLeft((List.empty[(T, Int)], Map.empty[T, Int])) { case ((acc, seen), item) =>
-      val n = seen.getOrElse(item, 0)
-      (acc :+ (item, n), seen + (item -> (n + 1)))
-    }._1
+  /** What a row says under its title */
+  private enum Line[T] {
+    /** What the amount being typed comes to, or why it can't be saved */
+    case Typed(result: Either[String, String])
+    case Plain(detail: String)
+    case Editable(detail: RowContent.EditableDetail[T])
 
-  /** Holds back changes to a row's content, such as from the player's state being worked out again, so
-    * that what's being typed in it isn't replaced. A change to the value itself still goes through, as
-    * saving an edit of the old one would undo it. */
-  private[details] def heldWhile[T, C](isHeld: Signal[Boolean], value: Signal[T], content: Signal[C]): Signal[C] =
-    Signal.combine(isHeld, value, content)
-      .scanLeft { case (_, value, content) => (value, content) } { case ((shownFor, shown), (isHeld, value, content)) =>
-        if (isHeld && value == shownFor) (shownFor, shown) else (value, content)
+    /** The line is only drawn again when this changes */
+    def key: Any =
+      this match {
+        case Editable(detail) => detail.key
+        case line => line
       }
-      .map(_._2)
-      .distinct
-
-  /** The content to draw a row's detail from. It only changes when the detail would read differently, as
-    * drawing it again replaces its buttons, and a click on one that's just been replaced does nothing.
-    *
-    * @param isEdited whether something's being typed in the detail
-    */
-  private[details] def detailContent[T](
-    isEdited: Signal[Boolean],
-    value: Signal[T],
-    content: Signal[RowContent[T]]
-  ): Signal[RowContent[T]] =
-    heldWhile(isEdited, value, Signal.combine(value, content))
-      .distinctByFn { case ((oldValue, old), (newValue, current)) => oldValue == newValue && old.detail == current.detail }
-      .map(_._2)
+  }
 
   private def toRow[T](
     kind: RowSelection.Kind,
@@ -133,7 +122,10 @@ object RowList {
     // The same for an edit in the detail, which shows under it, so as not to replace the edit
     val detailStatus = Var(Option.empty[Either[String, T]])
 
-    val shownDetail = detailContent(detailStatus.signal.map(_.nonEmpty), value, rowContent)
+    val line = Signal.combine(editStatus, rowContent).map[Line[T]] {
+      case (Some(result), _) => Line.Typed(result.map(edited => amount(edited).fold("")(_.label)))
+      case (None, content) => content.editableDetail.fold(Line.Plain(content.detail))(Line.Editable(_))
+    }
 
     List(
       L.cls(Styles.row),
@@ -176,17 +168,16 @@ object RowList {
             L.child.maybe <-- rowErrors.map(e => Option.when(e.isEmpty)(L.span(L.cls(Styles.met), "✓ met")))
           )
         ),
-        L.child <-- Signal.combine(editStatus, shownDetail).map {
-          case (Some(Right(edited)), _) =>
-            val label = amount(edited).map(_.label).getOrElse("")
+        L.child <-- line.splitOne(_.key) {
+          case (_, Line.Typed(Right(label)), _) =>
             L.div(L.cls(Styles.detail, Styles.valid), s"✓ $label · Enter to save, Esc to cancel")
-          case (Some(Left(error)), _) =>
+          case (_, Line.Typed(Left(error)), _) =>
             L.div(L.cls(Styles.detail, Styles.invalid), error)
-          case (None, content) =>
-            L.div(
-              L.cls(Styles.detail),
-              content.editableDetail.fold[L.Modifier[L.Div]](ArrowText(content.detail))(_(commits.writer, detailStatus.writer))
-            )
+          case (_, Line.Plain(detail), _) =>
+            L.div(L.cls(Styles.detail), ArrowText(detail))
+          case (_, Line.Editable(detail), line) =>
+            val around = line.map { case Line.Editable(latest) => latest.around; case _ => detail.around }.distinct
+            L.div(L.cls(Styles.detail), detail.draw(value, around, commits.writer, detailStatus.writer))
         },
         L.child.maybe <-- detailStatus.signal.map(_.map {
           case Right(_) => L.div(L.cls(Styles.detail, Styles.valid), "✓ Enter to save, Esc to cancel")

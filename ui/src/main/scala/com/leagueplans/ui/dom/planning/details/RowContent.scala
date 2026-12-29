@@ -9,7 +9,7 @@ import com.leagueplans.ui.model.player.{Cache, Player, UnknownTask}
 import com.leagueplans.ui.model.player.item.{BankSpace, Depository, EquipPlan, ItemEffects, ItemRoute, ItemStack}
 import com.leagueplans.uicommon.dom.ContextMenu
 import com.leagueplans.uicommon.utils.scala.IntOps.withCommas
-import com.raquo.airstream.core.Observer
+import com.raquo.airstream.core.{Observer, Signal}
 import com.raquo.laminar.api.{L, textToTextNode}
 
 import scala.scalajs.js
@@ -18,18 +18,29 @@ import scala.scalajs.js.annotation.JSImport
 /** What an effect or requirement row shows, apart from its amount
   *
   * @param icon creates the row's icon
-  * @param editableDetail shown in place of the detail, for rows that can be changed from it.
-  *                       It's given where to send the changed value, and where to say what an
-  *                       edit's text comes to while it's typed, for edits that take text.
+  * @param editableDetail shown in place of the detail, for rows that can be changed from it
   */
-final case class RowContent[+T](
+final case class RowContent[T](
   icon: () => L.Node,
   title: String,
   detail: String,
-  editableDetail: Option[(Observer[T], Observer[Option[Either[String, T]]]) => L.Node] = None
+  editableDetail: Option[RowContent.EditableDetail[T]] = None
 )
 
 object RowContent {
+  /** @param key the detail is only drawn again when this changes. Drawing it again replaces its
+    *            buttons, and a click on one that's just been replaced does nothing.
+    * @param around the text before and after what can be edited
+    * @param draw given what `key` leaves out, to follow as it changes: the row's value, and the text
+    *             around it. Then where to send the changed value, and where to say what an edit's text
+    *             comes to while it's typed, for edits that take text.
+    */
+  final case class EditableDetail[T](
+    key: Any,
+    around: (before: String, after: String),
+    draw: (Signal[T], Signal[(before: String, after: String)], Observer[T], Observer[Option[Either[String, T]]]) => L.Node
+  )
+
   /** @param multiplierOf a skill's exp multiplier for a player
     * @param playerAt the player the effect applies to in the step, for the rows that show what an
     *                 effect comes to there: the exp after the multiplier, how many items Max is,
@@ -56,10 +67,10 @@ object RowContent {
           () => skillIcon(skill),
           s"Gain $skill xp",
           s"${actions.withCommas} × ${RowAmounts.formatXp(expEach)} each$gained",
-          editableDetail = Some((onChange, onStatus) => ExpDetail(gain, gained, onChange, onStatus))
+          editableDetail = Some(ExpDetail.editable(gain, gained))
         )
 
-      case gain @ Effect.GainExpToTarget(skill, target, expEach) =>
+      case Effect.GainExpToTarget(skill, target, expEach) =>
         // Worked out where the effect applies, as Max is for items
         val here = playerAt.map { player =>
           val multiplier = multiplierOf(skill, player)
@@ -78,7 +89,7 @@ object RowContent {
               () => skillIcon(skill),
               s"Gain $skill xp",
               s"$actions × ${RowAmounts.formatXp(each)} each$gained",
-              editableDetail = Some((onChange, onStatus) => ExpDetail.toTarget(gain, each, actions, gained, onChange, onStatus))
+              editableDetail = Some(ExpDetail.editableToTarget(skill, actions, gained))
             )
           // The least xp that reaches the target, so the detail says where the skill starts from
           case None =>
@@ -111,7 +122,12 @@ object RowContent {
           itemIcon(item, iconCount(quantity, countHere(move)), noted, cache),
           s"${moveVerb(source, target)} ${itemTitle(item, noted, cache)}",
           s"${ItemRoute.of(move).label}$unequips",
-          editableDetail = Some((onChange, _) => L.span(MoveLocations(move, cache.items(item), contextMenu, onChange), unequips))
+          editableDetail = Some(EditableDetail(
+            key = move,
+            around = ("", unequips),
+            draw = (_, around, onChange, _) =>
+              L.span(MoveLocations(move, cache.items(item), contextMenu, onChange), L.text <-- around.map(_.after))
+          ))
         )
 
       case Effect.DepositAll(source) =>
