@@ -25,6 +25,8 @@ object PlanLocalStorage {
     case CollapsedSteps extends Key("collapsed-steps")
     /** The section last open beside the plan */
     case SelectedSection extends Key("selected-section")
+    /** Whether the map's note about how to place steps has been dismissed */
+    case MapIntroDismissed extends Key("map-intro-dismissed")
 
     // The plan comes first, so that each plan's keys sort together
     private[local] def of(planID: PlanID): String =
