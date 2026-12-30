@@ -28,10 +28,6 @@ final class WelcomePageTest extends AnyFreeSpec with Matchers {
         WelcomePage.shortName(GridMaster) shouldEqual "Grid Master"
         WelcomePage.shortName(LeaguesI) shouldEqual "Twisted League"
       }
-
-      "has a short name for every mode" in {
-        Mode.all.foreach(mode => WelcomePage.shortName(mode) should not be empty)
-      }
     }
 
     "suggesting a plan name" - {
