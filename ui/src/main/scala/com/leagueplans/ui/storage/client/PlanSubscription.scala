@@ -4,7 +4,7 @@ import com.leagueplans.ui.model.plan.Plan
 import com.leagueplans.ui.model.status.StatusTracker.Status
 import com.leagueplans.ui.storage.client.PlanSubscription.Message
 import com.leagueplans.ui.storage.model.{LamportTimestamp, PlanID, Rename, StepUpdates}
-import com.leagueplans.ui.storage.model.errors.UpdateError
+import com.leagueplans.ui.storage.model.errors.{FileSystemError, UpdateError}
 import com.leagueplans.uicommon.utils.airstream.ObservableOps.withKillSwitch
 import com.raquo.airstream.core.{EventStream, Signal}
 import com.raquo.airstream.ownership.{ManualOwner, Subscription}
@@ -29,6 +29,11 @@ object PlanSubscription {
     val reason: String =
       "This plan has been opened in a tab running a different version of the site. " +
         "Reload this page to continue editing your plan."
+  }
+
+  /** A change to the plan didn't fit in the space that the browser has for the site */
+  case object OutOfSpace extends Status.Problem {
+    val reason: String = FileSystemError.OutOfSpace.message
   }
 }
 
@@ -119,7 +124,10 @@ final class PlanSubscription(
     ifRunning { _ =>
       unsubscribe()
       upstreamKillSwitch.kill()
-      Status.Failed(cause.message)
+      cause match {
+        case UpdateError.FileSystem(FileSystemError.OutOfSpace) => PlanSubscription.OutOfSpace
+        case _ => Status.Failed(cause.message)
+      }
     }
 
   private def ifRunning(f: Status.Idle.type | Status.Busy.type => Status): Unit =

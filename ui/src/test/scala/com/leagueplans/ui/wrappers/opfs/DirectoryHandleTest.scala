@@ -1,5 +1,6 @@
 package com.leagueplans.uicommon.wrappers.opfs
 
+import com.raquo.airstream.core.EventStream
 import com.raquo.airstream.ownership.ManualOwner
 import org.scalajs.macrotaskexecutor.MacrotaskExecutor
 import org.scalatest.freespec.AsyncFreeSpec
@@ -21,7 +22,37 @@ final class DirectoryHandleTest extends AsyncFreeSpec with Matchers {
     }
   }
 
+  /** What happens when the given operation, and nothing else, finds that there's no space left */
+  private def whenFull[T](operation: String)(
+    f: DirectoryHandle => EventStream[Either[FileSystemError, T]]
+  ): Future[Either[FileSystemError, T]] = {
+    val scope = FakeFileSystem().open((attempted, _) =>
+      if (attempted == operation) FakeFileSystem.Outcome.Fail("QuotaExceededError")
+      else FakeFileSystem.Outcome.Succeed
+    )
+    scope.navigator.storage.getDirectory().flatMap { root =>
+      val result = Promise[Either[FileSystemError, T]]()
+      f(DirectoryHandle(root)).foreach(result.success)(using new ManualOwner)
+      result.future
+    }
+  }
+
   "DirectoryHandle" - {
+    "says that there's no space left" - {
+      // A new file is made before it's written to, and either can be what doesn't fit
+      List("getFileHandle", "createWritable", "write", "close").foreach { operation =>
+        s"when saving a file fails at $operation" in {
+          whenFull(operation)(_.replaceFileContent("a.bin", "contents"))
+            .map(_ shouldEqual Left(FileSystemError.StorageQuotaExceeded))
+        }
+      }
+
+      "when a directory can't be made" in {
+        whenFull("getDirectoryHandle")(_.acquireSubDirectory("a").map(_.map(_ => ())))
+          .map(_ shouldEqual Left(FileSystemError.StorageQuotaExceeded))
+      }
+    }
+
     "listing files" - {
       "gives each file's name" in {
         listFiles("a.bin", "b.bin").map(_ shouldEqual Right(List("a.bin", "b.bin")))

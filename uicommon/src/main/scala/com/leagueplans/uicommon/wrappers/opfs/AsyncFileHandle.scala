@@ -36,7 +36,7 @@ final class AsyncFileHandle(fileName: String, underlying: FileSystemFileHandle)(
       .asObservable
       .recoverToTry
       .flatMapSwitch {
-        case Failure(ex) => EventStream.fromValue(Left(toWriteError(ex)), emitOnce = true)
+        case Failure(ex) => EventStream.fromValue(Left(toWriteError(fileName, ex)), emitOnce = true)
         case Success(stream) => write(stream, content)
       }
 
@@ -54,15 +54,8 @@ final class AsyncFileHandle(fileName: String, underlying: FileSystemFileHandle)(
         case Failure(ex) =>
           // Discards the swap file
           stream.abort()
-          Left(toWriteError(ex))
+          Left(toWriteError(fileName, ex))
       }
-
-  private def toWriteError(ex: Throwable): FileSystemError =
-    ex match {
-      case DOMException.QuotaExceeded(_) => StorageQuotaExceeded
-      case DOMException.NoModificationAllowed(_) => UnableToAcquireFileLock(fileName)
-      case _ => UnexpectedFileSystemError(ex)
-    }
 
   def rename(newName: String): EventStream[Either[FileSystemError, AsyncFileHandle]] =
     underlying

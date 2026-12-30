@@ -25,6 +25,8 @@ object PageBanner {
   enum Reason {
     /** Changes to the plan can't be saved */
     case LostConnection(cause: String)
+    /** Changes to the plan can't be saved until the player has freed up some space */
+    case OutOfSpace
     /** The plan is open in a tab with another version of the site, so it can't be changed here */
     case TakenOver
     /** The site has been updated since this tab was opened, and a file that it needs has gone */
@@ -37,6 +39,7 @@ object PageBanner {
   def reasonFor(storage: StatusTracker.Status, projectionFailure: Option[WorkerFailure]): Option[Reason] =
     storage match {
       case PlanSubscription.TakenOver => Some(Reason.TakenOver)
+      case PlanSubscription.OutOfSpace => Some(Reason.OutOfSpace)
       case problem: StatusTracker.Status.Problem => Some(Reason.LostConnection(problem.reason))
       case StatusTracker.Status.Idle | StatusTracker.Status.Busy =>
         projectionFailure.map {
@@ -49,14 +52,20 @@ object PageBanner {
   def apply(reason: Reason, plan: Signal[Plan]): L.Div =
     reason match {
       case Reason.LostConnection(cause) =>
-        apply(
-          Styles.error,
-          FreeSolid.faCircleExclamation,
+        notSaved(
           "This plan can't be saved",
           "Download it first to keep the changes you've made since, then reload the page and import the file.",
-          AsyncButton("Download this plan", () => download(plan)).amend(L.cls(Styles.mainAction)),
-          reloadButton(Styles.action)
-        )(details = Some(cause))
+          plan,
+          details = Some(cause)
+        )
+      // The space comes first, as the download needs some too
+      case Reason.OutOfSpace =>
+        notSaved(
+          "This plan can't be saved, as there isn't enough space left on your computer",
+          "Free up some space, then download this plan to keep the changes you've made since. After that, reload the page and import the file.",
+          plan,
+          details = None
+        )
       // Nothing has gone wrong in these, so they're styled as warnings rather than errors
       case Reason.TakenOver =>
         warning(
@@ -71,6 +80,16 @@ object PageBanner {
           "Changes to this plan are still saved. Check your connection, then reload the page."
         )
     }
+
+  private def notSaved(title: String, whatToDo: String, plan: Signal[Plan], details: Option[String]): L.Div =
+    apply(
+      Styles.error,
+      FreeSolid.faCircleExclamation,
+      title,
+      whatToDo,
+      AsyncButton("Download this plan", () => download(plan)).amend(L.cls(Styles.mainAction)),
+      reloadButton(Styles.action)
+    )(details)
 
   private def warning(title: String, whatToDo: String): L.Div =
     apply(Styles.warning, FreeSolid.faTriangleExclamation, title, whatToDo, reloadButton(Styles.mainAction))(details = None)

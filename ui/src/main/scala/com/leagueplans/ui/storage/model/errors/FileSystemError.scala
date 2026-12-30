@@ -19,7 +19,10 @@ enum FileSystemError(val plain: String, val detail: Option[String]) extends Stor
     Some(what)
   )
 
-  case OutOfSpace extends FileSystemError("Not enough space left in the file system", None)
+  case OutOfSpace extends FileSystemError(
+    "There isn't enough space left to save plans. Free up some space on your computer, then reload the page.",
+    None
+  )
 
   case Refused(cause: String) extends FileSystemError(
     "This browser isn't letting the planner save plans. If this is a private window, try a normal one.",

@@ -18,7 +18,8 @@ final class StorageErrorTest extends AnyFreeSpec with Matchers {
     }
 
     "shows only the plain words if there's no more to know" in {
-      FileSystemError.OutOfSpace.message shouldEqual "Not enough space left in the file system"
+      FileSystemError.OutOfSpace.message shouldEqual
+        "There isn't enough space left to save plans. Free up some space on your computer, then reload the page."
       UpdateError.OutOfSync.message shouldEqual "This page missed a change that was made to the plan in another tab."
     }
 
