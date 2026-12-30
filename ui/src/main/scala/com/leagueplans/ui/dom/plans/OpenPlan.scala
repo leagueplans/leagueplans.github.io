@@ -11,7 +11,7 @@ import com.raquo.airstream.state.StrictSignal
   * @param rename saves a new name for the plan, and shows it at once in this tab. Other tabs
   *               follow when they hear of it.
   * @param changeMode saves new settings for the plan, following the mode, and applies them at
-  *                   once in this tab. Unlike changes to the steps, this can't be undone.
+  *                   once in this tab
   */
 final case class OpenPlan(
   id: PlanID,

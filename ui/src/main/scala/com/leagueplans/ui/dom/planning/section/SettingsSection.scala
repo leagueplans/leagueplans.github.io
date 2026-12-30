@@ -4,12 +4,11 @@ import com.leagueplans.ui.dom.plans.actions.{DeleteButton, DownloadButton, Dupli
 import com.leagueplans.ui.dom.plans.{ModeSelect, PlanName}
 import com.leagueplans.ui.model.plan.Plan
 import com.leagueplans.ui.model.player.mode.{MainGame, Mode}
-import com.leagueplans.uicommon.dom.{Button, ToastHub}
+import com.leagueplans.uicommon.dom.Button
 import com.raquo.airstream.core.Observer
 import com.raquo.airstream.state.Var
 import com.raquo.laminar.api.{L, StringSeqValueMapper, enrichSource, eventPropToProcessor, textToTextNode}
 
-import scala.concurrent.duration.DurationInt
 import scala.scalajs.js
 import scala.scalajs.js.annotation.JSImport
 
@@ -89,11 +88,12 @@ object SettingsSection {
                 " progression features (e.g. league tasks). Changing the game mode does not change your" +
                 " step definitions."
             ),
-            // Changing back is as easy, so this doesn't ask first
+            // It can be undone, so this doesn't ask first
             L.onSubmit.preventDefault --> Observer[Any] { _ =>
               val mode = modeDraft.now()
-              plan.changeMode(mode)
-              ctx.toasts.publish(ToastHub.Type.Success, 5.seconds, s"“${plan.name.now()}” now uses ${mode.name}")
+              ctx.undoToasts.report(s"“${plan.name.now()}” now uses ${mode.name}", change = "the change of game mode")(
+                plan.changeMode(mode)
+              )
             }
           )
         ),

@@ -52,7 +52,13 @@ final class ForesterUndoIntegrationTest
   /** A history whose batches are persisted to a mock plan directory */
   private final class Harness(using owner: Owner) {
     val external: ListBuffer[List[Update[Step.ID, Step]]] = ListBuffer.empty
-    val history: PlanHistory = PlanHistory(initial, Observer(external += _))
+    val history: PlanHistory = PlanHistory(
+      Plan("test", initial, Armageddon.settings),
+      Observer {
+        case StepUpdates(updates) => external += updates
+        case other => fail(s"Not a change to the steps: $other")
+      }
+    )
     val forester: Forester[Step.ID, Step] = history.forester
     val outcomes: ListBuffer[(Outcome, Forest[Step.ID, Step])] = ListBuffer.empty
     private val directory = PlanDirectory(new MockDirectoryHandle)
@@ -85,6 +91,12 @@ final class ForesterUndoIntegrationTest
       eventualResult.value.value.steps
     }
   }
+
+  private def touchedNodes(change: PlanHistory.Change): Set[Step.ID] =
+    change match {
+      case PlanHistory.Change.Steps(change) => change.touched.nodes
+      case other => fail(s"Not a change to the steps: $other")
+    }
 
   private def withHarness(f: Harness => Assertion): Assertion =
     Using(new ManualOwner)(owner =>
@@ -191,7 +203,7 @@ final class ForesterUndoIntegrationTest
 
       harness.forester.update(stepD.id, _.deepCopy(duration = Duration.seconds(0)))
       harness.external shouldBe empty
-      harness.history.status.now().nextRedo.map(_.touched.nodes) shouldEqual Some(Set(stepC.id))
+      harness.history.status.now().nextRedo.map(touchedNodes) shouldEqual Some(Set(stepC.id))
     }
 
     "Injected batches aren't recorded" in withHarness { harness =>
@@ -202,13 +214,13 @@ final class ForesterUndoIntegrationTest
     "The history status shows the next entries" in withHarness { harness =>
       harness.forester.remove(stepC.id)
       val status = harness.history.status.now()
-      status.nextUndo.map(_.touched.nodes) shouldEqual Some(Set(stepC.id))
+      status.nextUndo.map(touchedNodes) shouldEqual Some(Set(stepC.id))
       status.nextRedo shouldBe None
 
       harness.history.undo()
       val afterUndo = harness.history.status.now()
       afterUndo.nextUndo shouldBe None
-      afterUndo.nextRedo.map(_.touched.nodes) shouldEqual Some(Set(stepC.id))
+      afterUndo.nextRedo.map(touchedNodes) shouldEqual Some(Set(stepC.id))
     }
 
     "Outcomes are observed alongside the updated forest" in withHarness { harness =>
