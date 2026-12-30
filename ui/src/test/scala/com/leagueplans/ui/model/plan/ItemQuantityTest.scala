@@ -14,6 +14,14 @@ final class ItemQuantityTest extends CodecSpec {
         ItemQuantity.parseCount(" 1,250 ") shouldBe Right(1250)
       }
 
+      "takes commas only where they mark thousands" in {
+        ItemQuantity.parseCount("1,000k") shouldBe Right(1000000)
+        ItemQuantity.parseCount("+1,250") shouldBe Right(1250)
+        List("17,5", "1,5k", "12,50", "0,500", "1.234,5").foreach(text =>
+          withClue(text)(ItemQuantity.parseCount(text) shouldBe Left(Problem.Comma))
+        )
+      }
+
       "reads the bank's k, m and b shortcuts, in either case" in {
         ItemQuantity.parseCount("10k") shouldBe Right(10000)
         ItemQuantity.parseCount("10K") shouldBe Right(10000)

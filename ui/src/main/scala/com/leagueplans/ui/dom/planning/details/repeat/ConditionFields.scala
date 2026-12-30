@@ -1,13 +1,13 @@
 package com.leagueplans.ui.dom.planning.details.repeat
 
 import com.leagueplans.common.model.Item
-import com.leagueplans.ui.dom.planning.details.DurationText
+import com.leagueplans.ui.dom.planning.details.{DurationText, RowAmounts}
 import com.leagueplans.ui.model.plan.StopCondition.{ItemCount, ItemForms, ItemLocation}
 import com.leagueplans.ui.model.plan.{ExpTarget, Repetitions, StopCondition}
 import com.leagueplans.ui.model.player.item.{Depository, UnknownItem}
 import com.leagueplans.ui.model.player.skill.{Exp, Level}
 import com.leagueplans.ui.projection.calculation.loops.StopConditions.Leaf
-import com.leagueplans.uicommon.utils.scala.IntOps.withCommas
+import com.leagueplans.uicommon.utils.scala.IntOps.{withCommas, withoutCommas}
 
 /** The number each kind of condition is typed with: a level or an amount of xp, an amount of an
   * item, a number of free slots, or a time. Text that can't be read says why, in the cards' wording.
@@ -31,24 +31,27 @@ object ConditionFields {
 
   /** The condition with the typed number in place of its own */
   def parse(leaf: Leaf, text: String): Either[String, Leaf] = {
-    val cleaned = text.trim.replace(",", "")
+    val cleaned = withoutCommas(text.trim)
+    val whole = cleaned.flatMap(_.toIntOption)
     leaf match {
       case leaf @ StopCondition.SkillReaches(_, _: ExpTarget.AtLevel, _) =>
-        cleaned.toIntOption.filter(n => n >= 1 && n <= 99)
+        whole.filter(n => n >= 1 && n <= 99)
           .map(n => asLeaf(leaf.copy(target = ExpTarget.AtLevel(Level(n)))))
           .toRight("Type a level from 1 to 99")
       case leaf @ StopCondition.SkillReaches(_, _: ExpTarget.AtExp, _) =>
-        cleaned.toDoubleOption.map(xp => math.round(xp * 10)).filter(tenths => tenths > 0 && tenths <= Exp.max.raw)
-          .map(tenths => asLeaf(leaf.copy(target = ExpTarget.AtExp(Exp.tenths(tenths.toInt)))))
-          .toRight(s"Type an amount of xp up to ${(Exp.max.raw / 10).withCommas}")
+        cleaned.toRight(RowAmounts.usePoint).flatMap(
+          _.toDoubleOption.map(xp => math.round(xp * 10)).filter(tenths => tenths > 0 && tenths <= Exp.max.raw)
+            .map(tenths => asLeaf(leaf.copy(target = ExpTarget.AtExp(Exp.tenths(tenths.toInt)))))
+            .toRight(s"Type an amount of xp up to ${(Exp.max.raw / 10).withCommas}")
+        )
       case leaf: StopCondition.ItemCount =>
-        cleaned.toIntOption.filter(_ >= 0).map(n => asLeaf(leaf.copy(quantity = n))).toRight("Type an amount from 0")
+        whole.filter(_ >= 0).map(n => asLeaf(leaf.copy(quantity = n))).toRight("Type an amount from 0")
       case leaf: StopCondition.FreeInventorySlots =>
-        cleaned.toIntOption.filter(n => n >= 0 && n <= Depository.Kind.Inventory.capacity)
+        whole.filter(n => n >= 0 && n <= Depository.Kind.Inventory.capacity)
           .map(n => asLeaf(leaf.copy(slots = n)))
           .toRight(s"Type a number of slots from 0 to ${Depository.Kind.Inventory.capacity}")
       case leaf: StopCondition.TimeElapsed =>
-        DurationText.parseUncapped(text) match {
+        DurationText.parseUncapped(cleaned.getOrElse(text)) match {
           case Right(duration) if duration.length > 0 => Right(asLeaf(leaf.copy(atLeast = duration)))
           case Right(_) => Left("Type a time such as 1h 30m or 90m")
           case Left(error) => Left(error)
@@ -58,10 +61,10 @@ object ConditionFields {
 
   /** A step's own limit on its repetitions. Blank is none. */
   def parseMax(text: String): Either[String, Option[Int]] =
-    text.trim.replace(",", "") match {
+    text.trim match {
       case "" => Right(None)
       case typed =>
-        typed.toIntOption.filter(n => n >= 1 && n <= Repetitions.cap).map(Some(_))
+        withoutCommas(typed).flatMap(_.toIntOption).filter(n => n >= 1 && n <= Repetitions.cap).map(Some(_))
           .toRight(s"Type a number of times from 1 to ${Repetitions.cap.withCommas}")
     }
 

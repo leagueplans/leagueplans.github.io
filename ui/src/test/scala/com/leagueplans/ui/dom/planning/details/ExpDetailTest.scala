@@ -15,6 +15,13 @@ final class ExpDetailTest extends AnyFreeSpec with Matchers {
       ExpDetail.withExpEach(gain, "30") shouldBe Right(Effect.GainExp(Skill.Fishing, 1, Exp(30)))
     }
 
+    "takes a comma only where it marks thousands" in {
+      ExpDetail.withActions(gain, "1,000") shouldBe Right(Effect.GainExp(Skill.Fishing, 1000, Exp(25)))
+      ExpDetail.withActions(gain, "10,00") shouldBe Left("Type a number of actions from 1")
+      ExpDetail.withExpEach(gain, "1,250.5") shouldBe Right(Effect.GainExp(Skill.Fishing, 1, Exp(1250.5)))
+      ExpDetail.withExpEach(gain, "17,5") shouldBe Left("Use a point for decimals, as in 17.5")
+    }
+
     "refuses actions that would come to more exp than an effect holds" in {
       ExpDetail.withActions(gain, "10000000").isLeft shouldBe true
       ExpDetail.withActions(gain, "0").isLeft shouldBe true

@@ -74,6 +74,7 @@ object ItemCardParts {
   def amountProblem(text: String): Option[String] =
     Option.when(text.trim.nonEmpty)(ItemQuantity.parse(text)).flatMap {
       case Right(_) => None
+      case Left(ItemQuantity.Problem.Comma) => Some("Use a point for decimals, as in 17.5.")
       case Left(ItemQuantity.Problem.AboveMax) => Some(s"A stack can hold at most ${Int.MaxValue.withCommas}.")
       case Left(_) => Some("Type an amount from 1, such as 250 or 1.5k, or pick one.")
     }
