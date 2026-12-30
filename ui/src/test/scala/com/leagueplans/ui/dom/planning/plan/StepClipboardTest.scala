@@ -119,13 +119,19 @@ final class StepClipboardTest extends AsyncFreeSpec with Matchers with BeforeAnd
     "pastes a copy of what was copied" in {
       resultOf(browserClipboard())(clipboard =>
         clipboard.copy(chop.id).`then`[Unit](_ => clipboard.paste(burn.id))
-      ).map(_ shouldEqual (List("Chop logs" -> List.empty, "Burn logs" -> List("Chop logs")), List.empty))
+      ).map(_ shouldEqual (List("Chop logs" -> List.empty, "Burn logs" -> List("Chop logs")), List("Copied “Chop logs”")))
     }
 
     "moves what was cut from the same plan" in {
       resultOf(browserClipboard())(clipboard =>
         clipboard.cut(chop.id).`then`[Unit](_ => clipboard.paste(burn.id))
-      ).map(_ shouldEqual (List("Burn logs" -> List("Chop logs")), List.empty))
+      ).map(_ shouldEqual (List("Burn logs" -> List("Chop logs")), List("Paste “Chop logs” where you want it")))
+    }
+
+    "refuses to paste a cut step inside itself" in {
+      resultOf(browserClipboard())(clipboard =>
+        clipboard.cut(chop.id).`then`[Unit](_ => clipboard.paste(chop.id))
+      ).map(_ shouldEqual (unchanged, List("Paste “Chop logs” where you want it", "Couldn't paste the step")))
     }
 
     "leaves the plan's own step alone when pasting the same one cut from a copy of the plan" in {
