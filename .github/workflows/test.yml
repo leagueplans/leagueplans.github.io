@@ -42,7 +42,7 @@ jobs:
 
     # Node runs them as they are, without checking their types
     - name: Test the Preview workflow's scripts
-      working-directory: .github/preview
+      working-directory: pr-previews
       run: |
         npm ci --ignore-scripts
         npx tsc --project .

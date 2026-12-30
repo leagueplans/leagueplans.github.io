@@ -26,7 +26,7 @@ import scala.scalajs.js.typedarray.{ArrayBuffer, Int8Array, byteArray2Int8Array}
 final class TestPlansTest extends AsyncFreeSpec with Matchers {
   override implicit val executionContext: ExecutionContext = MacrotaskExecutor.Implicits.global
 
-  private val directory = ".github/preview/plans"
+  private val directory = "pr-previews/plans"
   private val fs = Dynamic.global.require("fs")
   private val zlib = Dynamic.global.require("zlib")
 

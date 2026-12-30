@@ -18,7 +18,7 @@ on:
 # The label approves every later push too, until it's removed, so treat a preview as code that nobody
 # has reviewed: don't sign in to anything on one, other than Cloudflare Access.
 #
-# The scripts are in .github/preview.
+# The scripts are in pr-previews.
 permissions: {}
 
 env:
@@ -60,7 +60,7 @@ jobs:
         persist-credentials: false
         fetch-depth: 0
         filter: blob:none
-        sparse-checkout: .github/preview
+        sparse-checkout: pr-previews
 
     - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
@@ -71,7 +71,7 @@ jobs:
       id: decide
       env:
         GH_TOKEN: ${{ github.token }}
-      run: node .github/preview/decide.ts
+      run: node pr-previews/decide.ts
 
   # Runs the pull request's code. See the top of this file before changing what it can reach.
   #
@@ -184,7 +184,7 @@ jobs:
       with:
         ref: main
         persist-credentials: false
-        sparse-checkout: .github/preview
+        sparse-checkout: pr-previews
 
     - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
@@ -198,7 +198,7 @@ jobs:
         ACTION: ${{ needs.decide.outputs.action }}
         PROBLEM: ${{ needs.decide.outputs.problem }}
         BUILD: ${{ needs.build.result }}
-      run: node .github/preview/settle.ts
+      run: node pr-previews/settle.ts
 
     - name: Download the bundle
       if: steps.settle.outputs.action == 'publish'
@@ -211,11 +211,11 @@ jobs:
       if: steps.settle.outputs.action == 'publish'
       env:
         BUNDLE: ${{ runner.temp }}/bundle
-      run: node .github/preview/bundle.ts
+      run: node pr-previews/bundle.ts
 
     - name: Install wrangler
       if: steps.settle.outputs.action == 'publish' || steps.settle.outputs.action == 'delete'
-      working-directory: .github/preview
+      working-directory: pr-previews
       run: npm ci --omit=dev --ignore-scripts
 
     - name: Publish or delete the preview
@@ -225,7 +225,7 @@ jobs:
         ACTION: ${{ steps.settle.outputs.action }}
         CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      run: node .github/preview/publish.ts
+      run: node pr-previews/publish.ts
 
     # Whether or not the steps before it worked, as it says which did
     - name: Comment on the pull request
@@ -236,4 +236,4 @@ jobs:
         PROBLEM: ${{ steps.settle.outputs.problem }}
         STATE: ${{ steps.publish.outputs.state }}
         URL: ${{ steps.publish.outputs.url }}
-      run: node .github/preview/comment.ts
+      run: node pr-previews/comment.ts

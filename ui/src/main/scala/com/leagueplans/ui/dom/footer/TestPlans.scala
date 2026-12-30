@@ -18,7 +18,7 @@ import scala.concurrent.duration.DurationInt
 import scala.scalajs.js
 
 /** Offers ready-made plans to try a preview with, as each preview starts with no plans. They're
-  * published with it, from `.github/preview/plans`. */
+  * published with it, from `pr-previews/plans`. */
 object TestPlans {
   private val directory = "/test-plans"
 
