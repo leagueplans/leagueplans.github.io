@@ -14,8 +14,11 @@ on:
 # that can write to the repository. To keep what that token could do small:
 # - It belongs to the organisation's leagueplans-scala-steward GitHub App, installed on this
 #   repository only, with access to its files and pull requests but not to its workflows.
-# - It's created in a step of its own, so the App's private key never reaches the build. It
-#   expires within an hour, and is revoked when the job ends.
+# - It's created in a step of its own, so the build isn't given the App's private key, though hostile
+#   code in this job could still find it in the runner's memory. The token expires within an hour, and
+#   is revoked when the job ends.
+# - The key is in the scala-steward environment, which only main can use. The job runs only there too,
+#   as another branch could have caches that someone has tampered with.
 # - The default branch's ruleset lets it reach main only by pull request, and the github-pages
 #   environment accepts no deployment from it.
 # - Scala Steward and both actions are pinned. Scala Steward's version is set below, and isn't
@@ -30,11 +33,15 @@ concurrency:
 
 jobs:
   update:
+    if: github.ref == 'refs/heads/main'
+    environment:
+      name: scala-steward
+      deployment: false
     # https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2604-Readme.md
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     permissions:
-      actions: read # To download an earlier run's artifact
+      actions: read # To find an earlier run and download its artifact
     steps:
     # As in .java-version, which there's no checkout here to read
     - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -47,22 +54,21 @@ jobs:
     # over 10 GB, which can be within two days here. Without the record, every version looks new and
     # nothing is ever proposed, so each run also keeps it as an artifact.
     #
-    # A fork's pull request can add artifacts to this repository, from a branch of any name, so only
-    # those from the repository's own branches count.
+    # A pull request can add artifacts to this repository, from a branch of any name, so only those from
+    # this workflow's own scheduled and manual runs count.
     - name: Restore the record of when each version was first seen
       env:
         GH_TOKEN: ${{ github.token }}
         REPO: ${{ github.repository }}
-        BRANCH: ${{ github.ref_name }}
       run: |
-        run="$(gh api "repos/$REPO/actions/artifacts?name=steward-versions&per_page=100" --jq '
-          [.artifacts[]
-            | select(.expired | not)
-            | select(.workflow_run.head_branch == env.BRANCH)
-            | select(.workflow_run.head_repository_id == .workflow_run.repository_id)
-          ] | max_by(.created_at) | .workflow_run.id // empty')"
+        run="$(gh api "repos/$REPO/actions/workflows/scala-steward.yml/runs?branch=main&status=success&per_page=100" --jq '
+          [.workflow_runs[]
+            | select(.event == "schedule" or .event == "workflow_dispatch")
+            | select(.head_repository.id == .repository.id)
+          ] | max_by(.created_at) | .id // empty')"
         if [ -z "$run" ]; then
-          echo "There's no record yet."
+          echo "::error::There's no record of when each version was first seen. To start a new one, run this by hand."
+          if [ "$GITHUB_EVENT_NAME" = schedule ]; then exit 1; fi
           exit 0
         fi
         gh run download "$run" --repo "$REPO" --name steward-versions \
@@ -84,6 +90,10 @@ jobs:
       with:
         github-token: ${{ steps.token.outputs.token }}
         scala-steward-version: 0.40.0
+        # What the action runs beside the token. Unset, it takes whatever is newest that day.
+        coursier-cli-url: https://github.com/coursier/coursier/releases/download/v2.1.27/cs-x86_64-pc-linux.gz
+        scalafmt-version: 3.11.5
+        sbt-version: 1.13.0
         other-args: --enable-vulnerability-check
         author-name: leagueplans-scala-steward[bot]
         author-email: 371654725+leagueplans-scala-steward[bot]@users.noreply.github.com
