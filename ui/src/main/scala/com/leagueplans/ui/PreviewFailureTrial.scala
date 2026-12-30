@@ -2,5 +2,5 @@ package com.leagueplans.ui
 
 /** Fails to compile on purpose, to try what a preview does then */
 object PreviewFailureTrial {
-  val number: Int = 1
+  val number: Int = 2
 }
