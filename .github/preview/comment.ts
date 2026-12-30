@@ -68,8 +68,13 @@ const short = (commit: string) => commit.slice(0, 9);
 function recordIn(comment: any, number: number): Record | undefined {
   const state = comment.user?.id === BOT ? MARKER.exec(comment.body)?.[1] : undefined;
   if (state === undefined) return undefined;
-  const { published, ...record }: Record = JSON.parse(state);
-  return { ...record, ...(published && isPlausible(published, number) && { published }) };
+  try {
+    const { published, ...record }: Record = JSON.parse(state);
+    return { ...record, ...(published && isPlausible(published, number) && { published }) };
+  } catch {
+    // Someone has damaged it. It still has to be found, to be replaced.
+    return { kind: "problem" };
+  }
 }
 
 /** Anyone who can write to the repository can edit the bot's comments, so this keeps the workflow from
@@ -92,7 +97,7 @@ export const lastRecord = async (number: number, call: GitHub): Promise<Record |
 /** Says how a preview now stands, leaving only one comment about it.
   *
   * An edit notifies nobody. So a new comment replaces the last one when a preview becomes available,
-  * stops being up to date, or may be up when it shouldn't be. Otherwise the last one is edited.
+  * stops being up to date, is lost, or may be up when it shouldn't be. Otherwise the last one is edited.
   */
 export async function comment(number: number, outcome: Outcome, call: GitHub): Promise<void> {
   const existing = await recordsOf(number, call);
@@ -101,7 +106,9 @@ export async function comment(number: number, outcome: Outcome, call: GitHub): P
 
   const body = compose(number, outcome, last?.record);
   const record = recordOf(outcome, last?.record);
-  const isNews = record.kind !== last?.record.kind || (record.mayBeUp && !last.record.mayBeUp);
+  const isNews = record.kind !== last?.record.kind
+    || (record.mayBeUp && !last.record.mayBeUp)
+    || (last.record.published && !record.published);
   const edited = !isNews || record.kind === "deleted" ? last : undefined;
   if (edited) await call(`issues/comments/${edited.id}`, { method: "PATCH", body: { body } });
   else await call(`issues/${number}/comments`, { method: "POST", body: { body } });

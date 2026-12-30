@@ -93,6 +93,21 @@ test("doesn't repeat a link that someone has put in the bot's comment", async ()
   }
 });
 
+test("replaces a comment that someone has damaged", async () => {
+  for (const state of ["{not JSON}", '{"kind":"ready","published":{}}']) {
+    const damaged = { id: 7, user, body: `<!-- pr-preview ${state} -->` };
+    assert.deepEqual((await after(ready, damaged)).changes, [post, "DELETE issues/comments/7"]);
+    assert.deepEqual((await after({ kind: "deleted" }, damaged)).changes, ["PATCH issues/comments/7"]);
+  }
+});
+
+test("notifies when the last preview is lost, even after another problem", async () => {
+  const outOfDate = old(8, problem, { kind: "ready", published });
+  const { changes, body } = await after({ ...problem, now: "deleted" }, outOfDate);
+  assert.deepEqual(changes, [post, "DELETE issues/comments/8"]);
+  assert.match(body, /There's no preview/);
+});
+
 test("keeps a branch's name from breaking the comment", async () => {
   const odd: Outcome = { kind: "ready", published: { ...published, base: "a-->`b" } };
   const [marker = ""] = compose(5, odd).split("\n");

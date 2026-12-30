@@ -21,7 +21,7 @@ const HOST = /^https:\/\/[a-z0-9-]+\.dev\.leagueplans\.com\/?$/;
 
 const nameOf = (number: number) => `pr-${number}`;
 
-/** Publishes a preview. If that fails, or any of its addresses isn't shown to ask visitors to sign in,
+/** Publishes a preview. If that fails, or any of its addresses answers a visitor who hasn't signed in,
   * the preview is deleted, as publishing may have got part of the way. */
 export async function publish(number: number, tools: Tools): Promise<void> {
   tools.report({ state: "unknown" });
@@ -32,7 +32,7 @@ export async function publish(number: number, tools: Tools): Promise<void> {
   } catch (error) {
     console.error(error);
     await remove(number, tools);
-    throw new Error(`Deleted ${nameOf(number)}, as it couldn't be published and shown to be private`);
+    throw new Error(`Deleted ${nameOf(number)}, as publishing it failed`);
   }
 }
 
@@ -44,20 +44,29 @@ async function checkedAddress(stdout: string, tools: Tools): Promise<string> {
   if (!address) throw new Error("It has no address");
   for (const url of urls) {
     if (!HOST.test(url)) throw new Error(`${url} isn't where previews belong`);
-    if (!(await asksToSignIn(url, tools))) throw new Error(`${url} opens without signing in`);
+    await checkPrivate(url, tools);
   }
   return address;
 }
 
-/** Whether an address sends a visitor who isn't signed in to Cloudflare Access */
-export function asksToSignIn(url: string, { open, wait }: Pick<Tools, "open" | "wait">): Promise<boolean> {
+/** Fails unless a visitor who isn't signed in is sent to Cloudflare Access, or is challenged as a bot.
+  *
+  * Cloudflare's Bot Fight Mode challenges GitHub's machines before Access sees them, whichever address
+  * they ask for. So a challenge doesn't show that Access protects the preview, only that this can't tell.
+  */
+export async function checkPrivate(url: string, { open, wait }: Pick<Tools, "open" | "wait">): Promise<void> {
   // A new address can take a moment to work
-  return retry(async () => {
+  const { status, headers } = await retry(async () => {
     const response = await open(url, { redirect: "manual" });
     if (response.status >= 500 || response.status === 429) throw new Error(`${url} gave ${response.status}`);
-    const to = response.headers.get("location");
-    return response.status === 302 && to !== null && new URL(to, url).hostname.endsWith(".cloudflareaccess.com");
+    return response;
   }, 6, wait);
+  const to = headers.get("location");
+  if (status === 302 && to !== null && new URL(to, url).hostname.endsWith(".cloudflareaccess.com"))
+    console.log(`${url} asks visitors to sign in`);
+  else if (status === 403 && headers.get("cf-mitigated") === "challenge")
+    console.log(`Couldn't check that ${url} asks visitors to sign in, as Cloudflare challenged this machine as a bot`);
+  else throw new Error(`${url} gave ${status} instead of asking to sign in`);
 }
 
 /** Deletes a preview, if there is one */
