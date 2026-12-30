@@ -7,6 +7,7 @@ import com.leagueplans.ui.model.player.skill.{Level, Stats}
 
 object LeaguesI extends Mode.League {
   val name: String = "Twisted League"
+  val key: String = "leagues-1"
 
   def tierOf(task: LeagueTask): Option[LeagueTaskTier] =
     task.leagues1Props

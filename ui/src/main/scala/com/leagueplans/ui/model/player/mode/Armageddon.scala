@@ -8,6 +8,7 @@ import com.leagueplans.ui.model.player.skill.{Level, Stats}
 
 object Armageddon extends Mode.Deadman {
   val name: String = "Deadman: Armageddon"
+  val key: String = "deadman-armageddon"
 
   val settings: Plan.Settings.Explicit =
     Plan.Settings.Explicit(

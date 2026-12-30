@@ -6,6 +6,7 @@ import com.leagueplans.ui.model.player.item.Depository
 
 object Annihilation extends Mode.Deadman {
   val name: String = "Deadman: Annihilation"
+  val key: String = "deadman-annihilation"
 
   val settings: Plan.Settings.Explicit = {
     Armageddon.settings.copy(
