@@ -32,9 +32,11 @@ If a check fails, it writes no items, and the error says what's wrong.
 
 ## What it applies without a person
 
-- **New items, changed details, and new icons** are accepted.
+- **New items, changed details, and new icons** are accepted, apart from those below.
 - **An item whose page has gone** keeps its place, unless it has certainly moved to another page: exactly one item that went and one that's new have the same game ID, nothing else has it, and none of the scrape's requests failed.
 - **A new item that resembles one whose page has gone,** or whose page couldn't be read, is left out, as it may be the same item.
+- **A change to an item's game ID** is held back if another item has taken the old one or had the new one, as the page may now be for a different item.
+- **If any of the scrape's requests failed,** new items are left out, and so is any change to a game ID that an item already had.
 
 It never retires an item. Only a person can say that one has left the game, or was merged into another.
 

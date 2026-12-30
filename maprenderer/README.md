@@ -32,10 +32,11 @@ The renderer reads the cache with RuneLite's [cache library](https://github.com/
 
 To change the version, edit `build.sbt`, run `sbt maprenderer/test`, then render and look over the result as above. The tests cover the zoom levels, the indexes, reading places and the game maps' data, building the game maps' tiles, choosing a cache, publishing, the report and the overview. They don't cover drawing regions from the cache, so look at the render itself.
 
-Two parts of the renderer work around the library:
+Three parts of the renderer work around the library:
 
 - The library doesn't read the data that says which game tiles each game map shows, the cache's world map geography, so `GameMapGeography` reads it, as the game's client does. If an update changes that data's format, the render logs the parts it couldn't read, and draws those parts of the maps in full, including any edges of neighbouring areas that the game would leave out.
-- `RegionRenderer` draws the map's icons by calling one of the library's private methods, `MapImageDumper.drawMapIcons`. The library's own drawing cuts off icons that cross a region's border, and draws the wrong part of an icon's image where it crosses a tile's west or north edge. If a new version renames or changes the method, the render fails on the first region it draws.
+- `RegionRenderer` draws the map's icons by calling one of the library's private methods, `MapImageDumper.drawMapIcons`. The library's own drawing cuts off icons that cross a region's border, and draws the wrong part of an icon's image where it crosses a tile's west or north edge. If a new version renames or changes the method, the render fails before it draws any regions.
+- The library skips regions whose data it can't read, without saying so. `RegionRenderer` loads those again, so that the render fails if one is damaged. It uses the library's private `RegionLoader.MAX_REGION` to find them.
 
 ## What it writes
 
