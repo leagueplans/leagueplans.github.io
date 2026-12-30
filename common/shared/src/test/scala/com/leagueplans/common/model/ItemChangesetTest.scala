@@ -36,6 +36,14 @@ final class ItemChangesetTest extends JsonSpec {
         )
     }
 
+    "UnreadablePage" - {
+      "encoding values to and decoding values from an expected encoding" in
+        testRoundTripSerialisation(
+          ItemChangeset.UnreadablePage(6, "Grapevine"),
+          Json.obj("id" -> Json.fromInt(6), "name" -> Json.fromString("Grapevine"))
+        )
+    }
+
     "encoding values to and decoding values from an expected encoding" - {
       def expected(
         added: Json = Json.arr(),
@@ -43,6 +51,7 @@ final class ItemChangesetTest extends JsonSpec {
         modified: Json = Json.arr(),
         reimaged: Json = Json.arr(),
         withheld: Json = Json.arr(),
+        unreadablePages: Json = Json.arr(),
         failedRequests: Json = Json.arr()
       ): Json =
         Json.obj(
@@ -51,6 +60,7 @@ final class ItemChangesetTest extends JsonSpec {
           "modified" -> modified,
           "reimaged" -> reimaged,
           "withheld" -> withheld,
+          "unreadablePages" -> unreadablePages,
           "failedRequests" -> failedRequests
         )
 
@@ -102,6 +112,14 @@ final class ItemChangesetTest extends JsonSpec {
           ItemChangeset.empty.copy(withheld = List(InfoboxKey(5, List.empty) -> item)),
           expected(withheld = Json.arr(entry(InfoboxKey(5, List.empty), item)))
         )
+
+      "when a page with no accepted item couldn't be read" in {
+        val page = ItemChangeset.UnreadablePage(6, "Grapevine")
+        test(
+          ItemChangeset.empty.copy(unreadablePages = List(page)),
+          expected(unreadablePages = Json.arr(page.asJson))
+        )
+      }
 
       "when a request failed" in
         test(

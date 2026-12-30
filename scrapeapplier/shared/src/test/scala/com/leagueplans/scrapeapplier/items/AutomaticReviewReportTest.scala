@@ -136,6 +136,15 @@ final class AutomaticReviewReportTest extends AnyFreeSpec with Matchers {
       result should not include "### Changed"
     }
 
+    "names the page that couldn't be read, when a change was held back for it" in {
+      report(
+        ItemChangeset.empty.copy(
+          modified = List(ItemChangeset.Modified(key(1), item("Bucket", Some(100)), item("Chisel", Some(300)))),
+          unreadablePages = List(ItemChangeset.UnreadablePage(20, "Bucket"), ItemChangeset.UnreadablePage(21, "Grapevine"))
+        )
+      ) should include("game ID `100` → `300`. It may have moved to the page `Bucket`, which couldn't be read\n")
+    }
+
     "says that nothing was applied when there were problems" in {
       val result = report(ItemChangeset.empty, problems = List("Item 1 would change"))
       result should include("Nothing was applied")

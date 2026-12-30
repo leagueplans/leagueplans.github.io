@@ -69,12 +69,12 @@ final class ItemDumper(
   ): Task[Unit] = {
     val (failedPages, failedRequests) =
       errors.toList.partitionMap {
-        case (page: PageDescriptor, _) => Left(page.id: Int)
+        case (page: PageDescriptor, _) => Left((page.id: Int) -> page.name.wikiName)
         case (request: Request, _) => Right(s"${request.method.render} ${request.url.encode}")
       }
 
     val changeset =
-      ChangesetComputer.compute(originalItems, items, failedPages.toSet, failedRequests.distinct)
+      ChangesetComputer.compute(originalItems, items, failedPages.toMap, failedRequests.distinct)
 
     ZIO.fromTry(changesetDumper.dump(changeset))
   }

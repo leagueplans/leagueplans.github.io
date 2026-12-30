@@ -258,6 +258,16 @@ final class AutomaticReviewTest extends AnyFreeSpec with Matchers {
         AutomaticReview.from(changeset, baseline).remaining shouldBe changeset
       }
 
+      "holds back a change to an item, when a page with its old name couldn't be read" in {
+        val changeset =
+          ItemChangeset.empty.copy(
+            modified = List(bucketBecomesChisel),
+            unreadablePages = List(ItemChangeset.UnreadablePage(10, "Bucket"))
+          )
+
+        AutomaticReview.from(changeset, baseline).remaining shouldBe changeset
+      }
+
       "takes no removal to be a page move, if an item that stayed had the same game ID before" in {
         val another = key(3) -> item("Metal pail for coal", Some(100))
         val changeset =
@@ -284,6 +294,15 @@ final class AutomaticReviewTest extends AnyFreeSpec with Matchers {
         accepts(ItemChangeset.empty.copy(added = List(key(10) -> item("Chisel", Some(300))), modified = List(corrected)))
       }
 
+      "when the only page that couldn't be read has another name" in {
+        accepts(
+          ItemChangeset.empty.copy(
+            modified = List(corrected),
+            unreadablePages = List(ItemChangeset.UnreadablePage(10, "Grapevine"))
+          )
+        )
+      }
+
       "when the only other item with the old one already had it" in {
         val another = key(3) -> item("Metal pail for coal", Some(100))
         accepts(
@@ -303,7 +322,8 @@ final class AutomaticReviewTest extends AnyFreeSpec with Matchers {
               List(
                 ItemChangeset.Modified(bucket._1, bucket._2, item("Bucket")),
                 ItemChangeset.Modified(rake._1, rake._2, item("Rake", Some(400)))
-              )
+              ),
+            unreadablePages = List(ItemChangeset.UnreadablePage(11, "Rake"))
           ),
           baseline :+ rake
         )

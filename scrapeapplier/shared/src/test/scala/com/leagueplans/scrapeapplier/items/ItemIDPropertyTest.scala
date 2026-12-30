@@ -83,6 +83,7 @@ final class ItemIDPropertyTest extends AnyFreeSpec with Matchers with ScalaCheck
         modified = modified,
         reimaged = reimaged,
         withheld = List.empty,
+        unreadablePages = List.empty,
         failedRequests = List.empty
       ),
       ReviewDecisions(removals, rejected.toSet)
