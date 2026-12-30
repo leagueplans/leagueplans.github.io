@@ -17,7 +17,7 @@ updates:
   - package-ecosystem: npm
     directories:
       - /
-      - /.github/preview
+      - /pr-previews
     schedule:
       interval: weekly
     cooldown:
