@@ -7,7 +7,9 @@ import com.leagueplans.ui.model.player.item.ItemActions.Action
 import com.leagueplans.ui.model.player.item.{BankSpace, Depository, ItemActions}
 import com.leagueplans.ui.model.player.{Player, ViewerAccount}
 import com.leagueplans.uicommon.dom.{Popover, Tooltip}
+import com.leagueplans.uicommon.facades.floatingui.Placement
 import com.leagueplans.uicommon.utils.scala.IntOps.withCommas
+import com.leagueplans.uicommon.wrappers.floatingui.FloatingConfig
 import com.raquo.airstream.core.Signal
 import com.raquo.airstream.state.Var
 import com.raquo.laminar.api.{L, StringSeqValueMapper, eventPropToProcessor, seqToModifier, textToTextNode}
@@ -41,6 +43,11 @@ object BankSpaceCard {
         L.aria.hasPopup(true),
         L.aria.expanded <-- popover.isAnchoredTo(node.ref),
         popover.closesWithAnchor,
+        tooltip.register(
+          L.span("Where do the slots come from?"),
+          FloatingConfig.basicTooltip(Placement.top),
+          suppressed = popover.isAnchoredTo(node.ref)
+        ),
         L.onClick.compose(_.sample(popover.isAnchoredTo(node.ref))) --> (isOpen =>
           if (isOpen) popover.close()
           else popover.open(node.ref, apply(player, account, runner, tooltip, () => popover.close()), boundary())
