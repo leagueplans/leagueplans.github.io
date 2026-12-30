@@ -28,9 +28,9 @@ If a render has more than 5% fewer world tiles than the output folder, the repor
 
 ## The cache library
 
-The renderer reads the cache with RuneLite's [cache library](https://github.com/runelite/runelite/tree/master/cache), whose version is pinned in `build.sbt`. Game updates can change the cache's format, so a new cache can need a newer version of the library. If a render fails, or its images look wrong, try the library's latest version.
+The renderer reads the cache with RuneLite's [cache library](https://github.com/runelite/runelite/tree/master/cache), whose version is pinned in `build.sbt`, under [`gamecache`](../gamecache). That project also chooses and downloads the cache, and the item scraper uses it too. Game updates can change the cache's format, so a new cache can need a newer version of the library. If a render fails, or its images look wrong, try the library's latest version.
 
-To change the version, edit `build.sbt`, run `sbt maprenderer/test`, then render and look over the result as above. The tests cover the zoom levels, the indexes, reading places and the game maps' data, building the game maps' tiles, choosing a cache, publishing, the report and the overview. They don't cover drawing regions from the cache, so look at the render itself.
+To change the version, edit `build.sbt`, run `sbt gamecache/test maprenderer/test scraper/test`, then render and look over the result as above. The tests cover the zoom levels, the indexes, reading places and the game maps' data, building the game maps' tiles, unpacking a cache, publishing, the report and the overview. They don't cover drawing regions from the cache, so look at the render itself.
 
 Three parts of the renderer work around the library:
 
