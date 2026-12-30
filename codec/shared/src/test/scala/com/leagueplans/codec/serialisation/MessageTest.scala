@@ -11,16 +11,6 @@ final class MessageTest extends SerialisationSpec {
   override implicit val generatorDrivenConfig: PropertyCheckConfiguration =
     PropertyCheckConfiguration(minSuccessful = 50, sizeRange = PosZInt(10))
 
-  /** The bytes of a message wrapped in `depth` others. Built from the inside out, since writing an
-    * encoding is recursive. */
-  private def nestedMessages(depth: Int, innermost: Array[Byte] = Array.empty): Array[Byte] = {
-    val (headers, _) = (1 to depth).foldLeft((List(innermost), innermost.length)) { case ((headers, length), _) =>
-      val header = 0x4.toByte +: Encoding.Varint(BinaryString(length)).getBytes
-      (header :: headers, header.length + length)
-    }
-    headers.toArray.flatten
-  }
-
   "Message" - {
     "writing values to and parsing values from an expected binary" - {
       def test(fields: Map[Int, List[Encoding]], expectedBinary: Array[Byte]): Assertion =
@@ -201,7 +191,7 @@ final class MessageTest extends SerialisationSpec {
       }
 
       "the innermost of many nested messages is malformed" in {
-        Parser.parseMessage(nestedMessages(100000, innermost = Array(0x7))).left.value shouldEqual ParsingFailure(
+        Parser.parseMessage(Generators.nestedMessages(100000, innermost = Array(0x7))).left.value shouldEqual ParsingFailure(
           position = 0,
           ParsingFailure.Cause.UnrecognisedDiscriminant(7),
           Array(0x7)
@@ -217,7 +207,7 @@ final class MessageTest extends SerialisationSpec {
           case _ => acc
         }
 
-      depth(Parser.parseMessage(nestedMessages(100000)).value) shouldEqual 100000
+      depth(Parser.parseMessage(Generators.nestedMessages(100000)).value) shouldEqual 100000
     }
   }
 }
