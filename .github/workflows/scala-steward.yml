@@ -73,7 +73,7 @@ jobs:
       id: token
       uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
       with:
-        app-id: ${{ secrets.STEWARD_APP_ID }}
+        client-id: Iv23liEe7JHjb29P6myG # leagueplans-scala-steward, not a secret
         private-key: ${{ secrets.STEWARD_APP_PRIVATE_KEY }}
         permission-contents: write
         permission-pull-requests: write
