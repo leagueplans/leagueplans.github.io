@@ -28,8 +28,7 @@
 .toastHub {
   position: fixed;
   z-index: 1;
-  /* Clear the footer, so that its status indicators stay visible. Bootstrap.scala sets the
-   * footer's height. */
+  /* Clear the footer, so that it stays in view. Bootstrap.scala sets the footer's height. */
   bottom: calc(var(--footer-height, 2rem) + 0.5rem);
   right: 0.4rem;
 

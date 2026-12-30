@@ -1,73 +1,45 @@
 .footer {
-  display: grid;
-  grid-template-columns: 1fr min-content 1fr;
-  grid-column-gap: 0.5rem;
+  display: flex;
   align-items: center;
+  gap: 1.25rem;
+  padding: 0.4rem 0.75rem;
 
-  color: #aaa;
-  background-color: var(--bg-base);
+  border-top: 1px solid var(--navy-line);
+  background-color: var(--navy-deep);
+
+  color: var(--text-soft);
+  font: 0.75rem/1.4 var(--font-ui);
+  white-space: nowrap;
 }
 
-.attributions {
-  padding: 0.2rem;
+.credits {
+  flex: 1;
+  min-width: 0;
+
+  color: var(--text-dim);
+  font-size: 0.6875rem;
+  white-space: normal;
 }
 
-.attribution {
-  font-size: 0.65rem;
-
-  + .attribution {
-    margin-top: 0.2rem;
-  }
+.link {
+  color: var(--text-soft);
+  text-underline-offset: 2px;
 }
 
-.attributionLink {
-  color: #d7e7f5;
-}
-
-.feedback {
-  font-size: 0.8rem;
-  font-weight: bold;
-  text-wrap-mode: nowrap;
-}
-
-.discordIcon {
-  margin-right: 0.1rem;
-  vertical-align: middle;
-}
-
-.handle {}
-
-.donationLink {
-  margin-left: 0.4rem;
-  vertical-align: baseline;
-  color: #aaa;
-
-  &:hover {
-    color: #d7e7f5;
-  }
-}
-
-.donationIcon {}
-
-.donationTooltip {
-  width: 7.9rem;
-  font-size: 0.8rem;
-  text-align: center;
-}
-
-.statuses {
-  justify-self: end;
-  margin-right: 1.3rem;
+.link:hover, .donate:hover {
+  color: var(--text-bright);
 }
 
 .devPages {
-  margin-right: 0.5rem;
   --select-background: var(--navy-well);
   --select-font-size: 0.75rem;
 }
 
-.status {
-  margin: 0px 0.5rem;
-  display: inline-block;
-  font-size: 0.9rem;
+.donate {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+
+  color: inherit;
+  text-decoration: none;
 }

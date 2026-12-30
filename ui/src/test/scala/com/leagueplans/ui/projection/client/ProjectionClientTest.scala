@@ -38,7 +38,7 @@ final class ProjectionClientTest extends AnyFreeSpec with Matchers {
   private val settings = Plan.Settings.Deferred(MainGame)
   private val step = Step("Fish")
   private val problem = StepError(StepError.Source.Requirement(0, Requirement.SkillLevel(Skill.Fishing, Level(50))), "Too low")
-  private val foundProblems = Status.Failed("Problems found")
+  private val foundProblems = ProjectionClient.ProblemsFound
 
   private def projection(xp: Int): Projection =
     Projection(settings.initialPlayer.copy(stats = Stats(Skill.Fishing -> Exp(xp))))

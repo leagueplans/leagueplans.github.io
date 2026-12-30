@@ -21,6 +21,11 @@ object ProjectionClient {
   val projectionStatusKey = "projection-client-projection"
   val errorDetectionStatusKey = "projection-client-error-detection"
 
+  /** The plan has been checked, and has problems, as opposed to the check itself failing */
+  case object ProblemsFound extends StatusTracker.Status.Problem {
+    val reason: String = "Problems found"
+  }
+
   // Given to the first plan that's opened
   private var spareWorker = Option.empty[Worker]
 
@@ -111,7 +116,7 @@ final class ProjectionClient(
         // Kept even if there's been a change since, as the worker won't look again if that was only to
         // the focus
         lastSettledErrorDetectionStatus =
-          if (errors.isEmpty) StatusTracker.Status.Idle else StatusTracker.Status.Failed("Problems found")
+          if (errors.isEmpty) StatusTracker.Status.Idle else ProjectionClient.ProblemsFound
       }
 
       if (lastSentID == id)

@@ -35,7 +35,7 @@ object Bootstrap {
     )
 
     val (modalElement, modalController) = Modal(popovers)
-    val footer = Footer(statusTracker, tooltipController).amend(L.cls(Styles.footer))
+    val footer = Footer(statusTracker).amend(L.cls(Styles.footer))
     val manager = PlanManager(StorageClient(), toastPublisher)
     manager.start(listOnly = PlanListAddress.isRequested)
 
@@ -54,7 +54,6 @@ object Bootstrap {
         popoverController.close()
         contextMenuController.close()
       },
-      manager.status --> Observer(statusTracker.set(StorageClient.statusKey, _)),
       // Listeners run in the order they're added, so this has to come before the warning, which then
       // covers what was being typed
       L.windowEvents(_.onBeforeUnload) --> (_ => finishTyping()),
