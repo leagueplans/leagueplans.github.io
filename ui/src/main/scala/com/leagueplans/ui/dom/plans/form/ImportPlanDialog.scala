@@ -57,7 +57,8 @@ object ImportPlanDialog {
       ),
       PlanDialog.footer(
         "Nothing is uploaded: the file is saved to your browser.",
-        PlanDialog.cancelButton(modal),
+        // Too late to stop it once it's being saved
+        PlanDialog.cancelButton(modal).amend(L.disabled <-- isImporting.signal),
         PlanDialog.submitButton("Import plan").amend(
           L.disabled <-- importable.combineWith(isImporting.signal).map((plan, importing) =>
             importing || plan.isEmpty
