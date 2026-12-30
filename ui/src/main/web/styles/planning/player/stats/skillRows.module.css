@@ -234,7 +234,8 @@ button.row:focus-visible {
   border-radius: 4px;
   background-color: rgba(0, 0, 0, 0.42);
   color: #fff;
-  font: 600 0.75rem 'IBM Plex Mono', monospace;
+  font: 600 0.75rem var(--font-ui);
+  font-variant-numeric: tabular-nums;
 }
 
 /* The focused step raised this skill's multiplier */

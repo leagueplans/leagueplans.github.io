@@ -82,7 +82,8 @@
   border-radius: 4px;
   background-color: var(--navy-deep);
   color: var(--text-bright);
-  font-family: ui-monospace, Consolas, monospace;
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
   font-size: 0.75rem;
 }
 

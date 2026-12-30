@@ -132,7 +132,8 @@
 
   border: 1px solid #000;
   border-radius: 3px;
-  font: 600 0.62rem 'IBM Plex Mono', monospace;
+  font: 600 0.62rem var(--font-ui);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
@@ -193,7 +194,8 @@
   border: 1px dashed #6b5a44;
   border-radius: 4px;
   color: var(--text-dim);
-  font: 600 0.7rem 'IBM Plex Mono', monospace;
+  font: 600 0.7rem var(--font-ui);
+  font-variant-numeric: tabular-nums;
   text-align: center;
 }
 

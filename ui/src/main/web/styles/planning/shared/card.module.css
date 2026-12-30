@@ -120,7 +120,8 @@
 
 .facts b {
   color: var(--text-bright);
-  font-family: 'IBM Plex Mono', monospace;
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
   font-weight: 500;
 }
 
@@ -197,7 +198,8 @@
   border-radius: 4px;
   background-color: var(--navy-deep);
   color: var(--text-bright);
-  font-family: 'IBM Plex Mono', monospace;
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
   font-size: 0.8rem;
 }
 
@@ -316,7 +318,8 @@
 
 /* Numbers repeated in buttons' labels, such as the 25 of "Bank 25" */
 .amount {
-  font-family: 'IBM Plex Mono', monospace;
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
 }
 
 .link {
