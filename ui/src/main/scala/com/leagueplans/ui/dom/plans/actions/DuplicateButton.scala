@@ -1,6 +1,7 @@
 package com.leagueplans.ui.dom.plans.actions
 
 import com.leagueplans.codec.decoding.DecodingFailure
+import com.leagueplans.ui.dom.QuotedName
 import com.leagueplans.ui.dom.plans.PlanManager
 import com.leagueplans.ui.model.plan.Plan
 import com.leagueplans.ui.storage.ExportedPlanDecoder
@@ -25,7 +26,10 @@ object DuplicateButton {
     manager: PlanManager,
     toastPublisher: ToastHub.Publisher
   ): L.Button =
-    AsyncButton("Make a copy", () => onClick(id, copyName(name.now()), manager, toastPublisher))
+    AsyncButton("Make a copy", () => onClick(id, name.now(), manager, toastPublisher))
+
+  /** Shared by the toasts about copying a plan, so that each replaces the last */
+  private val toastKey = "copy-plan"
 
   /** The name a copy of the plan is given */
   def copyName(name: String): String =
@@ -33,7 +37,7 @@ object DuplicateButton {
 
   private def onClick(
     id: PlanID,
-    copyName: String,
+    name: String,
     manager: PlanManager,
     toastPublisher: ToastHub.Publisher
   ): EventStream[Unit] =
@@ -49,10 +53,11 @@ object DuplicateButton {
       .andThen[DecodingFailure | MigrationError | FileSystemError, (PlanMetadata, Plan)](ExportedPlanDecoder.decode)
       .flatMapSwitch {
         case Right((_, plan)) =>
-          report(id, manager.create(PlanMetadata(copyName), plan.copy(name = copyName), leaveSaved), () => opened, toastPublisher)
+          val copy = copyName(name)
+          report(id, name, manager.create(PlanMetadata(copy), plan.copy(name = copy), leaveSaved), () => opened, toastPublisher)
 
         case Left(error) =>
-          fail(StoredPlanError.copying(error, id).message, toastPublisher)
+          fail(name, StoredPlanError.copying(error, id).message, toastPublisher)
           EventStream.fromValue(())
       }
 
@@ -61,6 +66,7 @@ object DuplicateButton {
     */
   private def report(
     originalID: PlanID,
+    originalName: String,
     created: StrictSignal[Option[Either[FileSystemError, PlanID]]],
     wasOpened: () => Boolean,
     toastPublisher: ToastHub.Publisher
@@ -74,12 +80,14 @@ object DuplicateButton {
         toastPublisher.publish(
           ToastHub.Type.Success,
           8.seconds,
-          if (wasOpened()) "Opened the copy. Rename it in Settings." else "Saved the copy. It's in your list of plans."
+          s"${if (wasOpened()) "Opened" else "Saved"} a copy of ${QuotedName(originalName)}",
+          Some(if (wasOpened()) "You can rename the copy in Settings." else "The copy is in your list of plans."),
+          key = Some(toastKey)
         )
         owner.killSubscriptions()
 
       case Some(Left(error)) =>
-        fail(error.message, toastPublisher)
+        fail(originalName, error.message, toastPublisher)
         owner.killSubscriptions()
 
       case None => ()
@@ -87,6 +95,6 @@ object DuplicateButton {
     created.changes.collectSome.mapToUnit
   }
 
-  private def fail(reason: String, toastPublisher: ToastHub.Publisher): Unit =
-    toastPublisher.publish(ToastHub.Type.Error, 15.seconds, "Couldn't duplicate plan", Some(reason), key = Some("copy-plan"))
+  private def fail(name: String, reason: String, toastPublisher: ToastHub.Publisher): Unit =
+    toastPublisher.publish(ToastHub.Type.Error, 15.seconds, s"Couldn't copy ${QuotedName(name)}", Some(reason), key = Some(toastKey))
 }

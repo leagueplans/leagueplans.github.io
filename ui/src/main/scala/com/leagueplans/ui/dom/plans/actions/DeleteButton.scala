@@ -1,5 +1,6 @@
 package com.leagueplans.ui.dom.plans.actions
 
+import com.leagueplans.ui.dom.QuotedName
 import com.leagueplans.ui.dom.plans.PlanDialog.Styles
 import com.leagueplans.ui.dom.plans.{PlanDialog, PlanManager, PlanName}
 import com.leagueplans.ui.storage.model.PlanID
@@ -36,7 +37,7 @@ object DeleteButton {
   def icon(id: PlanID, name: () => String, manager: PlanManager, modal: Modal, tooltip: Tooltip): L.Button =
     toIcon(tooltip) { () =>
       val current = name()
-      modal.show(toDialog(current, modal, () => manager.delete(id, s"“$current”")))
+      modal.show(toDialog(current, modal, () => manager.delete(id, QuotedName(current))))
     }
 
   /** The same, for a plan whose name couldn't be read, so can't be asked for */

@@ -16,5 +16,9 @@ final class PlanChangeLabelTest extends AnyFreeSpec with Matchers {
     "gives the new name" in {
       PlanChangeLabel.describe(Change.Name("Old", "New")) shouldEqual "Rename plan to “New”"
     }
+
+    "cuts a long name short" in {
+      PlanChangeLabel.describe(Change.Name("Old", "a" * 100)) shouldEqual s"Rename plan to “${"a" * 60}…”"
+    }
   }
 }

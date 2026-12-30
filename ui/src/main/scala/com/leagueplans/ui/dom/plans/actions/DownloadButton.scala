@@ -1,5 +1,6 @@
 package com.leagueplans.ui.dom.plans.actions
 
+import com.leagueplans.ui.dom.QuotedName
 import com.leagueplans.ui.model.HelpContact
 import com.leagueplans.ui.storage.client.StorageClient
 import com.leagueplans.ui.storage.model.PlanID
@@ -55,7 +56,7 @@ object DownloadButton {
         toastPublisher.publish(
           ToastHub.Type.Error,
           15.seconds,
-          "Couldn't prepare download",
+          s"Couldn't download ${QuotedName(name)}",
           Some(error.message),
           key = Some(toastKey(id))
         )
@@ -70,9 +71,9 @@ object DownloadButton {
   private def warnOfDamage(id: PlanID, name: String, toastPublisher: ToastHub.Publisher): Unit =
     toastPublisher.publish(
       ToastHub.Type.Warning,
-      20.seconds,
-      s"“$name” was downloaded, but it's damaged",
-      Some(s"Importing it may not work, so don't rely on it as a backup. For help, send it to ${HelpContact.description}."),
+      15.seconds,
+      s"${QuotedName(name)} was downloaded, but it's damaged",
+      Some(s"Importing the file may not work, so don't rely on it as a backup. For help, send the file to ${HelpContact.description}."),
       key = Some(toastKey(id))
     )
 }

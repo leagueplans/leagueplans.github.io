@@ -1,6 +1,7 @@
 package com.leagueplans.ui.dom.plans
 
 import com.leagueplans.codec.decoding.DecodingFailure
+import com.leagueplans.ui.dom.QuotedName
 import com.leagueplans.ui.dom.plans.PlanManager.*
 import com.leagueplans.ui.model.HelpContact
 import com.leagueplans.ui.model.plan.Plan
@@ -122,9 +123,9 @@ final class PlanManager(val storage: StorageClient, val toasts: ToastHub.Publish
               case Some(_) if listOnly => stateVar.set(State.Picker(None))
               case Some(planID) =>
                 if (unreadable == 1)
-                  warnOfUnreadablePlans("Couldn't read one of your plans", "its file")
+                  warnOfUnreadablePlans("Couldn't read one of your plans", "the plan's file")
                 else if (unreadable > 1)
-                  warnOfUnreadablePlans(s"Couldn't read $unreadable of your plans", "their files")
+                  warnOfUnreadablePlans(s"Couldn't read $unreadable of your plans", "the plans' files")
                 open(planID)
               // The plan picker lists plans that couldn't be read, so that they don't look lost
               case None if unreadable > 0 => stateVar.set(State.Picker(None))
@@ -137,7 +138,7 @@ final class PlanManager(val storage: StorageClient, val toasts: ToastHub.Publish
   private def warnOfUnreadablePlans(title: String, files: String): Unit =
     toasts.publish(
       ToastHub.Type.Warning,
-      20.seconds,
+      15.seconds,
       title,
       Some(s"For help, message ${HelpContact.description}, and include $files, which you can download from the plan list.")
     )
@@ -359,12 +360,13 @@ final class PlanManager(val storage: StorageClient, val toasts: ToastHub.Publish
           lock.fold(Future.unit)(_.releasePlan()).onComplete(_ =>
             whenDone(storage.delete(oldID)) { deleted =>
               lock.foreach(_.release())
-              deleted.left.foreach(error =>
+              // The error is already in the console, and nothing has been lost
+              deleted.left.foreach(_ =>
                 toasts.publish(
                   ToastHub.Type.Warning,
                   15.seconds,
-                  s"Updated “${metadata.name}”, but couldn't delete the old copy",
-                  Some(error.message)
+                  s"Updated ${QuotedName(metadata.name)}, but couldn't delete the old copy",
+                  Some("Your plan list may show both copies. The old one can be deleted.")
                 )
               )
             }
@@ -373,8 +375,8 @@ final class PlanManager(val storage: StorageClient, val toasts: ToastHub.Publish
             toasts.publish(
               ToastHub.Type.Success,
               8.seconds,
-              s"Brought “${metadata.name}” up to date",
-              Some("It was made with an older version of the site, so it was updated as it opened.")
+              s"Brought ${QuotedName(metadata.name)} up to date",
+              Some("The plan was made with an older version of the site, and was updated as it opened.")
             )
             subscribe(latest, newID, metadata.name)
           }
