@@ -121,7 +121,7 @@
 }
 
 .action:focus-visible {
-  outline: 1px dashed white;
+  outline: var(--focus-ring);
 }
 
 .action:active {
@@ -146,7 +146,7 @@
 }
 
 .dismiss:focus-visible {
-  outline: 1px dashed white;
+  outline: var(--focus-ring);
 }
 
 .dismiss:active {

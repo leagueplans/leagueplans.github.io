@@ -48,7 +48,6 @@
   --select-text: var(--text-bright);
   --select-open-background: var(--navy-well);
   --select-focus-border: var(--navy-border);
-  --select-focus-ring: none;
   --select-focus-outline: 2px solid var(--navy-accent);
 }
 

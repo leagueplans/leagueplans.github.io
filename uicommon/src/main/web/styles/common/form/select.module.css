@@ -8,8 +8,7 @@
  *                                                             option and the keyboard's place in the
  *                                                             list
  *   --select-open-background, --select-open-text              the dropdown while open
- *   --select-focus-border, --select-focus-ring,
- *   --select-focus-outline                                    keyboard focus
+ *   --select-focus-border, --select-focus-outline             keyboard focus
  *   --select-list-background, --select-list-border,
  *   --select-list-shadow                                      the open list
  *   --select-option-text, --select-option-font-size,
@@ -53,8 +52,7 @@
 
 .button:focus-visible {
   border-color: var(--select-focus-border, var(--select-accent, var(--navy-accent)));
-  box-shadow: var(--select-focus-ring, 0 0 0 1px var(--navy-accent));
-  outline: var(--select-focus-outline, none);
+  outline: var(--select-focus-outline, var(--focus-ring));
   outline-offset: 1px;
 }
 
