@@ -93,7 +93,7 @@ object LoopMessages {
     issue match {
       case Issue.AlreadyMet(met) =>
         val leaves = met.collect { case leaf: StopConditions.Leaf => StopConditions.describeAlreadyMet(leaf, items) }
-        (s"${capitalise(if (leaves.isEmpty) "its condition is already met" else leaves.mkString(" and "))}, so this step doesn't run", met)
+        (s"${(if (leaves.isEmpty) "its condition is already met" else leaves.mkString(" and ")).capitalize}, so this step doesn't run", met)
       case Issue.TooSlow(estimate, reps) =>
         (s"At this rate, this step would need to run about ${String.format("%,d", estimate)} times, so it ${runs(reps)}", List.empty)
       case Issue.ReachedCap(cap) =>
@@ -105,15 +105,11 @@ object LoopMessages {
           case _ => ("Running this step again doesn't bring this step closer to stopping", List.empty)
         }
       case Issue.WentPast(conditions) =>
-        val passing = capitalise(
-          conditions.collect { case leaf: StopConditions.Leaf => StopConditions.describeStoppingBefore(leaf, items) }.mkString(" and ")
-        )
+        val passing =
+          conditions.collect { case leaf: StopConditions.Leaf => StopConditions.describeStoppingBefore(leaf, items) }.mkString(" and ").capitalize
         (s"$passing ${rep.fold("before this step stops")(n => s"the ${n.ordinal} time this step runs")}", conditions)
     }
 
   private def runs(reps: Int): String =
     if (reps == 1) "runs once" else s"stops after running ${reps.withCommas} times"
-
-  private def capitalise(text: String): String =
-    text.headOption.fold(text)(first => s"${first.toUpper}${text.tail}")
 }
