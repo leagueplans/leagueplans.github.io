@@ -3,7 +3,6 @@ package com.leagueplans.ui.model.common.forest
 import com.leagueplans.ui.dom.planning.forest.ForestUpdateConsumer
 import com.leagueplans.ui.model.common.forest.ForestPropertyTest.{TreeNode, allIDs}
 import com.leagueplans.ui.model.plan.Step
-import com.leagueplans.ui.projection.calculation.TimeKeeper
 import com.raquo.airstream.ownership.ManualOwner
 import org.scalatest.Assertion
 import org.scalatest.matchers.should.Matchers
@@ -29,16 +28,4 @@ trait ForestAssertions extends Matchers {
       }
       succeed
     }(using _.killSubscriptions()).get
-
-  def timingsMatch(
-    incremental: TimeKeeper,
-    fromScratch: TimeKeeper,
-    forest: Forest[Step.ID, Step]
-  ): Assertion = {
-    def timings(timeKeeper: TimeKeeper) =
-      forest.nodes.keys.map(id => id -> timeKeeper.get(id).now()).toMap
-
-    timings(incremental) shouldEqual timings(fromScratch)
-    incremental.endTime.now() shouldEqual fromScratch.endTime.now()
-  }
 }
