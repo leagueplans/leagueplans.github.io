@@ -18,6 +18,9 @@ object PlaneTiles {
   /** A transparent pixel, shown where there's no tile */
   private val blank = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
 
+  def isBlank(url: String): Boolean =
+    url == blank
+
   /** The tiles that exist, by layer, or nothing if the index can't be loaded */
   type Available = Option[Tiles]
 
