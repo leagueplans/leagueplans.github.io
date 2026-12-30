@@ -92,7 +92,7 @@ final class DirectoryHandle(underlying: FileSystemDirectoryHandle) {
       .map {
         case Success(handle) => Right(DirectoryHandle(handle))
         case Failure(TypeError(_)) => Left(InvalidDirectoryName(name))
-        case Failure(ex) => Left(UnexpectedFileSystemError(ex))
+        case Failure(ex) => Left(toWriteError(name, ex))
       }
 
   def removeDirectory(name: String): EventStream[Either[UnexpectedFileSystemError, Unit]] =
@@ -212,7 +212,7 @@ final class DirectoryHandle(underlying: FileSystemDirectoryHandle) {
       .recoverToTry
       .map {
         case Failure(TypeError(_)) => Left(InvalidFileName(name))
-        case Failure(ex) => Left(UnexpectedFileSystemError(ex))
+        case Failure(ex) => Left(toWriteError(name, ex))
         case Success(asyncHandle) => Right(new AsyncFileHandle(name, asyncHandle))
       }
 }

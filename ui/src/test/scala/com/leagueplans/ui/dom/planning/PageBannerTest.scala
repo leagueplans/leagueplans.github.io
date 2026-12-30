@@ -25,6 +25,7 @@ final class PageBannerTest extends AnyFreeSpec with Matchers {
     "says that changes can't be saved over anything else" in {
       (None :: WorkerFailure.values.map(Some(_)).toList).foreach { failure =>
         PageBanner.reasonFor(Status.Failed("broken"), failure) shouldBe Some(Reason.LostConnection("broken"))
+        PageBanner.reasonFor(PlanSubscription.OutOfSpace, failure) shouldBe Some(Reason.OutOfSpace)
         PageBanner.reasonFor(PlanSubscription.TakenOver, failure) shouldBe Some(Reason.TakenOver)
       }
     }

@@ -40,7 +40,7 @@ final class PlanStorageTest extends AnyFreeSpec with Matchers {
       "a locked file" in
         test(OPFSError.UnableToAcquireFileLock("settings.bin"), "Some saved data is in use.", Some("settings.bin is locked"))
       "a full disk" in
-        test(OPFSError.StorageQuotaExceeded, "Not enough space left", None)
+        test(OPFSError.StorageQuotaExceeded, "There isn't enough space left", None)
       "storage that's refused" in
         test(OPFSError.AccessRefused(browserError), "This browser isn't letting", Some("NotReadableError: The file couldn't be read"))
       "an error from the browser" in

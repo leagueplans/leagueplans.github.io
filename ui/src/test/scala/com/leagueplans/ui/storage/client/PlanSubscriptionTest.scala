@@ -127,7 +127,7 @@ final class PlanSubscriptionTest extends AnyFreeSpec with Matchers {
 
     "stops for good once a save has failed" in {
       val tab = Subscribed()
-      val reason = UpdateError.FileSystem(FileSystemError.OutOfSpace)
+      val reason = UpdateError.FileSystem(FileSystemError.InUse("settings.bin"))
       tab.subscription.save(Rename("A"))
       tab.reply(Message.UpdateFailed(first, reason))
       tab.status shouldEqual Status.Failed(reason.message)
@@ -137,6 +137,14 @@ final class PlanSubscriptionTest extends AnyFreeSpec with Matchers {
       tab.saved.toList shouldEqual List(first -> Rename("A"))
       tab.received shouldBe empty
       tab.status shouldEqual Status.Failed(reason.message)
+    }
+
+    "says so when there's no space left for a change" in {
+      val tab = Subscribed()
+      tab.subscription.save(Rename("A"))
+      tab.reply(Message.UpdateFailed(first, UpdateError.FileSystem(FileSystemError.OutOfSpace)))
+      tab.status shouldBe PlanSubscription.OutOfSpace
+      tab.unsubscribed shouldBe 1
     }
 
     "says so when another version of the app takes the plan" in {
