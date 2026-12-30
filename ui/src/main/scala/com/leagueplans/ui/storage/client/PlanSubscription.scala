@@ -7,7 +7,10 @@ import com.leagueplans.ui.storage.model.{LamportTimestamp, PlanID, Rename, StepU
 import com.leagueplans.ui.storage.model.errors.UpdateError
 import com.leagueplans.uicommon.utils.airstream.ObservableOps.withKillSwitch
 import com.raquo.airstream.core.{EventStream, Signal}
+import com.raquo.airstream.ownership.{ManualOwner, Subscription}
 import com.raquo.airstream.state.Var
+
+import scala.collection.mutable
 
 object PlanSubscription {
   enum Message {
@@ -38,7 +41,18 @@ final class PlanSubscription(
 ) extends AutoCloseable {
   private var currentLamport = initialLamport
   private val internalStatus = Var[Status](Status.Idle)
-  private val upstream = messages.withKillSwitch(resetOnStop = false)
+
+  // The page takes a while to start listening, as it waits for the game data to load. Changes made
+  // in other tabs meanwhile are kept until then, or this tab would go on without them.
+  private val early = mutable.ListBuffer.empty[Message]
+  private var earlyListener = Option[Subscription](messages.foreach(early += _)(using new ManualOwner))
+  private val takeEarly: EventStream[Message] =
+    EventStream.fromValue((), emitOnce = true).flatMapSwitch { _ =>
+      stopKeepingEarly()
+      EventStream.fromSeq(early.toList, emitOnce = true)
+    }
+
+  private val upstream = EventStream.merge(takeEarly, messages).withKillSwitch(resetOnStop = false)
   private val upstreamKillSwitch = upstream.killSwitch
 
   /** Once the subscription has a problem, it stops for good */
@@ -91,9 +105,15 @@ final class PlanSubscription(
   def close(): Unit =
     ifRunning { _ =>
       unsubscribe()
+      stopKeepingEarly()
       upstreamKillSwitch.kill()
       Status.Failed("Subscription closed")
     }
+
+  private def stopKeepingEarly(): Unit = {
+    earlyListener.foreach(_.kill())
+    earlyListener = None
+  }
   
   private def fail(cause: UpdateError): Unit =
     ifRunning { _ =>

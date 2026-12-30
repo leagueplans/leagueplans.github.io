@@ -16,8 +16,11 @@ final class PlanSubscriptionTest extends AnyFreeSpec with Matchers {
   private val first = LamportTimestamp.initial.increment
   private val second = first.increment
 
-  /** A subscription, with a stand-in for the coordinator */
-  private final class Subscribed {
+  /** A subscription, with a stand-in for the coordinator
+    *
+    * @param listening whether the page is ready for changes from the start, rather than once it calls `listen`
+    */
+  private final class Subscribed(listening: Boolean = true) {
     private val owner = new ManualOwner
     private val messages = EventBus[Message]()
     val saved = mutable.ListBuffer.empty[(LamportTimestamp, StepUpdates | Plan.Settings | Rename)]
@@ -32,7 +35,8 @@ final class PlanSubscriptionTest extends AnyFreeSpec with Matchers {
         (lamport, update) => saved += lamport -> update,
         () => unsubscribed += 1
       )
-    subscription.updates.foreach(received += _)(using owner)
+    def listen(): Unit = subscription.updates.foreach(received += _)(using owner): Unit
+    if (listening) listen()
     private val statusNow = subscription.status.observe(using owner)
 
     def status: Status = statusNow.now()
@@ -69,6 +73,38 @@ final class PlanSubscriptionTest extends AnyFreeSpec with Matchers {
 
       tab.subscription.save(Rename("Here"))
       tab.saved.toList shouldEqual List(second -> Rename("Here"))
+    }
+
+    "passes on changes made in other tabs before anything was listening" in {
+      val tab = Subscribed(listening = false)
+      tab.reply(Message.Update(first, Rename("A")))
+      tab.reply(Message.Update(second, Rename("B")))
+
+      tab.listen()
+      tab.received.toList shouldEqual List(Rename("A"), Rename("B"))
+
+      tab.reply(Message.Update(second.increment, Rename("C")))
+      tab.received.toList shouldEqual List(Rename("A"), Rename("B"), Rename("C"))
+
+      tab.subscription.save(Rename("Here"))
+      tab.saved.toList shouldEqual List(second.increment.increment -> Rename("Here"))
+    }
+
+    "says so when another version of the app took the plan before anything was listening" in {
+      val tab = Subscribed(listening = false)
+      tab.reply(Message.TakenOver)
+      tab.listen()
+      tab.status shouldBe PlanSubscription.TakenOver
+    }
+
+    "can be closed before anything has listened" in {
+      val tab = Subscribed(listening = false)
+      tab.reply(Message.Update(first, Rename("Elsewhere")))
+      tab.subscription.close()
+
+      tab.listen()
+      tab.received shouldBe empty
+      tab.unsubscribed shouldBe 1
     }
 
     "stops if it's missed a change from another tab" in {
