@@ -72,17 +72,17 @@ object InventoryFooter {
       case Success(_) =>
         toasts.publish(
           ToastHub.Type.Success,
-          8.seconds,
+          15.seconds,
           s"Copied the inventory as the $tabName bank tag tab",
-          Some(s"In the game's bank, right-click the + tab and choose Import tag tab. It needs RuneLite's Bank Tags plugin."),
+          Some("In the game's bank, right-click the + tab and choose Import tag tab. Importing needs RuneLite's Bank Tags plugin."),
           key = Some(copyKey)
         )
       case Failure(_) =>
         toasts.publish(
           ToastHub.Type.Error,
-          6.seconds,
+          15.seconds,
           "Couldn't copy to the clipboard",
-          Some("The browser didn't allow it. Try again after clicking on the page."),
+          Some("The browser didn't allow copying. Try again after clicking on the page."),
           key = Some(copyKey)
         )
     }

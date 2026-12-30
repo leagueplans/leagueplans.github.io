@@ -8,7 +8,6 @@ import com.leagueplans.ui.storage.local.PlanLocalStorage
 import com.leagueplans.uicommon.dom.{Button, IconButtonModifiers, ToastHub, Tooltip}
 import com.leagueplans.uicommon.dom.form.Select
 import com.leagueplans.uicommon.facades.floatingui.Placement
-import com.leagueplans.uicommon.utils.dom.CommandKey
 import com.leagueplans.uicommon.utils.laminar.EventProcessorOps.handled
 import com.leagueplans.uicommon.wrappers.floatingui.FloatingConfig
 import com.raquo.airstream.core.Signal
@@ -19,6 +18,7 @@ import org.scalajs.dom
 import org.scalajs.macrotaskexecutor.MacrotaskExecutor.Implicits.global
 
 import scala.concurrent.Future
+import scala.concurrent.duration.DurationInt
 import scala.scalajs.js
 import scala.scalajs.js.annotation.JSImport
 
@@ -68,10 +68,10 @@ object MapSection {
               )(ctx.forester.update(step.id, _.deepCopy(location = Some(point))))
           case None =>
             ctx.toasts.publish(
-              ToastHub.Type.Info,
-              UndoToasts.brief,
-              "Focus a step to place it",
-              Some(s"${CommandKey.name}+click puts the focused step where you click"),
+              ToastHub.Type.Warning,
+              8.seconds,
+              "Couldn't place a step",
+              Some("Focus a step first."),
               key = Some("place-without-focus")
             )
         }
