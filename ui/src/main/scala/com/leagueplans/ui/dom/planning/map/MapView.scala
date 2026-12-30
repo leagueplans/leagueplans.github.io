@@ -40,6 +40,9 @@ object MapView {
     * around a map, since their markers spread around their points */
   private val stepsPadding = 40
 
+  /** How soon before a zoom's animation a move counts as just before it, in milliseconds: a few frames */
+  private val justBefore = 60
+
   @js.native @JSImport("/styles/planning/map/mapView.module.css", JSImport.Default)
   private object Styles extends js.Object {
     val map: String = js.native
@@ -123,6 +126,13 @@ final class MapView(
   private var pin = Option.empty[(Set[Step.ID], WorldPoint)]
   /** The scene and place the pinned card was last drawn for */
   private var pinShown = Option.empty[(Scene, Int)]
+
+  /** Whether the map is partway through an animated zoom, which only the player starts */
+  private var zooming = false
+  /** The last move asked for during that zoom, or just before it */
+  private var waiting = Option.empty[() => Unit]
+  /** The last move made, and when */
+  private var lastMove = Option.empty[(() => Unit, Double)]
 
   private val floors = Floors(map)
   // Made first, so that the lines and entrances go under the markers
@@ -216,7 +226,19 @@ final class MapView(
   def retryIndex(force: Boolean): Future[Unit] =
     floors.retry(force)
 
-  map.on[LeafletEvent]("zoomend", _ => { rebuildScene(); render() })
+  map.on[LeafletEvent]("zoomanim", _ => {
+    zooming = true
+    // Where the zoom ends was settled a frame ago, so a move made since then is about to be undone
+    waiting = lastMove.collect { case (change, at) if dom.window.performance.now() - at < justBefore => change }
+  })
+  map.on[LeafletEvent]("zoomend", _ => {
+    zooming = false
+    rebuildScene()
+    render()
+    val move = waiting
+    waiting = None
+    move.foreach(_())
+  })
   map.on[LeafletEvent]("moveend", _ => render())
   // Markers keep their clicks to themselves, so this is a click on the map itself
   map.on[LeafletMouseEvent]("click", event =>
@@ -360,8 +382,7 @@ final class MapView(
           atlas.extent(newView).filter(area => fittingZoom(area) > map.getZoom()) match {
             // Whole, rather than as a speck at the old zoom
             case Some(area) =>
-              switchTo(newView, point.plane)
-              fit(area)
+              fit(newView, point.plane, area)
             case None =>
               showOn(newView, point, map.getZoom().toInt)
           }
@@ -372,8 +393,7 @@ final class MapView(
             if (view == from) {
               available.flatMap(tiles => TileAreas.largest(TileAreas.groundRegions(tiles))) match {
                 case Some(area) =>
-                  switchTo(newView, newPlane = 0)
-                  fit(area)
+                  fit(newView, newPlane = 0, area)
                 case None =>
                   showOn(newView, start, map.getZoom().toInt)
               }
@@ -388,12 +408,16 @@ final class MapView(
     Math.min(TileKey.nativeZoom, Camera.fittingZoom(area, Camera.Size(size.x, size.y), fitPadding))
   }
 
-  private def fit(area: Area): Unit =
-    map.fitBounds(bounds(area), new FitBoundsOptions {
-      animate = false
-      padding = js.Tuple2(fitPadding, fitPadding)
-      maxZoom = TileKey.nativeZoom.toDouble
-    }): Unit
+  /** Shows the whole of an area of a map */
+  private def fit(newView: Int, newPlane: Int, area: Area): Unit =
+    move { () =>
+      switchTo(newView, newPlane)
+      map.fitBounds(bounds(area), new FitBoundsOptions {
+        animate = false
+        padding = js.Tuple2(fitPadding, fitPadding)
+        maxZoom = TileKey.nativeZoom.toDouble
+      })
+    }
 
   /** The zoom to open another map at, centred on a point there: the zoom now, unless that would
     * show the whole map as a speck */
@@ -402,18 +426,29 @@ final class MapView(
 
   /** Centres the map on a point in the game world, on its map and floor, at the zoom, whether
     * that's in or out */
-  def jump(point: WorldPoint, zoom: Int): Unit = {
-    val (newView, shown) = atlas.project(point)
-    switchTo(newView, shown.plane)
-    map.setView(centre(shown), zoom.toDouble, new ViewOptions { animate = false })
-  }
+  def jump(point: WorldPoint, zoom: Int): Unit =
+    move { () =>
+      val (newView, shown) = atlas.project(point)
+      switchTo(newView, shown.plane)
+      map.setView(centre(shown), zoom.toDouble, new ViewOptions { animate = false })
+    }
 
   /** Centres the map on a point as the map shows it, on its floor, zoomed in at least as far as the
     * zoom */
-  private def showOn(newView: Int, point: WorldPoint, zoom: Int): Unit = {
-    switchTo(newView, point.plane)
-    map.setView(centre(point), Math.max(map.getZoom(), zoom.toDouble), new ViewOptions { animate = false })
-  }
+  private def showOn(newView: Int, point: WorldPoint, zoom: Int): Unit =
+    move { () =>
+      switchTo(newView, point.plane)
+      map.setView(centre(point), Math.max(map.getZoom(), zoom.toDouble), new ViewOptions { animate = false })
+    }
+
+  /** Moves the map, or waits to until it has finished zooming, as Leaflet ignores or undoes a move
+    * made during the animation. Only the last move asked for meanwhile is made. */
+  private def move(change: () => Unit): Unit =
+    if (zooming) waiting = Some(change)
+    else {
+      lastMove = Some((change, dom.window.performance.now()))
+      change()
+    }
 
   private def pxPerTile: Double =
     Math.pow(2, map.getZoom())
@@ -442,6 +477,9 @@ final class MapView(
 
   /** Brings the focused step, or the route through its substeps, into view */
   private def follow(): Unit =
+    move(() => followNow())
+
+  private def followNow(): Unit =
     for {
       focus <- focus
       located = MapScene.framing(plan, focus)
@@ -454,13 +492,12 @@ final class MapView(
       Camera.follow(points, area(map.getBounds()), pxPerTile, Camera.Size(size.x, size.y)) match {
         // The view's bounds were on the other map, so they say nothing about this one. Its zoom may
         // have been the overview's, which would show the new map as a speck.
-        case Move.Stay | Move.Pan(_, _) if mapChanged =>
-          val route = Area.around(points)
-          map.setView(
-            latLng((route.west + route.east) / 2, (route.south + route.north) / 2),
-            Math.max(map.getZoom(), TileKey.nativeZoom.toDouble),
-            new ViewOptions { animate = false }
-          )
+        case _ if mapChanged =>
+          map.fitBounds(bounds(Area.around(points)), new FitBoundsOptions {
+            animate = false
+            padding = js.Tuple2(stepsPadding, stepsPadding)
+            maxZoom = Math.max(map.getZoom(), TileKey.nativeZoom.toDouble)
+          })
         case Move.Stay => ()
         case Move.Pan(x, y) => map.setView(latLng(x, y), map.getZoom(), new ViewOptions { animate = false })
         case Move.Fit(route) =>
