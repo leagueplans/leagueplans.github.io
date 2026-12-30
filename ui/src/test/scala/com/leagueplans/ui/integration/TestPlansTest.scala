@@ -1,7 +1,7 @@
 package com.leagueplans.ui.integration
 
 import com.leagueplans.codec.decoding.Decoder
-import com.leagueplans.ui.model.plan.{Plan, Step}
+import com.leagueplans.ui.model.plan.{Effect, Plan, Repetitions, Requirement, Step}
 import com.leagueplans.ui.projection.calculation.{EffectResolver, StepErrorFinder}
 import com.leagueplans.ui.projection.model.StepError
 import com.leagueplans.ui.storage.ExportedPlanDecoder
@@ -14,7 +14,9 @@ import org.scalatest.Assertion
 import org.scalatest.freespec.AsyncFreeSpec
 import org.scalatest.matchers.should.Matchers
 
+import scala.compiletime.constValue
 import scala.concurrent.{ExecutionContext, Future, Promise}
+import scala.deriving.Mirror
 import scala.scalajs.js
 import scala.scalajs.js.Dynamic
 import scala.scalajs.js.typedarray.{ArrayBuffer, Int8Array, byteArray2Int8Array}
@@ -49,6 +51,13 @@ final class TestPlansTest extends AsyncFreeSpec with Matchers {
     result.future.andThen(_ => owner.killSubscriptions())
   }
 
+  private def stepsOf(plan: Plan): List[Step] =
+    plan.steps.toList.map(plan.steps.nodes)
+
+  /** The positions of all of an enum's cases */
+  private inline def casesOf[T](using mirror: Mirror.SumOf[T]): Set[Int] =
+    (0 until constValue[Tuple.Size[mirror.MirroredElemLabels]]).toSet
+
   /** The problems that the app would show, by step */
   private def problems(plan: Plan): Future[Map[Step.ID, List[StepError]]] =
     new StepErrorFinder(plan.settings, plan.settings.initialPlayer, EffectResolver(plan.settings, cache), cache)
@@ -66,6 +75,28 @@ final class TestPlansTest extends AsyncFreeSpec with Matchers {
       name in read(name).map(_.name shouldBe name)
     )
 
-    "Large has no problems" in hasNoProblems("Large")
+    "only Problems has any problems" - names.filterNot(_ == "Problems").foreach(name =>
+      name in hasNoProblems(name)
+    )
+
+    "Problems has them in the steps that say so" in {
+      for {
+        plan <- read("Problems")
+        problems <- problems(plan)
+      } yield {
+        val steps = stepsOf(plan)
+        steps.filter(step => problems.contains(step.id)).map(_.description) shouldBe
+          steps.map(_.description).filter(_.startsWith("Problem: "))
+      }
+    }
+
+    "Every effect has every kind of effect, repetition, and requirement" in {
+      read("Every effect").map { plan =>
+        val steps = stepsOf(plan)
+        steps.flatMap(_.directEffects.underlying).map(_.ordinal).toSet shouldBe casesOf[Effect]
+        steps.map(_.repetitions.ordinal).toSet shouldBe casesOf[Repetitions]
+        steps.flatMap(_.requirements).map(_.ordinal).toSet shouldBe casesOf[Requirement]
+      }
+    }
   }
 }
