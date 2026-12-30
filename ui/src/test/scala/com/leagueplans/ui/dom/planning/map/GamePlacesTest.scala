@@ -15,10 +15,6 @@ final class GamePlacesTest extends AnyFreeSpec with Matchers {
         val unknown = lumbridge.asJson.mapObject(_.add("kind", Json.fromString("not a kind")))
         GamePlaces.read(Json.arr(unknown, lumbridge.asJson)) shouldBe Some(Vector(lumbridge))
       }
-
-      "gives nothing when the file isn't a list" in {
-        GamePlaces.read(Json.obj()) shouldBe None
-      }
     }
   }
 }

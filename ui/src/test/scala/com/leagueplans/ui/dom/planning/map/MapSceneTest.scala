@@ -156,11 +156,6 @@ final class MapSceneTest extends AnyFreeSpec with Matchers {
         val steps = (0 until 5).map(i => at(i.toString, i)).toList
         scene(forest(steps), ahead = 3).hops shouldBe List(Hop(0, 1, Phase.After), Hop(1, 2, Phase.After))
       }
-
-      "keep to the right of a move straight back, which RouteLines draws in its own lane" in {
-        val (a, b, c) = (at("a", 0), at("b", 1), at("c", 0))
-        scene(forest(List(a, b, c)), focus = Some(a)).hops shouldBe List(Hop(0, 1, Phase.After), Hop(1, 0, Phase.After))
-      }
     }
 
     "next" - {

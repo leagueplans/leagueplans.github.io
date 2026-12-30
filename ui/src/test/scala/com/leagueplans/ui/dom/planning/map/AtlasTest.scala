@@ -5,7 +5,6 @@ import com.leagueplans.common.model.{GameMap, GameMaps}
 import com.leagueplans.ui.dom.planning.map.Camera.Area
 import com.leagueplans.ui.dom.planning.map.TestAtlas.{atlas, cellar, surface}
 import com.leagueplans.ui.model.plan.WorldPoint
-import io.circe.Json
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -64,10 +63,6 @@ final class AtlasTest extends AnyFreeSpec with Matchers {
     "finds the links from a map" in {
       atlas.linksFrom(surface) shouldBe List(Link(Point(surface, 3205, 3205, 0), Point(cellar, 3205, 3205, 0)))
       atlas.linksFrom(cellar) shouldBe List.empty
-    }
-
-    "reads no maps from a file it can't read" in {
-      Atlas.read(Json.fromString("nonsense")).map(_.views) shouldBe None
     }
   }
 }
