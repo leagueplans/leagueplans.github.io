@@ -35,17 +35,25 @@ test("refuses a bundle with no page", () => {
   assert.throws(() => check(bundle), /no index.html/);
 });
 
-test("replaces settings in the bundle, and what was there before", () => {
+test("replaces settings in the bundle, and what was there before, and adds the plans", () => {
   writeFileSync(join(bundle, "_redirects"), "/ https://example.com");
   mkdirSync(join(bundle, "_headers"));
   const to = join(root, "to");
   mkdirSync(to);
   writeFileSync(join(to, "old.js"), "");
-  prepare(bundle, to, { number: 5 });
+  mkdirSync(join(bundle, "test-plans"));
+  writeFileSync(join(bundle, "test-plans/Theirs.plan.gz"), "");
+  const plans = join(root, "plans");
+  mkdirSync(plans);
+  for (const name of ["Large", "Every effect"]) writeFileSync(join(plans, `${name}.plan.gz`), name);
+  prepare(bundle, to, plans, { number: 5 });
   const read = (name: string) => readFileSync(join(to, name), "utf8");
   assert.match(read("_redirects"), /^\/assets\/images\/items\/\* https:\/\/www\.leagueplans\.com\//);
   assert.match(read("_headers"), /noindex/);
   assert.deepEqual(JSON.parse(read("preview.json")), { number: 5 });
+  assert.deepEqual(JSON.parse(read("test-plans/index.json")), ["Every effect.plan.gz", "Large.plan.gz"]);
+  assert.equal(read("test-plans/Large.plan.gz"), "Large");
+  assert.equal(existsSync(join(to, "test-plans/Theirs.plan.gz")), false);
   assert.equal(read("assets/a.js"), "12345");
   assert.equal(existsSync(join(to, "old.js")), false);
 });

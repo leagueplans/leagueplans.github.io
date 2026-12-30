@@ -30,7 +30,7 @@
   color: var(--text-bright);
 }
 
-.devPages {
+.devMenu {
   --select-background: var(--navy-well);
   --select-font-size: 0.75rem;
 }

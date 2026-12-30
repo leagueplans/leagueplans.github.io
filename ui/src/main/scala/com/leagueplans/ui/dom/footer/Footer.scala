@@ -1,25 +1,30 @@
 package com.leagueplans.ui.dom.footer
 
-import com.leagueplans.ui.dom.{DevMode, PullRequest}
+import com.leagueplans.ui.dom.plans.PlanManager
+import com.leagueplans.ui.dom.{DevMode, Environment, PullRequest}
 import com.leagueplans.ui.model.HelpContact
 import com.leagueplans.ui.model.status.StatusTracker
 import com.leagueplans.ui.projection.client.ProjectionClient
+import com.leagueplans.uicommon.dom.ToastHub
 import com.leagueplans.uicommon.dom.form.Select
 import com.leagueplans.uicommon.facades.fontawesome.freesolid.FreeSolid
 import com.leagueplans.uicommon.utils.laminar.FontAwesome
 import com.raquo.airstream.core.{Observer, Signal}
-import com.raquo.laminar.api.{L, enrichSource, optionToModifier, textToTextNode}
+import com.raquo.laminar.api.{L, optionToModifier, textToTextNode}
 import org.scalajs.dom.window
 
 import scala.scalajs.js
 import scala.scalajs.js.annotation.JSImport
 
 object Footer {
-  def apply(statusTracker: StatusTracker): L.HtmlElement =
+  def apply(statusTracker: StatusTracker, manager: PlanManager, toastPublisher: ToastHub.Publisher): L.HtmlElement =
     L.footerTag(
       L.cls(Styles.footer),
       credits,
       L.child.maybe <-- PullRequest.previewed.map(_.map(preview)),
+      Option.when(Environment.current == Environment.Preview)(
+        L.child.maybe <-- TestPlans(manager, toastPublisher).map(_.map(_.amend(L.cls(Styles.devMenu))))
+      ),
       // Pages that are otherwise hard to get to, which are easy to forget about
       Option.when(DevMode.isOn)(
         Select.dropdown[Option[DevMode.Page]](
@@ -30,7 +35,7 @@ object Footer {
           value = Signal.fromValue(None),
           onPick = Observer(_.foreach(page => window.location.href = DevMode.url(page))),
           ariaLabel = Some("Show a page, for development")
-        ).amend(L.cls(Styles.devPages))
+        ).amend(L.cls(Styles.devMenu))
       ),
       PlanProblems(
         projection = statusTracker.getWithDefault(ProjectionClient.projectionStatusKey),
@@ -73,7 +78,7 @@ object Footer {
     val footer: String = js.native
     val credits: String = js.native
     val link: String = js.native
-    val devPages: String = js.native
+    val devMenu: String = js.native
     val donate: String = js.native
   }
 }
