@@ -160,7 +160,7 @@ object ToastHub {
   ): L.Div = {
     val toast = entry.toast
     val leaving = Var(false)
-    val (style, icon, role) = typeSpecificAttributes(toast.`type`)
+    val (style, maybeIcon, role) = typeSpecificAttributes(toast.`type`)
 
     // Give the user time to read, or to reach for a button
     val hovered = Var(false)
@@ -182,7 +182,7 @@ object ToastHub {
     lazy val toastElement: L.Div = L.div(
       L.cls(style),
       L.role(role),
-      FontAwesome.icon(icon).amend(L.svg.cls(Styles.icon)),
+      maybeIcon.map(FontAwesome.icon(_).amend(L.svg.cls(Styles.icon))),
       L.div(
         L.cls(Styles.content),
         L.p(L.cls(Styles.title), toast.title),
@@ -211,12 +211,13 @@ object ToastHub {
   private def prefersReducedMotion: Boolean =
     window.matchMedia("(prefers-reduced-motion: reduce)").matches
 
-  private def typeSpecificAttributes(`type`: Type): (String, IconDefinition, String) =
+  /** Changes to the plan are reported as info all the time, so those have no icon */
+  private def typeSpecificAttributes(`type`: Type): (String, Option[IconDefinition], String) =
     `type` match {
-      case Type.Info => (Styles.info, FreeSolid.faCircleInfo, "status")
-      case Type.Success => (Styles.success, FreeSolid.faCircleCheck, "status")
-      case Type.Warning => (Styles.warning, FreeSolid.faTriangleExclamation, "alert")
-      case Type.Error => (Styles.error, FreeSolid.faCircleExclamation, "alert")
+      case Type.Info => (Styles.info, None, "status")
+      case Type.Success => (Styles.success, Some(FreeSolid.faCircleCheck), "status")
+      case Type.Warning => (Styles.warning, Some(FreeSolid.faTriangleExclamation), "alert")
+      case Type.Error => (Styles.error, Some(FreeSolid.faCircleExclamation), "alert")
     }
 
   private def actionButton(action: Action, dismissObserver: Observer[Unit]): L.Button =

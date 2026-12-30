@@ -17,37 +17,33 @@
   pointer-events: none;
 }
 
+/* As loud as what it says deserves: an error is red, a warning has an amber edge, and a change that
+ * was just made is plain */
 .toast {
+  --toast-border: var(--navy-border);
   position: relative;
   min-height: 0;
   overflow: hidden;
 
   display: flex;
   align-items: flex-start;
-  gap: 0.65rem;
-  padding: 0.6rem 0.4rem 0.7rem 0.75rem;
+  gap: 0.75rem;
+  padding: 0.6rem 0.5rem 0.7rem 0.85rem;
 
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-left: 3px solid var(--toast-accent);
+  border: 1px solid var(--toast-border);
   border-radius: 0.4rem;
 
-  background:
-    linear-gradient(
-      90deg,
-      color-mix(in srgb, var(--toast-accent) 16%, transparent),
-      transparent 45%
-    ),
-    var(--bg-raised);
+  background-color: var(--navy-bar);
   box-shadow: 0 0.4rem 1.2rem rgba(0, 0, 0, 0.5);
 
-  color: #e4e6eb;
-  font-size: 0.9rem;
+  color: var(--text-bright);
+  font-size: 0.875rem;
   line-height: 1.4;
 }
 
 .info {
   composes: toast;
-  --toast-accent: var(--info);
+  --toast-accent: var(--navy-accent);
 }
 
 .success {
@@ -58,57 +54,69 @@
 .warning {
   composes: toast;
   --toast-accent: var(--warning);
+  --toast-border: color-mix(in srgb, var(--warning) 55%, transparent);
 }
 
 .error {
   composes: toast;
   --toast-accent: var(--error);
+  --toast-border: var(--red-border);
+  background-color: var(--red-tint);
 }
 
 .icon {
   flex-shrink: 0;
-  margin-top: 0.15rem;
+  margin-top: 0.1rem;
 
   color: var(--toast-accent);
   font-size: 1.05rem;
 }
 
+/* The action goes to the right of the text, in the middle of its height */
 .content {
   flex-grow: 1;
   align-self: center;
 
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.2rem;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  row-gap: 0.2rem;
 
   overflow-wrap: anywhere;
 }
 
 .title {
+  grid-column: 1;
   font-weight: 500;
 }
 
 .detail {
-  color: #aab0bb;
+  grid-column: 1;
+  color: var(--text-muted);
   font-size: 0.8rem;
 }
 
 .action {
-  margin-top: 0.3rem;
-  padding: 0.15rem 0.5rem;
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+  margin-left: 0.75rem;
+  padding: 0.2rem 0.7rem;
 
-  border: 1px solid color-mix(in srgb, var(--toast-accent) 60%, transparent);
+  border: 1px solid var(--navy-border);
   border-radius: 0.3rem;
 
-  background: none;
-  color: var(--toast-accent);
+  background-color: var(--navy-line);
+  color: var(--text-bright);
   font-family: inherit;
   font-size: 0.8rem;
   font-weight: 500;
 }
 
 .action:hover, .action:focus-visible {
+  background-color: var(--navy-border);
+}
+
+.action:focus-visible {
   background-color: color-mix(in srgb, var(--toast-accent) 15%, transparent);
 }
 
@@ -117,7 +125,7 @@
 }
 
 .action:active {
-  background-color: color-mix(in srgb, var(--toast-accent) 25%, transparent);
+  background-color: var(--navy-accent);
 }
 
 .dismiss {
@@ -128,13 +136,13 @@
   border-radius: 0.3rem;
 
   background: none;
-  color: #9aa0ab;
+  color: var(--text-muted);
   font-size: 1rem;
 }
 
 .dismiss:hover, .dismiss:focus-visible {
   background-color: rgba(255, 255, 255, 0.08);
-  color: white;
+  color: var(--text-bright);
 }
 
 .dismiss:focus-visible {
