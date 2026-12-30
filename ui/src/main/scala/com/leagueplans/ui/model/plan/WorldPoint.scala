@@ -11,7 +11,8 @@ object WorldPoint {
 /** A tile in the game world, in the game's own coordinates.
   *
   * The surface lies roughly within x 1024–3970 and y 2500–4160. Most dungeons and basements are
-  * the surface shifted 6400 north, and minigames and quest areas sit in the band between.
+  * the surface shifted 6400 north, and minigames and quest areas sit in the band between. A few
+  * places off the surface, such as Cerberus's rooms, are south of y 2048 instead.
   *
   * @param plane the floor, from 0 (the ground) to 3
   */

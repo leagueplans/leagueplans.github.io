@@ -347,9 +347,15 @@ final class MapSceneTest extends AnyFreeSpec with Matchers {
     }
 
     "isSurface" - {
-      "is everything south of the row that dungeons start at" in {
+      "reaches as far north as the row that dungeons start at" in {
         MapScene.isSurface(WorldPoint(3200, 4159, plane = 0)) shouldBe true
         MapScene.isSurface(WorldPoint(3200, 4160, plane = 0)) shouldBe false
+      }
+
+      "leaves out what's south of the game's surface map, such as Cerberus's rooms" in {
+        MapScene.isSurface(WorldPoint(3200, 2048, plane = 0)) shouldBe true
+        MapScene.isSurface(WorldPoint(3200, 2047, plane = 0)) shouldBe false
+        MapScene.isSurface(WorldPoint(1240, 1250, plane = 0)) shouldBe false
       }
     }
 
