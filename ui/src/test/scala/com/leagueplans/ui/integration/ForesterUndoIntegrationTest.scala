@@ -182,6 +182,16 @@ final class ForesterUndoIntegrationTest
       harness.check(initial)
     }
 
+    "Changing a duration from 0 ticks to 0 seconds keeps what can be redone" in withHarness { harness =>
+      harness.forester.remove(stepC.id)
+      harness.forester.undo()
+      harness.external.clear()
+
+      harness.forester.update(stepD.id, _.deepCopy(duration = Duration.seconds(0)))
+      harness.external shouldBe empty
+      harness.forester.historyStatus.now().nextRedo.map(_.touched.nodes) shouldEqual Some(Set(stepC.id))
+    }
+
     "Injected batches aren't recorded" in withHarness { harness =>
       harness.forester.inject(List(Update.UpdateData(stepD.id, stepD.deepCopy(description = "remote"))))
       harness.forester.historyStatus.now().nextUndo shouldBe None

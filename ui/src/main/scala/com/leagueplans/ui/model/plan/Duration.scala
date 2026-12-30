@@ -34,4 +34,15 @@ final case class Duration(length: Int, unit: Duration.Unit) {
     
   def toOption: Option[Duration] =
     Option.when(length != 0)(this)
+
+  /** The unit is ignored when both lengths are zero, so 0 ticks equals 0 seconds. Otherwise the units must match
+    * too: 5 ticks and 3 seconds last as long as each other, but aren't equal. */
+  override def equals(obj: Any): Boolean =
+    obj match {
+      case other: Duration => length == other.length && (length == 0 || unit == other.unit)
+      case _ => false
+    }
+
+  override def hashCode(): Int =
+    if (length == 0) 0 else (length, unit).hashCode()
 }
