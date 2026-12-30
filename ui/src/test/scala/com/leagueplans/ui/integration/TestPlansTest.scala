@@ -91,11 +91,12 @@ final class TestPlansTest extends AsyncFreeSpec with Matchers {
       }
     }
 
-    "Every effect has every kind of effect, repetition, and requirement" in {
+    // No mode has both league tasks and grid tiles, so it takes two plans
+    "Every effect and Grid Master have every kind of effect, repetition, and requirement" in {
       // Left out, as any purchase is a problem until the game data has shops
       val purchase = Effect.BuyFromShop(Shop.ID(1), Item.ID(1), quantity = 1, perRefresh = None, arrivalStock = None)
-      read("Every effect").map { plan =>
-        val steps = stepsOf(plan)
+      Future.traverse(List("Every effect", "Grid Master"))(read).map { plans =>
+        val steps = plans.flatMap(stepsOf)
         steps.flatMap(_.directEffects.underlying).map(_.ordinal).toSet shouldBe casesOf[Effect] - purchase.ordinal
         steps.map(_.repetitions.ordinal).toSet shouldBe casesOf[Repetitions]
         steps.flatMap(_.requirements).map(_.ordinal).toSet shouldBe casesOf[Requirement]
