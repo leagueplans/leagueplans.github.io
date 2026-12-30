@@ -9,7 +9,7 @@ import com.leagueplans.ui.storage.ExportedPlanDecoder
 import com.leagueplans.ui.storage.client.{PendingSubscription, PlanSubscription, StorageClient}
 import com.leagueplans.ui.storage.local.{LocalStorage, PlanLocalStorage}
 import com.leagueplans.ui.storage.migrations.MigrationError
-import com.leagueplans.ui.storage.model.errors.{FileSystemError, StoredPlanError, SubscriptionError}
+import com.leagueplans.ui.storage.model.errors.{DeletionError, FileSystemError, StoredPlanError, SubscriptionError}
 import com.leagueplans.ui.storage.model.{LoadProgress, PlanID, PlanMetadata, SchemaVersion}
 import com.leagueplans.uicommon.dom.ToastHub
 import com.leagueplans.uicommon.utils.airstream.EventStreamOps.andThen
@@ -209,23 +209,45 @@ final class PlanManager(val storage: StorageClient, val toasts: ToastHub.Publish
         val planID = subscription.planID
         deleting += planID
         leave(State.Picker(Some(Notice.Info(s"Deleting “$name”…"))))
-        whenDone(storage.delete(planID)) { result =>
-          deleting -= planID
-          result match {
-            case Right(()) =>
-              PlanLocalStorage.forget(planID)
-              if (LocalStorage.get(lastPlanKey).contains(planID)) LocalStorage.remove(lastPlanKey)
-            case Left(_) => ()
-          }
-          if (request == currentRequest)
-            stateVar.set(result match {
-              case Right(()) if (plans.now().keySet - planID).isEmpty && unreadablePlans.now().isEmpty => State.Welcome
-              case Right(()) => State.Picker(Some(Notice.Info(s"Deleted “$name”.")))
-              case Left(error) => State.Picker(Some(Notice.Problem(s"Couldn't delete “$name”", error.message)))
-            })
-        }
+        deleteFiles(planID)(result =>
+          if (request == currentRequest) stateVar.set(afterDeleting(planID, s"“$name”", result))
+        )
 
       case _ => ()
+    }
+
+  /** Deletes a plan that isn't open, such as one that won't open
+    *
+    * @param description what to call the plan when saying how it went
+    */
+  def delete(planID: PlanID, description: String): Unit =
+    if (!deleting.contains(planID) && !isOpenOrOpening(planID)) {
+      deleting += planID
+      deleteFiles(planID)(result =>
+        (stateVar.now(), result) match {
+          case (State.Picker(_), _) => stateVar.set(afterDeleting(planID, description, result))
+          case (_, Left(error)) =>
+            toasts.publish(ToastHub.Type.Error, 15.seconds, s"Couldn't delete $description", Some(error.message))
+          case (_, Right(())) => ()
+        }
+      )
+    }
+
+  private def deleteFiles(planID: PlanID)(onDone: Either[DeletionError, Unit] => Unit): Unit =
+    whenDone(storage.delete(planID)) { result =>
+      deleting -= planID
+      if (result.isRight) {
+        PlanLocalStorage.forget(planID)
+        if (LocalStorage.get(lastPlanKey).contains(planID)) LocalStorage.remove(lastPlanKey)
+      }
+      onDone(result)
+    }
+
+  private def afterDeleting(planID: PlanID, description: String, result: Either[DeletionError, Unit]): State =
+    result match {
+      case Right(()) if (plans.now().keySet - planID).isEmpty && (unreadablePlans.now() - planID).isEmpty => State.Welcome
+      case Right(()) => State.Picker(Some(Notice.Info(s"Deleted $description.")))
+      case Left(error) => State.Picker(Some(Notice.Problem(s"Couldn't delete $description", error.message)))
     }
 
   private def nextRequest(): Int = {

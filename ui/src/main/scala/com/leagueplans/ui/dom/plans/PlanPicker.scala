@@ -1,9 +1,9 @@
 package com.leagueplans.ui.dom.plans
 
 import com.leagueplans.ui.dom.plans.PlanManager.Notice
-import com.leagueplans.ui.dom.plans.actions.DownloadButton
+import com.leagueplans.ui.dom.plans.actions.{DeleteButton, DownloadButton}
 import com.leagueplans.ui.storage.model.{PlanID, PlanMetadata}
-import com.leagueplans.uicommon.dom.{Button, Tooltip}
+import com.leagueplans.uicommon.dom.{Button, Modal, Tooltip}
 import com.leagueplans.uicommon.utils.laminar.EventProcessorOps.handled
 import com.raquo.airstream.core.{Observer, Signal}
 import com.raquo.laminar.api.{L, optionToModifier, seqToModifier, textToTextNode}
@@ -15,7 +15,7 @@ import scala.scalajs.js.annotation.JSImport
 /** Shown when no plan is open: after one was deleted, or when one couldn't be opened. Lists the
   * plans to open, with a note saying what happened, and apart from them any plans that couldn't be
   * read. Each plan's file can be downloaded from here, so that one that won't open can still be
-  * shared when asking for help.
+  * shared when asking for help. Each can be deleted from here too, as Settings only deletes the open plan.
   */
 object PlanPicker {
   /** @param notice what happened, if anything
@@ -25,6 +25,7 @@ object PlanPicker {
   def apply(
     manager: PlanManager,
     notice: Option[Notice],
+    modal: Modal,
     tooltip: Tooltip,
     onNewPlan: () => Unit,
     onImport: () => Unit
@@ -40,7 +41,7 @@ object PlanPicker {
         notice.map(toNotice),
         L.h1(L.cls(Styles.title), "Which plan would you like to open?"),
         L.child.maybe <-- Signal.combine(plans.map(_.isEmpty), manager.listFailed).distinct.map {
-          case (false, _) => Some(toList(manager, plans, tooltip))
+          case (false, _) => Some(toList(manager, plans, modal, tooltip))
           case (true, false) =>
             Some(L.p(L.cls(Styles.empty), "There are no plans to open. You can make a new one, or import a plan file."))
           // The notice says that the plans couldn't be read, so there may be some
@@ -53,7 +54,7 @@ object PlanPicker {
         ),
         L.children <-- manager.unreadablePlans.map(_.toList.sortBy(id => id: String)).distinct.map(unreadable =>
           if (unreadable.isEmpty) List.empty
-          else toUnreadableSection(manager, unreadable, tooltip)
+          else toUnreadableSection(manager, unreadable, modal, tooltip)
         ),
         L.p(L.cls(Styles.muted), "Plans are saved in this browser only. Clearing this site's data deletes them.")
       )
@@ -76,7 +77,7 @@ object PlanPicker {
     val rowText: String = js.native
     val name: String = js.native
     val meta: String = js.native
-    val download: String = js.native
+    val iconButton: String = js.native
     val empty: String = js.native
     val actions: String = js.native
     val action: String = js.native
@@ -117,22 +118,19 @@ object PlanPicker {
   private def toList(
     manager: PlanManager,
     plans: Signal[List[(PlanID, PlanMetadata)]],
+    modal: Modal,
     tooltip: Tooltip
   ): L.Div =
     L.div(
       L.cls(Styles.list),
       L.children <-- plans.split(_._1) { (id, initial, entry) =>
-        // The download button sits beside the row, since buttons can't hold buttons
+        def name(): String = manager.plans.now().get(id).fold(initial._2.name)(_.name)
+        // The other buttons sit beside the row, since buttons can't hold buttons
         L.div(
           L.cls(Styles.entry),
           PlanRow(manager, id, initial._2, entry.map(_._2), tooltip, rowClasses),
-          DownloadButton.icon(
-            id,
-            () => manager.plans.now().get(id).fold(initial._2.name)(_.name),
-            manager.storage,
-            manager.toasts,
-            tooltip
-          ).amend(L.cls(Styles.download))
+          DownloadButton.icon(id, () => name(), manager.storage, manager.toasts, tooltip).amend(L.cls(Styles.iconButton)),
+          DeleteButton.icon(id, () => name(), manager, modal, tooltip).amend(L.cls(Styles.iconButton))
         )
       }
     )
@@ -140,6 +138,7 @@ object PlanPicker {
   private def toUnreadableSection(
     manager: PlanManager,
     unreadable: List[PlanID],
+    modal: Modal,
     tooltip: Tooltip
   ): List[L.HtmlElement] =
     List(
@@ -152,7 +151,8 @@ object PlanPicker {
           L.div(
             L.cls(Styles.entry),
             L.div(L.cls(Styles.row), UnreadablePlans.describe(id, rowClasses)),
-            UnreadablePlans.downloadButton(manager, id, tooltip).amend(L.cls(Styles.download))
+            UnreadablePlans.downloadButton(manager, id, tooltip).amend(L.cls(Styles.iconButton)),
+            UnreadablePlans.deleteButton(manager, id, modal, tooltip).amend(L.cls(Styles.iconButton))
           )
         )
       )

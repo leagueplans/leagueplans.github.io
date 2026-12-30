@@ -1,7 +1,7 @@
 package com.leagueplans.ui.dom.plans
 
 import com.leagueplans.ui.dom.plans.PlanManager.State
-import com.leagueplans.uicommon.dom.{Popover, Tooltip}
+import com.leagueplans.uicommon.dom.{Modal, Popover, Tooltip}
 import com.raquo.airstream.core.Signal
 import com.raquo.laminar.api.{L, textToTextNode}
 
@@ -23,6 +23,7 @@ object LoadingPage {
     state: Signal[State],
     gameData: Signal[LoadingStatus.GameData],
     popover: Popover,
+    modal: Modal,
     tooltip: Tooltip,
     onNewPlan: () => Unit,
     onImport: () => Unit
@@ -39,7 +40,7 @@ object LoadingPage {
           L.div(
             L.cls(Styles.column),
             L.child.maybe <-- plan.map(_.nonEmpty).distinct.map(Option.when(_)(
-              PlanSwitcher(manager, plan, popover, tooltip, onNewPlan, onImport)
+              PlanSwitcher(manager, plan, popover, modal, tooltip, onNewPlan, onImport)
             )),
             LoadingStatus(state, gameData)
           )
