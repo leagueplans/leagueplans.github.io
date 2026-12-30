@@ -1,6 +1,7 @@
 import { defineConfig } from "vite";
 import { cpSync, createReadStream, readFileSync, statSync } from "fs";
 import { extname, resolve, sep } from "path";
+import { fileURLToPath } from "url";
 import { linkOutputDir, uicommonAliases } from "../vite.shared.js";
 
 // The map's tiles are published from their own repository, at map.leagueplans.com. In
@@ -40,6 +41,15 @@ const gameData = {
 
 const servedTypes = { ".png": "image/png", ".json": "application/json" };
 
+// The font's licence asks to go wherever its files do
+const fontLicence = {
+  name: "font-licence",
+  generateBundle() {
+    const file = fileURLToPath(import.meta.resolve("@fontsource-variable/ibm-plex-sans/LICENSE"));
+    this.emitFile({ type: "asset", fileName: "assets/ibm-plex-sans-licence.txt", source: readFileSync(file) });
+  }
+};
+
 /** Serves the files in a directory, which is looked up for each request. */
 function serveFiles(directory) {
   return (req, res) => {
@@ -67,7 +77,7 @@ function findFile(directory, path) {
 
 export default defineConfig(({ command }) => ({
   root: "src/main/web",
-  plugins: mapTilesDir ? [gameData, localMapTiles] : [gameData],
+  plugins: [gameData, fontLicence, ...(mapTilesDir ? [localMapTiles] : [])],
   publicDir: "dynamic",
   resolve: {
     alias: [

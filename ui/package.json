@@ -10,6 +10,7 @@
   },
   "comment": "The packages the Scala façades bind to are declared by @leagueplans/uicommon, which owns the façades themselves.",
   "dependencies": {
+    "@fontsource-variable/ibm-plex-sans": "5.3.1",
     "@leagueplans/uicommon": "*"
   }
 }
