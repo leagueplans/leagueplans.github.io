@@ -139,10 +139,18 @@ final class StorageClient(coordinator: MessagePortClient[ToCoordinator, ToClient
   private val unreadablePlansVar = Var(Set.empty[PlanID])
   private val statusVar = Var[StatusTracker.Status](StatusTracker.Status.Idle).distinct
 
-  private def setBusy(): Unit =
-    statusVar.set(StatusTracker.Status.Busy)
+  private val isChangingPlansVar = Var(false).distinct
 
-  private def updateStatus(failureReason: Option[String] = None): Unit =
+  private def setBusy(): Unit = {
+    statusVar.set(StatusTracker.Status.Busy)
+    updateIsChangingPlans()
+  }
+
+  private def updateIsChangingPlans(): Unit =
+    isChangingPlansVar.set(requests.creates.nonEmpty || requests.deletes.nonEmpty)
+
+  private def updateStatus(failureReason: Option[String] = None): Unit = {
+    updateIsChangingPlans()
     if (
       requests.refreshPlans.isEmpty &&
         requests.creates.isEmpty &&
@@ -157,6 +165,12 @@ final class StorageClient(coordinator: MessagePortClient[ToCoordinator, ToClient
         }
       )
     }
+  }
+
+  /** Whether a plan is being saved for the first time, or deleted. Stopping partway through either can
+    * leave behind part of a plan, which can't be opened. */
+  val isChangingPlans: Signal[Boolean] =
+    isChangingPlansVar.signal
 
   val plansSignal: StrictSignal[Map[PlanID, PlanMetadata]] =
     plansVar.signal

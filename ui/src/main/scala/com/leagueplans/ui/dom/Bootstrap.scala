@@ -58,7 +58,7 @@ object Bootstrap {
       // Listeners run in the order they're added, so this has to come before the warning, which then
       // covers what was being typed
       L.windowEvents(_.onBeforeUnload) --> (_ => finishTyping()),
-      manager.hasUnsavedChanges --> Observer(warnBeforeClosing),
+      Signal.combine(manager.hasUnsavedChanges, manager.storage.isChangingPlans).map(_ || _) --> Observer(warnBeforeClosing),
       pageOverride.binder,
       PullRequest.previewed.map(_.map(_.titled(title))) --> Observer[Option[String]](_.foreach(document.title = _)),
       manager.state --> Observer(PlanListAddress.leaveWhenOpening),
@@ -176,10 +176,10 @@ object Bootstrap {
       case _ => ()
     }
 
-  /** Asks the browser to warn before the tab is closed while changes are being saved */
-  private def warnBeforeClosing(hasUnsavedChanges: Boolean): Unit =
+  /** Asks the browser to warn before the tab is closed while something is being saved, or a plan deleted */
+  private def warnBeforeClosing(isSaving: Boolean): Unit =
     window.onbeforeunload =
-      if (hasUnsavedChanges) _.preventDefault()
+      if (isSaving) _.preventDefault()
       else _ => ()
 
   /** Items are decoded as they're first needed, so that showing a plan doesn't wait for all of
