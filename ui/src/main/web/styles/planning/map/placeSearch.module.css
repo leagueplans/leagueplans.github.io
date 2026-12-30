@@ -17,6 +17,10 @@
   font: inherit;
 }
 
+.input::placeholder {
+  color: var(--text-dim);
+}
+
 .input:focus {
   border-color: var(--navy-accent);
   outline: none;

@@ -82,6 +82,9 @@ final class MapView(
   // Referenced so that the stylesheet is bundled
   private val _ = LeafletStyles
   host.classList.add(Styles.map)
+  // Leaflet lets it take the focus, for its keys
+  host.setAttribute("role", "region")
+  host.setAttribute("aria-label", "Map. The arrow keys move it, and plus and minus zoom.")
 
   private val map =
     new LeafletMap(host, new MapOptions {

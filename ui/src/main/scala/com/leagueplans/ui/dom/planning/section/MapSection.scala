@@ -212,18 +212,17 @@ object MapSection {
       L.cls(Styles.planes),
       L.display <-- shown.map(shown => if (shown.atlas.floors(shown.view) > 1) "" else "none"),
       L.children <-- shown.map(shown => shown.atlas.floors(shown.view)).distinct.map(floors =>
-        (0 until floors).map(p =>
+        (0 until floors).map { p =>
+          val name = if (p == 0) "Ground floor" else s"Floor $p"
           Button(_.handled --> (_ => show(p))).amend(
             L.cls(Styles.plane),
             L.cls(Styles.active) <-- shown.map(_.plane == p),
             L.aria.pressed <-- shown.map(shown => (shown.plane == p).toString),
+            L.aria.label(name),
             p.toString,
-            tooltip.register(
-              L.span(if (p == 0) "Ground floor" else s"Floor $p"),
-              FloatingConfig.basicTooltip(Placement.right)
-            )
+            tooltip.register(L.span(name), FloatingConfig.basicTooltip(Placement.right))
           )
-        )
+        }
       )
     )
 

@@ -83,7 +83,6 @@
 .reset.reset:enabled:hover, .reset.reset:enabled:focus-visible {
   background-color: var(--navy-line);
   color: var(--text-bright);
-  outline: none;
 }
 
 .reset.reset:disabled {
