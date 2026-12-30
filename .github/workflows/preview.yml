@@ -1,0 +1,239 @@
+name: Preview
+on:
+  pull_request_target:
+    types: [labeled, unlabeled, synchronize, reopened, edited, closed]
+
+# Keeps a pull request's version of the site at pr-<number>.dev.leagueplans.com while it has the
+# preview label, and deletes it afterwards. Cloudflare Access lets only the maintainer open it.
+#
+# This event runs main's copy of the workflow, whatever the pull request changes, and even if it has
+# a conflict. GitHub blocks the event in public repositories by default, as running a pull request's
+# code under it can give away the repository's secrets. A policy in the repository's Actions settings
+# allows it for this file only, which has to stay safe:
+# - Pull requests from forks are refused.
+# - Only the build job runs a pull request's code. It has no secrets, a token that can only read what's
+#   already public, and can't write to the caches that other workflows use. Never give it more.
+# - The update job has the token for Cloudflare. It takes only files from the build, and checks them.
+#
+# The label approves every later push too, until it's removed, so treat a preview as code that nobody
+# has reviewed: don't sign in to anything on one, other than Cloudflare Access.
+#
+# The scripts are in .github/preview.
+permissions: {}
+
+env:
+  MAINTAINER: DanielMoss
+
+jobs:
+  decide:
+    # Every pull request that closes, in case deleting its preview failed before. Otherwise, only a
+    # change to the preview label, or to the commits or base of a pull request that has it.
+    if: >-
+      github.event.pull_request.head.repo.id == github.event.repository.id
+      && (github.event.action == 'closed'
+        || github.event.label.name == 'preview'
+        || (!github.event.label
+          && contains(github.event.pull_request.labels.*.name, 'preview')
+          && (github.event.action != 'edited' || github.event.changes.base)))
+    # Taking turns keeps an older run from starting its build last, which would cancel a newer one
+    concurrency:
+      group: decide-preview-of-${{ github.event.pull_request.number }}
+      queue: max
+    # https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2604-Readme.md
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    cache-mode: none
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      action: ${{ steps.decide.outputs.action }}
+      commit: ${{ steps.decide.outputs.commit }}
+      base: ${{ steps.decide.outputs.base }}
+      base-commit: ${{ steps.decide.outputs.baseCommit }}
+      problem: ${{ steps.decide.outputs.problem }}
+    steps:
+    # With the history, to look for conflicts, but only the files that takes
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        ref: main
+        persist-credentials: false
+        fetch-depth: 0
+        filter: blob:none
+        sparse-checkout: .github/preview
+
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version-file: package.json
+        package-manager-cache: false
+
+    - name: Decide what to do
+      id: decide
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: node .github/preview/decide.ts
+
+  # Runs the pull request's code. See the top of this file before changing what it can reach.
+  #
+  # The caches are kept by job name, so sharing Publish's means that this starts from main's.
+  build:
+    needs: decide
+    if: needs.decide.outputs.action == 'build'
+    # A newer push makes an older build pointless
+    concurrency:
+      group: build-preview-of-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    cache-mode: read
+    permissions:
+      contents: read
+    env:
+      GAME_DATA_DIR: game-data
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        ref: ${{ needs.decide.outputs.base-commit }}
+        persist-credentials: false
+        fetch-depth: 0
+        filter: blob:none
+
+    # GitHub keeps a merge of its own for each pull request, but it can be hours behind the base
+    - name: Merge the pull request into its base
+      env:
+        COMMIT: ${{ needs.decide.outputs.commit }}
+      run: |
+        git fetch --quiet origin "$COMMIT"
+        git -c user.name=preview -c user.email=preview@localhost merge --quiet --no-ff --no-edit "$COMMIT"
+
+    # The items are in a repository of their own, always taken at its latest
+    - name: Check out the game data
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        repository: leagueplans/game-data
+        path: game-data
+        persist-credentials: false
+
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version-file: package.json
+
+    - uses: coursier/cache-action@ee0650f98295f27a505e4bfd284c9bfaa913a465 # v9.0.1
+
+    - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      with:
+        distribution: temurin
+        java-version-file: .java-version
+
+    - uses: sbt/setup-sbt@9491e4c02f17d1c7117b88ca1d882a6eb61c1895 # v1.6.1
+      with:
+        sbt-runner-version: 1.13.0
+
+    - name: Install npm packages
+      run: npm ci
+
+    # The Test workflow runs the tests, so that a preview needn't wait for them. The limit is on this
+    # step so that running out of time counts as a failure, rather than as being cancelled.
+    - name: Bundle javascript
+      timeout-minutes: 20
+      run: npm run build
+
+    # There are over 17,000, and previews take them from the live site
+    - name: Leave out the items' icons
+      run: rm -rf ui/target/vite/assets/images/items
+
+    - name: Upload the bundle
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: preview
+        path: ui/target/vite
+        if-no-files-found: error
+        retention-days: 1
+
+  update:
+    needs: [decide, build]
+    # Even if a job before it failed, to say so, or to delete the preview of one that has closed
+    if: >-
+      !cancelled()
+      && needs.decide.result != 'skipped'
+      && needs.decide.outputs.action != 'none'
+      && needs.build.result != 'cancelled'
+    # Runs for one pull request take turns. All of them are kept waiting, as GitHub would otherwise
+    # keep only the newest, and could drop the one that deletes a preview.
+    concurrency:
+      group: update-preview-of-${{ github.event.pull_request.number }}
+      queue: max
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    cache-mode: none
+    # Gives its secrets only to main
+    environment:
+      name: preview
+      deployment: false
+    permissions:
+      contents: read
+      pull-requests: write # To comment
+    env:
+      NUMBER: ${{ github.event.pull_request.number }}
+      COMMIT: ${{ needs.decide.outputs.commit }}
+      BASE: ${{ needs.decide.outputs.base }}
+      BASE_COMMIT: ${{ needs.decide.outputs.base-commit }}
+      RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        ref: main
+        persist-credentials: false
+        sparse-checkout: .github/preview
+
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version-file: package.json
+        package-manager-cache: false
+
+    - name: Check that it's still what to do
+      id: settle
+      env:
+        GH_TOKEN: ${{ github.token }}
+        ACTION: ${{ needs.decide.outputs.action }}
+        PROBLEM: ${{ needs.decide.outputs.problem }}
+        BUILD: ${{ needs.build.result }}
+      run: node .github/preview/settle.ts
+
+    - name: Download the bundle
+      if: steps.settle.outputs.action == 'publish'
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: preview
+        path: ${{ runner.temp }}/bundle
+
+    - name: Check the bundle
+      if: steps.settle.outputs.action == 'publish'
+      env:
+        BUNDLE: ${{ runner.temp }}/bundle
+      run: node .github/preview/bundle.ts
+
+    - name: Install wrangler
+      if: steps.settle.outputs.action == 'publish' || steps.settle.outputs.action == 'delete'
+      working-directory: .github/preview
+      run: npm ci --omit=dev --ignore-scripts
+
+    - name: Publish or delete the preview
+      id: publish
+      if: steps.settle.outputs.action == 'publish' || steps.settle.outputs.action == 'delete'
+      env:
+        ACTION: ${{ steps.settle.outputs.action }}
+        CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      run: node .github/preview/publish.ts
+
+    # Whether or not the steps before it worked, as it says which did
+    - name: Comment on the pull request
+      if: always() && steps.settle.outputs.action && steps.settle.outputs.action != 'none'
+      env:
+        GH_TOKEN: ${{ github.token }}
+        ACTION: ${{ steps.settle.outputs.action }}
+        PROBLEM: ${{ steps.settle.outputs.problem }}
+        STATE: ${{ steps.publish.outputs.state }}
+        URL: ${{ steps.publish.outputs.url }}
+      run: node .github/preview/comment.ts

@@ -15,7 +15,9 @@ updates:
         patterns:
           - "*"
   - package-ecosystem: npm
-    directory: /
+    directories:
+      - /
+      - /.github/preview
     schedule:
       interval: weekly
     cooldown:

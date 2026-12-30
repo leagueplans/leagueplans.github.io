@@ -74,6 +74,8 @@ This runs sbt itself, and writes the finished site to `ui/target/vite`. `npm run
 
 The [Publish](.github/workflows/publish.yml) workflow builds the site when a change to it reaches `main`, and deploys it to GitHub Pages.
 
+While a pull request has the `preview` label, the [Preview](.github/workflows/preview.yml) workflow keeps its version of the site at an address of its own, which only the maintainer can open, and comments with a link. The scripts it uses are in `.github/preview`.
+
 ## Attribution
 
 Created using intellectual property belonging to Jagex Limited under the terms of Jagex's [Fan Content Policy](https://legal.jagex.com/docs/policies/fan-content-policy). This content is not endorsed by or affiliated with Jagex.

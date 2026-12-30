@@ -40,6 +40,14 @@ jobs:
     - name: Install npm packages
       run: npm ci
 
+    # Node runs them as they are, without checking their types
+    - name: Test the Preview workflow's scripts
+      working-directory: .github/preview
+      run: |
+        npm ci --ignore-scripts
+        npx tsc --project .
+        node --test "*.test.ts"
+
     - uses: coursier/cache-action@ee0650f98295f27a505e4bfd284c9bfaa913a465 # v9.0.1
 
     - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
