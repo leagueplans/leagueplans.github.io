@@ -12,10 +12,11 @@ import com.leagueplans.ui.model.player.Player
 import com.leagueplans.ui.model.player.item.{EquipPlan, ItemTransfer}
 import com.leagueplans.ui.model.player.item.ItemTransfer.{Rejection, Settings, Target}
 import com.leagueplans.uicommon.dom.{Popover, Tooltip}
+import com.leagueplans.uicommon.utils.dom.DragLeave
 import com.raquo.airstream.core.Signal
 import com.raquo.airstream.state.Var
 import com.raquo.laminar.api.{L, enrichSource, eventPropToProcessor, seqToModifier, textToTextNode}
-import org.scalajs.dom.{DataTransferDropEffectKind, DragEvent, Element, Node}
+import org.scalajs.dom.{DataTransferDropEffectKind, DragEvent}
 
 import scala.scalajs.js
 import scala.scalajs.js.annotation.JSImport
@@ -113,7 +114,7 @@ final class ItemDrag(
         ).distinct,
         L.onDragEnter.compose(_.withCurrentValueOf(targetVerdict)) --> (onEnterOver(_, _)),
         L.onDragOver.compose(_.withCurrentValueOf(targetVerdict)) --> (onEnterOver(_, _)),
-        L.onDragLeave.filter(event => !isWithin(event, panel.ref)) --> (_ =>
+        L.onDragLeave.filter(event => !DragLeave.isWithin(event, panel.ref)) --> (_ =>
           if (hovered.now().contains(target)) hovered.set(None)
         ),
         L.onDrop.compose(_.withCurrentValueOf(targetVerdict, runner.run)) --> {
@@ -142,18 +143,6 @@ final class ItemDrag(
       L.cls(ItemDrag.Styles.rejectedCaption) := rejected,
       text
     )
-
-  /** Whether a dragleave is only moving between the element's own descendants. Browsers don't
-    * always say where the pointer went, so without that it goes by where the pointer is.
-    */
-  private def isWithin(event: DragEvent, element: Element): Boolean =
-    event.relatedTarget match {
-      case node: Node => element.contains(node)
-      case _ =>
-        val bounds = element.getBoundingClientRect()
-        event.clientX > bounds.left && event.clientX < bounds.right &&
-          event.clientY > bounds.top && event.clientY < bounds.bottom
-    }
 }
 
 object ItemDrag {
