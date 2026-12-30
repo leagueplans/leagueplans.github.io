@@ -11,7 +11,7 @@ import com.leagueplans.ui.storage.client.PlanSubscription
 import com.leagueplans.ui.storage.local.{PlanLocalStorage, ViewerAccountStorage}
 import com.leagueplans.ui.storage.model.{Rename, StepUpdates}
 import com.leagueplans.uicommon.dom.{ContextMenu, Modal, Popover, ToastHub, Tooltip}
-import com.raquo.airstream.core.{Observer, Signal}
+import com.raquo.airstream.core.{Observer, Signal, Transaction}
 import com.raquo.airstream.state.{Val, Var}
 import com.raquo.laminar.api.{L, enrichSource}
 
@@ -41,28 +41,28 @@ object PlanningPageBootstrap {
     val timings = projectionClient.timings
 
 
-    val history = PlanHistory(initialSteps, saveSteps = Observer(updates => subscription.save(StepUpdates(updates))))
+    val history = PlanHistory(
+      initialPlan.copy(steps = initialSteps),
+      // The subscription only hears of changes made in other tabs
+      save = Observer { update =>
+        subscription.save(update)
+        update match {
+          // So that the plan switcher lists the new name. Saving waits for the transaction that this runs
+          // in to end, so this does too, or the list would be read before the name is saved.
+          case _: Rename => Transaction(_ => manager.refreshPlans()): Unit
+          case _ => ()
+        }
+      }
+    )
     val forester = history.forester
     val (focusedStep, focusController) = FocusController(forester)
-    val settings = Var(initialPlan.settings)
-    val name = Var(initialPlan.name)
     val planStorage = PlanLocalStorage(subscription.planID)
 
     val openPlan = OpenPlan(
       subscription.planID,
-      name.signal,
-      rename = newName => {
-        subscription.save(Rename(newName))
-        name.set(newName)
-        // So that the plan switcher lists the new name
-        manager.refreshPlans()
-      },
-      changeMode = mode => {
-        // The subscription only hears of changes made in other tabs
-        val newSettings = Plan.Settings.Deferred(mode)
-        subscription.save(newSettings)
-        settings.set(newSettings)
-      }
+      history.name,
+      history.rename,
+      changeMode = mode => history.changeSettings(Plan.Settings.Deferred(mode))
     )
 
     // Once the user picks another plan, this one stays on the page, locked, until that one's ready
@@ -71,7 +71,7 @@ object PlanningPageBootstrap {
       case _ => true
     }.distinct
     // Names the plan being opened in its place, if there is one
-    val current = Signal.combine(manager.state, name.signal).map((state, ownName) =>
+    val current = Signal.combine(manager.state, history.name).map((state, ownName) =>
       PlanSwitcher.toCurrent(state).filter((id, _) => id != subscription.planID).orElse(Some((subscription.planID, ownName)))
     )
 
@@ -82,7 +82,7 @@ object PlanningPageBootstrap {
       PlanSwitcher(manager, current, popover, tooltip, onNewPlan, onImport),
       locked,
       LoadingStatus(manager.state, Val(LoadingStatus.GameData.Loaded)),
-      settings.signal,
+      history.settings,
       account,
       history,
       // The account applies at once; the worker's problems catch up when it's worked them out
@@ -108,11 +108,10 @@ object PlanningPageBootstrap {
     ).amend(
       // Subscription events
       subscription.updates.collect { case StepUpdates(updates) => updates.map(cache.retiredItems.replaceMerged) } --> Observer(forester.inject),
-      subscription.updates.collect { case s: Plan.Settings => s } --> settings,
-      subscription.updates.collect { case Rename(newName) => newName } --> name,
+      subscription.updates.collect { case update: (Plan.Settings | Rename) => update } --> Observer(history.inject),
       // Projection notifications
       forester.updates --> Observer(projectionClient.applyForestUpdates),
-      settings.signal.changes --> Observer(projectionClient.updateSettings),
+      history.settings.changes --> Observer(projectionClient.updateSettings),
       focusedStep.changes --> Observer(projectionClient.changeFocus),
       account.signal.changes --> Observer { (account: ViewerAccount) =>
         ViewerAccountStorage.save(account)

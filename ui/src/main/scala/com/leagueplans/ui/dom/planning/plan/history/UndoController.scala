@@ -9,8 +9,8 @@ import com.raquo.laminar.api.{L, enrichSource, seqToModifier}
 import scala.concurrent.duration.DurationInt
 import scala.scalajs.js
 
-/** Undoes and redoes changes to a plan's steps, then focuses the affected step and reports what
-  * happened */
+/** Undoes and redoes changes to a plan, then focuses the affected step, if there is one, and reports
+  * what happened */
 final class UndoController(
   history: PlanHistory,
   focusController: FocusController,
@@ -20,10 +20,10 @@ final class UndoController(
   def redo(): Unit = history.redo()
 
   val undoLabel: Signal[Option[String]] =
-    history.status.map(_.nextUndo.map(StepChangeLabel.describe))
+    history.status.map(_.nextUndo.map(PlanChangeLabel.describe))
 
   val redoLabel: Signal[Option[String]] =
-    history.status.map(_.nextRedo.map(StepChangeLabel.describe))
+    history.status.map(_.nextRedo.map(PlanChangeLabel.describe))
 
   // Holding down the shortcut undoes many changes in quick succession. They're reported
   // together, in one toast that's updated as each change is undone.
@@ -47,7 +47,10 @@ final class UndoController(
     )
 
   private def refocus(change: Change): Unit =
-    focusController.update((focus, forest) => UndoFocus.target(change, forest, focus))
+    change match {
+      case Change.Steps(change) => focusController.update((focus, forest) => UndoFocus.target(change, forest, focus))
+      case _: (Change.Settings | Change.Name) => ()
+    }
 
   private def reportApplied(outcome: Outcome): Unit = {
     val now = js.Date.now()
@@ -58,8 +61,8 @@ final class UndoController(
 
   private def describe(outcomes: List[Outcome]): String =
     outcomes match {
-      case List(Outcome.Undone(change)) => s"Undid: ${StepChangeLabel.describe(change)}"
-      case List(Outcome.Redone(change)) => s"Redid: ${StepChangeLabel.describe(change)}"
+      case List(Outcome.Undone(change)) => s"Undid: ${PlanChangeLabel.describe(change)}"
+      case List(Outcome.Redone(change)) => s"Redid: ${PlanChangeLabel.describe(change)}"
       case _ =>
         val undos = outcomes.count(_.isInstanceOf[Outcome.Undone])
         val redos = outcomes.count(_.isInstanceOf[Outcome.Redone])
@@ -76,7 +79,11 @@ final class UndoController(
     toastPublisher.publish(
       ToastHub.Type.Warning,
       10.seconds,
-      s"Couldn't $action: ${StepChangeLabel.describe(change)}",
-      detail = Some("Another tab has changed those steps since.")
+      s"Couldn't $action: ${PlanChangeLabel.describe(change)}",
+      detail = Some(change match {
+        case _: Change.Steps => "Another tab has changed those steps since."
+        case _: Change.Settings => "Another tab has changed the game mode since."
+        case _: Change.Name => "Another tab has renamed the plan since."
+      })
     )
 }

@@ -3,7 +3,8 @@ package com.leagueplans.ui.dom.planning.plan.history
 import com.leagueplans.common.model.Skill
 import com.leagueplans.ui.dom.planning.forest.Forester
 import com.leagueplans.ui.model.common.forest.Forest
-import com.leagueplans.ui.model.plan.{Requirement, Step}
+import com.leagueplans.ui.model.plan.{Plan, Requirement, Step}
+import com.leagueplans.ui.model.player.mode.MainGame
 import com.leagueplans.ui.model.player.skill.Level
 import com.leagueplans.uicommon.dom.ToastHub
 import com.raquo.airstream.core.Observer
@@ -23,7 +24,10 @@ final class UndoToastsTest extends AnyFreeSpec with Matchers {
     val bus = EventBus[ToastHub.Toast]()
     var toasts = List.empty[ToastHub.Toast]
     bus.events.foreach(toast => toasts :+= toast)(using owner)
-    val history = PlanHistory(Forest.from(Map(step.id -> step), Map.empty, List(step.id)), Observer.empty)
+    val history = PlanHistory(
+      Plan("Plan", Forest.from(Map(step.id -> step), Map.empty, List(step.id)), MainGame.settings),
+      Observer.empty
+    )
     val forester = history.forester
     forester.signal.foreach(_ => ())(using owner)
     val undoToasts = UndoToasts(history, ToastHub.Publisher(bus.writer))

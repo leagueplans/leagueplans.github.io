@@ -21,6 +21,7 @@ object PlanElement {
   /** @param planID tells steps cut from this plan from those cut from a copy of it
     * @param hotkeysEnabled whether the keyboard shortcuts act, which they shouldn't while the plan
     *                       is hidden
+    * @param undoEnabled the same for undo and redo, which act on more than the steps
     * @param tips whether to show the hints for newcomers
     * @param planHasEffects whether any step in the plan has an effect
     * @param detailsCollapsed whether the step details are folded away, which a newcomer is asked to
@@ -29,6 +30,7 @@ object PlanElement {
   def apply(
     planID: PlanID,
     hotkeysEnabled: Signal[Boolean],
+    undoEnabled: Signal[Boolean],
     tips: PlanningTips,
     planHasEffects: Signal[Boolean],
     history: PlanHistory,
@@ -96,6 +98,7 @@ object PlanElement {
       PlanTips.nextSteps(forester.signal, planHasEffects, tips),
       HotkeyModifiers(
         hotkeysEnabled,
+        undoEnabled,
         focusContext.focusID,
         focusController,
         stepMover,

@@ -13,9 +13,12 @@ object HotkeyModifiers {
     * the step behind it as well */
   val ownKeysAttribute: String = "data-own-keys"
 
-  /** @param enabled whether the shortcuts act, which they shouldn't while the plan is hidden */
+  /** @param enabled whether the shortcuts act, which they shouldn't while the plan is hidden
+    * @param undoEnabled the same for undo and redo, which act on more than the steps
+    */
   def apply(
     enabled: Signal[Boolean],
+    undoEnabled: Signal[Boolean],
     focus: Signal[Option[Step.ID]],
     focusController: FocusController,
     stepMover: StepMover,
@@ -32,7 +35,7 @@ object HotkeyModifiers {
       toClipboardListener(enabled, focus, stepClipboard),
       toStepModifierListeners(enabled, focus, newStepDraft, stepDeleter, editDescription, rowSelection),
       toRowEditListener(enabled, rowSelection),
-      toHistoryListener(enabled, undoController)
+      toHistoryListener(undoEnabled, undoController)
     )
 
   /** D shows or hides the step details */

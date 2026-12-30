@@ -68,6 +68,10 @@ object PlanningPage {
     // position, and any drafts
     val isFullWidth = viewedSection.signal.map(_.exists(_.fullWidth)).distinct
     val hotkeysEnabled = Signal.combine(isFullWidth, locked).map(!_ && !_)
+    // Changes made in Settings can be undone there too, though it hides the plan
+    val undoEnabled = Signal.combine(hotkeysEnabled, viewedSection.signal, locked).map(
+      (hotkeysEnabled, section, locked) => hotkeysEnabled || (section.exists(_.key == SectionKey.Settings) && !locked)
+    ).distinct
     val dragSession = DragSession()
     val stepEditor = StepEditor(forester, focusContext, cache.items)
     val undoToasts = UndoToasts(history, toastPublisher)
@@ -83,6 +87,7 @@ object PlanningPage {
       PlanElement(
         openPlan.id,
         hotkeysEnabled,
+        undoEnabled,
         tips,
         planHasEffects,
         history,
