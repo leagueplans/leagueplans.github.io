@@ -24,25 +24,29 @@ object Breadcrumbs {
     L.navTag(
       L.cls(Styles.crumbs),
       L.aria.label("Superstep path"),
+      // Only when they change, as an edit is saved just before the click that leaves it is heard, which
+      // would otherwise replace the crumb that was pressed
       L.children <-- Signal.combine(stepSignal.map(_.id), forestSignal).map((id, forest) =>
-        forest.ancestors(id).reverse.flatMap(forest.get) match {
+        forest.ancestors(id).reverse.flatMap(forest.get).map(step => (step.id, step.description))
+      ).distinct.map(
+        _ match {
           case Nil => List(L.span("Top level"))
           case ancestors =>
-            ancestors.zipWithIndex.flatMap((ancestor, index) =>
+            ancestors.zipWithIndex.flatMap { case ((ancestor, description), index) =>
               Option.when(index > 0)(L.span(L.cls(Styles.separator), "›")).toList :+
-                toCrumb(ancestor, focusController, tooltip)
-            )
+                toCrumb(ancestor, description, focusController, tooltip)
+            }
         }
       )
     )
 
   /** The tooltip shows the whole description, since long ones are cut short in the crumb */
-  private def toCrumb(step: Step, focusController: FocusController, tooltip: Tooltip): L.Button =
-    Button(_.handledAs(step.id) --> Observer(focusController.set)).amend(
+  private def toCrumb(step: Step.ID, description: String, focusController: FocusController, tooltip: Tooltip): L.Button =
+    Button(_.handledAs(step) --> Observer(focusController.set)).amend(
       L.cls(Styles.crumb),
-      step.description,
+      description,
       tooltip.register(
-        L.span(L.cls(Styles.tooltip), step.description),
+        L.span(L.cls(Styles.tooltip), description),
         FloatingConfig.basicTooltip(Placement.bottom)
       )
     )
