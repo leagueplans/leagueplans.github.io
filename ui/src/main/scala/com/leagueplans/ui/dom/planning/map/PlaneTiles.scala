@@ -1,16 +1,16 @@
 package com.leagueplans.ui.dom.planning.map
 
 import com.leagueplans.common.model.{GameMaps, TileIndex, TileKey}
-import com.leagueplans.ui.dom.DevMode
+import com.leagueplans.ui.dom.Environment
 import com.leagueplans.uicommon.facades.leaflet.{TileCoords, TileLayer, TileLayerOptions}
 
 object PlaneTiles {
   /** Where the map tiles are published: a subdomain of their own, so that nothing published with
-    * them could run as the app. In development, Vite serves them at `/map-tiles`, from the live
+    * them could run as the app. On this machine, Vite serves them at `/map-tiles`, from the live
     * site or from a local render.
     */
   val root: String =
-    if (DevMode.isOn) "/map-tiles" else "https://map.leagueplans.com"
+    if (Environment.current == Environment.Local) "/map-tiles" else "https://map.leagueplans.com"
 
   /** The furthest zoom in. Past [[TileKey.nativeZoom]], the native tiles are scaled up. */
   val maxZoom = 5

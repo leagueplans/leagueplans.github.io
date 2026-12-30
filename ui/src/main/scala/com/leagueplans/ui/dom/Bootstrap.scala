@@ -39,6 +39,7 @@ object Bootstrap {
     val manager = PlanManager(StorageClient(), toastPublisher)
     manager.start(listOnly = PlanListAddress.isRequested)
 
+    val title = document.title
     val pageOverride = DevMode.PageOverride(manager.state)
 
     L.div(
@@ -59,6 +60,7 @@ object Bootstrap {
       L.windowEvents(_.onBeforeUnload) --> (_ => finishTyping()),
       manager.hasUnsavedChanges --> Observer(warnBeforeClosing),
       pageOverride.binder,
+      PullRequest.previewed.map(_.map(_.titled(title))) --> Observer[Option[String]](_.foreach(document.title = _)),
       manager.state --> Observer(PlanListAddress.leaveWhenOpening),
       L.div(
         L.cls(Styles.page),

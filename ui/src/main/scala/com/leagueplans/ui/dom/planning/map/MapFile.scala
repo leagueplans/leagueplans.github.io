@@ -1,5 +1,6 @@
 package com.leagueplans.ui.dom.planning.map
 
+import com.leagueplans.ui.dom.FetchJson
 import com.raquo.airstream.core.Signal
 import com.raquo.airstream.state.Var
 import io.circe.Json
