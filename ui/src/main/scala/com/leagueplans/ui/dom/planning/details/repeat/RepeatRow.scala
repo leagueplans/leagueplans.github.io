@@ -134,7 +134,7 @@ object RepeatRow {
     def saveGroup(leaves: List[Leaf], combinator: Combinator, max: Option[Int]): Unit =
       current.foreach { step =>
         if (leaves.isEmpty) {
-          undoToasts.report("Removed the step's last condition", Some("It repeats once now"))(
+          undoToasts.report("Removed the step's last condition", Some("The step now runs once."))(
             forester.update(step.id, _.deepCopy(repetitions = Repetitions.once))
           )
           chosenUntil.set(None)
@@ -183,8 +183,8 @@ object RepeatRow {
             conditions.clearDrafts()
             limitDraft.set(None)
             undoToasts.report(
-              if (count == 1) "The step repeats once again" else s"The step repeats ${count.withCommas} times again",
-              Some("Its conditions were removed")
+              "Removed the step's conditions",
+              Some(if (count == 1) "The step runs once again." else s"The step runs ${count.withCommas} times again.")
             )(forester.update(step.id, _.deepCopy(repetitions = Repetitions.Fixed(count))))
           case (false, Repetitions.Fixed(_)) =>
             chosenUntil.set(None)
