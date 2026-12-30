@@ -1,9 +1,9 @@
 package com.leagueplans.scraper.main.runner
 
 import com.leagueplans.scraper.main.CommandLineArgs
+import com.leagueplans.scraper.reporter.RunResult
 import com.leagueplans.scraper.wiki.http.WikiClient
-import com.leagueplans.scraper.wiki.streaming.PageStream
-import zio.{Chunk, RIO, Scope, Task, Trace, ZIO}
+import zio.{RIO, Scope, Task, Trace, ZIO}
 
 import java.nio.file.Path
 import scala.util.{Failure, Success}
@@ -25,5 +25,5 @@ object ScrapeRunner {
 }
 
 trait ScrapeRunner {
-  def run(using Trace): RIO[Scope, Chunk[PageStream.Error]]
+  def run(using Trace): RIO[Scope, RunResult]
 }

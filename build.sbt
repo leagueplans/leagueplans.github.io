@@ -126,7 +126,7 @@ lazy val scraper =
       // Prints the output as it is, rather than as sbt's own log messages
       run / outputStrategy := Some(StdoutOutput)
     )
-    .dependsOn(common.jvm % "compile->compile;test->test")
+    .dependsOn(common.jvm % "compile->compile;test->test", gamecache % "compile->compile;test->test")
 
 /** Renders the map's tiles from the game cache, for publishing to the map-tiles repository.
   *

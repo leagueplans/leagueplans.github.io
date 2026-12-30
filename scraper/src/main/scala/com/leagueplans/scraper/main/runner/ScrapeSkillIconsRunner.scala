@@ -1,10 +1,11 @@
 package com.leagueplans.scraper.main.runner
 
 import com.leagueplans.scraper.dumper.ImageDumper
+import com.leagueplans.scraper.reporter.RunResult
 import com.leagueplans.scraper.wiki.http.WikiClient
 import com.leagueplans.scraper.wiki.scraper.SkillIconScraper
-import com.leagueplans.scraper.wiki.streaming.{PageStream, pageMapZIO, pageRun}
-import zio.{Chunk, Task, Trace, UIO, ZIO}
+import com.leagueplans.scraper.wiki.streaming.{pageMapZIO, pageRun}
+import zio.{Task, Trace, UIO, ZIO}
 
 import java.nio.file.Path
 
@@ -17,10 +18,10 @@ object ScrapeSkillIconsRunner {
 }
 
 final class ScrapeSkillIconsRunner(dumper: ImageDumper, client: WikiClient) extends ScrapeRunner {
-  def run(using Trace): UIO[Chunk[PageStream.Error]] =
+  def run(using Trace): UIO[RunResult] =
     SkillIconScraper
       .scrape(client)
       .pageMapZIO((path, icon) => dumper.dump(path, icon))
       .pageRun
-      .map((errors, _) => errors)
+      .map((errors, _) => RunResult(errors))
 }
