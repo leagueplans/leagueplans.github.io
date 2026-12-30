@@ -239,6 +239,6 @@ object HotkeyModifiers {
       case _ => false
     }
 
-  private def modalIsOpen(): Boolean =
+  private[planning] def modalIsOpen(): Boolean =
     Option(document.querySelector(":modal")).nonEmpty
 }
