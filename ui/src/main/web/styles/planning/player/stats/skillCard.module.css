@@ -1,7 +1,3 @@
-.card {
-  width: 21rem;
-}
-
 .headWrap {
   display: flex;
   flex-direction: column;
@@ -69,8 +65,4 @@
 
 .preview {
   margin: 0;
-}
-
-.levelInput {
-  width: 3.5rem;
 }
