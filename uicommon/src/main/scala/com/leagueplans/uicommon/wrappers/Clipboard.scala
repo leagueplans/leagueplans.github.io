@@ -1,7 +1,8 @@
 package com.leagueplans.uicommon.wrappers
 
-import com.leagueplans.codec.decoding.Decoder
+import com.leagueplans.codec.decoding.{Decoder, DecodingFailure}
 import com.leagueplans.codec.encoding.Encoder
+import com.leagueplans.codec.parsing.ParsingFailure
 import com.leagueplans.uicommon.facades.clipboard.ClipboardItem
 import com.leagueplans.uicommon.utils.dom.DOMException
 import org.scalajs.dom
@@ -9,12 +10,12 @@ import org.scalajs.dom.{Blob, BlobPropertyBag, console, window, Clipboard as Fac
 
 import scala.scalajs.js
 import scala.scalajs.js.JSConverters.*
-import scala.scalajs.js.typedarray.{AB2TA, ArrayBuffer, Int8Array, TA2AB}
+import scala.scalajs.js.typedarray.{AB2TA, Int8Array, TA2AB}
 
 object Clipboard {
   def apply[T : {Decoder, Encoder}](
     contentType: String,
-    decode: Decoder[T] ?=> Array[Byte] => Either[?, T]
+    decode: Decoder[T] ?=> Array[Byte] => Either[ParsingFailure | DecodingFailure, T]
   ): Clipboard[T] =
     new Clipboard(window.navigator.clipboard, contentType, decode)
     
@@ -31,7 +32,7 @@ object Clipboard {
 final class Clipboard[T : {Decoder, Encoder}](
   underlying: Facade,
   contentType: String,
-  decode: Decoder[T] ?=> Array[Byte] => Either[?, T]
+  decode: Decoder[T] ?=> Array[Byte] => Either[ParsingFailure | DecodingFailure, T]
 ) {
   private val transferType =
     s"web application/$contentType-encoded"
@@ -47,9 +48,10 @@ final class Clipboard[T : {Decoder, Encoder}](
     underlying.write(Array(item).toJSArray)
   }
 
-  /** What's on the clipboard, or None if it isn't one of these. The promise rejects if the browser
+  /** What's on the clipboard, or None if it isn't one of these. If it is, but can't be read, such as one
+    * that another version of the site put there, the error says why. The promise rejects if the browser
     * won't let the page look. */
-  def read(): js.Promise[Option[T]] =
+  def read(): js.Promise[Option[Either[ParsingFailure | DecodingFailure, T]]] =
     js.async(
       try {
         val items = js.await(underlying.read())
@@ -58,7 +60,7 @@ final class Clipboard[T : {Decoder, Encoder}](
           case Some(item) =>
             val blob = js.await(item.getType(transferType))
             val buffer = js.await(blob.arrayBuffer())
-            decodeBuffer(buffer)
+            Some(decode(Int8Array(buffer).toArray))
         }
       } catch {
         case refused @ DOMException.NotAllowed(_) =>
@@ -68,7 +70,4 @@ final class Clipboard[T : {Decoder, Encoder}](
           None
       }
     )
-
-  private def decodeBuffer(data: ArrayBuffer): Option[T] =
-    decode(Int8Array(data).toArray).toOption
 }
