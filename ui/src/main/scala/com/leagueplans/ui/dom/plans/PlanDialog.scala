@@ -1,22 +1,17 @@
 package com.leagueplans.ui.dom.plans
 
-import com.leagueplans.uicommon.dom.{Button, Modal, StrokedIcon}
+import com.leagueplans.uicommon.dom.{Button, DialogFrame, Modal}
 import com.leagueplans.uicommon.utils.laminar.EventProcessorOps.handledAs
 import com.raquo.laminar.api.{L, seqToModifier, textToTextNode}
 
 import scala.scalajs.js
 import scala.scalajs.js.annotation.JSImport
 
-/** The frame shared by the dialogs for making, importing and deleting plans, in the style of the
-  * keyboard shortcuts' dialog
-  */
+/** What the dialogs for making, importing and deleting plans share */
 object PlanDialog {
   @js.native @JSImport("/styles/plans/planDialog.module.css", JSImport.Default)
   object Styles extends js.Object {
     val dialog: String = js.native
-    val titleBar: String = js.native
-    val title: String = js.native
-    val close: String = js.native
 
     val body: String = js.native
     val label: String = js.native
@@ -41,20 +36,7 @@ object PlanDialog {
 
   /** A form, so that Enter submits it. The caller listens for the submissions. */
   def apply(titleID: String, title: String, modal: Modal)(content: L.Modifier[L.FormElement]*): L.FormElement =
-    L.form(
-      L.cls(Styles.dialog),
-      L.aria.labelledBy(titleID),
-      L.div(
-        L.cls(Styles.titleBar),
-        L.h2(L.cls(Styles.title), L.idAttr(titleID), title),
-        Button(_.handledAs(()) --> (_ => modal.close())).amend(
-          L.cls(Styles.close),
-          L.aria.label("Close"),
-          StrokedIcon.close()
-        )
-      ),
-      content
-    )
+    DialogFrame(L.form, titleID, title, modal)(L.cls(Styles.dialog), content)
 
   def body(content: L.Modifier[L.Div]*): L.Div =
     L.div(L.cls(Styles.body), content)

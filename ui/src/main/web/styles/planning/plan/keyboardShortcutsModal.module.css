@@ -1,48 +1,5 @@
 .modal {
   width: min(880px, calc(100vw - 32px));
-  max-height: calc(100vh - 32px);
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-
-  border: 1px solid var(--navy-line);
-  border-radius: 8px;
-  background-color: var(--navy-panel);
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
-  color: var(--text-bright);
-  font-family: var(--font-ui);
-}
-
-.titleBar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 12px 10px 20px;
-  border-bottom: 1px solid var(--navy-line);
-}
-
-.title {
-  margin: 0;
-  font-size: 1rem;
-  font-weight: 600;
-}
-
-.close {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-
-  border: 1px solid transparent;
-  border-radius: 5px;
-  background: none;
-  color: var(--text-muted);
-}
-
-.close:hover, .close:focus-visible {
-  background-color: var(--navy-line);
-  color: var(--text-bright);
 }
 
 .columns {
