@@ -5,11 +5,15 @@ import com.leagueplans.ui.model.plan.Plan
 import com.leagueplans.ui.model.status.StatusTracker
 import com.leagueplans.ui.projection.client.WorkerFailure
 import com.leagueplans.ui.storage.client.PlanSubscription
+import com.leagueplans.uicommon.dom.Button
 import com.leagueplans.uicommon.facades.fontawesome.commontypes.IconDefinition
 import com.leagueplans.uicommon.facades.fontawesome.freesolid.FreeSolid
+import com.leagueplans.uicommon.utils.laminar.EventProcessorOps.handled
 import com.leagueplans.uicommon.utils.laminar.FontAwesome
 import com.raquo.airstream.core.{EventStream, Signal}
-import com.raquo.laminar.api.{L, textToTextNode}
+import com.raquo.airstream.state.Var
+import com.raquo.laminar.api.{L, optionToModifier, seqToModifier, textToTextNode}
+import org.scalajs.dom.window
 
 import scala.scalajs.js
 import scala.scalajs.js.annotation.JSImport
@@ -48,51 +52,69 @@ object PageBanner {
         apply(
           Styles.error,
           FreeSolid.faCircleExclamation,
-          "Lost connection with the file system. Changes to this plan can't be saved.",
-          "Reload the page to reconnect. To keep the changes made since the connection was lost, download the plan" +
-            s" first, then import the file. $cause"
-        ).amend(
-          AsyncButton("Download this plan", () => download(plan)).amend(L.cls(Styles.action))
-        )
+          "This plan can't be saved",
+          "Download it first to keep the changes you've made since, then reload the page and import the file.",
+          AsyncButton("Download this plan", () => download(plan)).amend(L.cls(Styles.mainAction)),
+          reloadButton(Styles.action)
+        )(details = Some(cause))
       // Nothing has gone wrong in these, so they're styled as warnings rather than errors
       case Reason.TakenOver =>
-        apply(
-          Styles.warning,
-          FreeSolid.faTriangleExclamation,
-          "This plan has been opened in a tab running a different version of the site.",
-          "Changes made here can't be saved. Reload this page to continue editing it."
+        warning(
+          "This plan is open in a tab running a different version of the site",
+          "Changes made here can't be saved. Reload the page to continue editing your plan."
         )
       case Reason.SiteUpdated =>
-        apply(
-          Styles.warning,
-          FreeSolid.faTriangleExclamation,
-          "The site has been updated.",
-          "Reload the page to carry on."
-        )
+        warning("The site has been updated", "Reload the page to carry on.")
       case Reason.NotWorkedOut =>
-        apply(
-          Styles.warning,
-          FreeSolid.faTriangleExclamation,
-          "Your character can't be worked out, as part of the site couldn't be loaded.",
+        warning(
+          "Your character can't be worked out, as part of the site couldn't be loaded",
           "Changes to this plan are still saved. Check your connection, then reload the page."
         )
     }
+
+  private def warning(title: String, whatToDo: String): L.Div =
+    apply(Styles.warning, FreeSolid.faTriangleExclamation, title, whatToDo, reloadButton(Styles.mainAction))(details = None)
 
   // Nothing here goes through the storage worker, which may be gone
   private def download(plan: Signal[Plan]): EventStream[Unit] =
     EventStream.fromValue(()).sample(plan).flatMapSwitch(plan => PlanDownload(plan.name, PlanDownload.toExport(plan)))
 
-  private def apply(style: String, icon: IconDefinition, title: String, detail: String): L.Div =
+  // The browser asks first if a change is still being saved. It doesn't once saving has failed, however the
+  // page is reloaded.
+  private def reloadButton(style: String): L.Button =
+    Button(_.handled --> (_ => window.location.reload())).amend(L.cls(style), "Reload the page")
+
+  /** @param details what's only needed when asking for help, which starts out hidden */
+  private def apply(style: String, icon: IconDefinition, title: String, whatToDo: String, actions: L.Button*)(
+    details: Option[String]
+  ): L.Div = {
+    val showsDetails = Var(false)
     L.div(
       L.cls(style),
-      L.role("alert"),
       FontAwesome.icon(icon).amend(L.svg.cls(Styles.icon)),
       L.div(
         L.cls(Styles.text),
-        L.p(L.cls(Styles.title), title),
-        L.p(L.cls(Styles.detail), detail)
-      )
+        // Without the details, or a screen reader would read all of it again when they're opened
+        L.span(
+          L.role("alert"),
+          L.span(L.cls(Styles.title), title),
+          whatToDo
+        ),
+        " ",
+        details.map(text =>
+          List(
+            Button(_.handled --> (_ => showsDetails.update(!_))).amend(
+              L.cls(Styles.detailsButton),
+              L.aria.expanded <-- showsDetails,
+              L.text <-- showsDetails.signal.map(if (_) "Hide details" else "Details")
+            ),
+            L.p(L.cls(Styles.details), L.hidden <-- showsDetails.signal.map(!_), text)
+          )
+        )
+      ),
+      L.div(L.cls(Styles.actions), actions)
     )
+  }
 
   @js.native @JSImport("/styles/planning/pageBanner.module.css", JSImport.Default)
   private object Styles extends js.Object {
@@ -101,7 +123,10 @@ object PageBanner {
     val icon: String = js.native
     val text: String = js.native
     val title: String = js.native
-    val detail: String = js.native
+    val detailsButton: String = js.native
+    val details: String = js.native
+    val actions: String = js.native
     val action: String = js.native
+    val mainAction: String = js.native
   }
 }

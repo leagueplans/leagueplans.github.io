@@ -1,34 +1,40 @@
 .banner {
   display: flex;
-  align-items: flex-start;
-  gap: 0.65rem;
-  padding: 0.5rem 1rem;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.6rem 1rem;
 
-  border-bottom: 1px solid color-mix(in srgb, var(--banner-accent) 50%, transparent);
-  background-color: color-mix(in srgb, var(--banner-accent) 18%, var(--bg-base));
+  border-bottom: 1px solid var(--banner-line);
 
-  color: #e4e6eb;
+  color: var(--text-soft);
   font-family: var(--font-ui);
-  font-size: 0.9rem;
-  line-height: 1.4;
+  font-size: 0.8125rem;
+  line-height: 1.45;
 }
 
 .warning {
   composes: banner;
-  --banner-accent: var(--warning);
+  --banner-line: color-mix(in srgb, var(--warning) 60%, transparent);
+  background-color: var(--navy-bar);
+}
+
+.warning > .icon {
+  color: var(--warning);
 }
 
 .error {
   composes: banner;
-  --banner-accent: var(--error);
+  --banner-line: var(--red-border);
+  background-color: var(--red-tint);
+}
+
+.error > .icon {
+  color: var(--red);
 }
 
 .icon {
-  flex-shrink: 0;
-  margin-top: 0.15rem;
-
-  color: var(--banner-accent);
-  font-size: 1.05rem;
+  flex: none;
+  font-size: 1.25rem;
 }
 
 .text {
@@ -37,29 +43,54 @@
 }
 
 .title {
-  font-weight: 500;
+  display: block;
+
+  color: var(--text-bright);
+  font-size: 0.875rem;
+  font-weight: 600;
 }
 
-.detail {
-  color: #aab0bb;
-  font-size: 0.8rem;
+.detailsButton {
+  padding: 0;
+
+  border: 0;
+  border-radius: 2px;
+  background: none;
+
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.detailsButton:hover {
+  color: var(--text-bright);
+}
+
+.details {
+  margin-top: 0.3rem;
+
+  color: var(--text-muted);
+  font-size: 0.75rem;
   overflow-wrap: anywhere;
 }
 
-.action {
-  flex-shrink: 0;
-  align-self: center;
-  padding: 0.3rem 0.75rem;
-
-  border: 1px solid color-mix(in srgb, var(--banner-accent) 60%, transparent);
-  border-radius: 5px;
-  background-color: color-mix(in srgb, var(--banner-accent) 25%, var(--bg-base));
-
-  color: inherit;
-  font-family: inherit;
-  font-size: 0.85rem;
+.actions {
+  flex: none;
+  display: flex;
+  gap: 0.5rem;
 }
 
-.action:hover {
-  background-color: color-mix(in srgb, var(--banner-accent) 40%, var(--bg-base));
+.action {
+  composes: button from "/styles/plans/planDialog.module.css";
+}
+
+/* Lighter than in a dialog, to stand out from the red. Doubled to outrank the dialog's own. */
+.action.action:not(:hover, :focus-visible) {
+  background-color: var(--navy-line);
+}
+
+.mainAction {
+  composes: button primary from "/styles/plans/planDialog.module.css";
 }
