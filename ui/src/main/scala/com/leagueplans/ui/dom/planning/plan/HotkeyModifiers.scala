@@ -6,7 +6,9 @@ import com.leagueplans.ui.model.plan.Step
 import com.raquo.airstream.core.{EventStream, Signal}
 import com.raquo.laminar.api.{L, enrichSource, eventPropToProcessor, seqToModifier}
 import com.raquo.laminar.modifiers.Binder
-import org.scalajs.dom.{Element, HTMLElement, HTMLInputElement, KeyValue, KeyboardEvent, document, window}
+import org.scalajs.dom.{Element, EventTarget, HTMLElement, HTMLInputElement, HTMLTextAreaElement, KeyValue, KeyboardEvent, document, window}
+
+import scala.concurrent.duration.DurationDouble
 
 object HotkeyModifiers {
   /** Marks something that keys pressed in it are for, such as an open menu, so that they don't reach
@@ -28,15 +30,18 @@ object HotkeyModifiers {
     editDescription: Step.ID => Unit,
     undoController: UndoController,
     rowSelection: RowSelection
-  ): L.Modifier[L.Element] =
+  ): L.Modifier[L.Element] = {
+    val backspaceGuard = BackspaceGuard()
     List(
       toFocusChangeListener(enabled, focusController),
       toStepMovementListener(enabled, focus, stepMover),
       toClipboardListener(enabled, focus, stepClipboard),
-      toStepModifierListeners(enabled, focus, newStepDraft, stepDeleter, editDescription, rowSelection),
+      toStepModifierListeners(enabled, focus, newStepDraft, stepDeleter, editDescription, rowSelection, backspaceGuard),
+      toBackspaceGuardListeners(backspaceGuard),
       toRowEditListener(enabled, rowSelection),
       toHistoryListener(undoEnabled, undoController)
     )
+  }
 
   /** D shows or hides the step details */
   def detailsToggle(enabled: Signal[Boolean], toggle: () => Unit): Binder.Base =
@@ -139,9 +144,11 @@ object HotkeyModifiers {
     newStepDraft: NewStepDraft,
     stepDeleter: StepDeleter,
     editDescription: Step.ID => Unit,
-    rowSelection: RowSelection
+    rowSelection: RowSelection,
+    backspaceGuard: BackspaceGuard
   ): Binder.Base =
     singleKeyPresses(enabled)
+      .filterNot(event => backspaceGuard.ignores(event.key))
       .compose(_.withCurrentValueOf(focusSignal)) --> { (event, focus) =>
         (ShortcutKey(event), focus) match {
           case ("n", focus) =>
@@ -156,6 +163,15 @@ object HotkeyModifiers {
           case _ => /* Do nothing */
         }
       }
+
+  /** Tells the guard about every key and click, ahead of anything that acts on one, or that stops it
+    * getting any further */
+  private def toBackspaceGuardListeners(guard: BackspaceGuard): L.Modifier[L.Element] =
+    List(
+      L.documentEvents(_.onKeyDown.useCapture) -->
+        (event => guard.onKeyDown(event.key, event.repeat, isTextBox(event.target), event.timeStamp.millis)),
+      L.documentEvents(_.onMouseDown.useCapture) --> (_ => guard.onClick())
+    )
 
   /** Enter edits the selected effect or requirement's amount. Enter on a button or a step keeps
     * its usual meaning. */
@@ -194,16 +210,14 @@ object HotkeyModifiers {
       case _ => false
     }
 
-  private val ignoredTags = Set("textarea", "select")
   /** Inputs that keep the focus once clicked, but that nothing can be typed into */
   private val untypedInputs = Set("radio", "checkbox")
 
   private def shouldIgnore(event: KeyboardEvent): Boolean =
     event.target match {
       case e: Element =>
-        ignoredTags.contains(e.tagName.toLowerCase) ||
-          isTypedInput(e) ||
-          isContentEditable(e) ||
+        e.tagName.toLowerCase == "select" ||
+          isTextBox(e) ||
           isUsedByDropdown(event, e) ||
           e.closest(s"[$ownKeysAttribute]") != null ||
           modalIsOpen()
@@ -217,14 +231,10 @@ object HotkeyModifiers {
     element.getAttribute("role") == "combobox" &&
       (element.getAttribute("aria-expanded") == "true" || !(event.ctrlKey || event.metaKey))
 
-  private def isTypedInput(element: Element): Boolean =
-    element match {
+  private def isTextBox(target: EventTarget): Boolean =
+    target match {
       case e: HTMLInputElement => !untypedInputs.contains(e.`type`)
-      case _ => false
-    }
-
-  private def isContentEditable(element: Element): Boolean =
-    element match {
+      case _: HTMLTextAreaElement => true
       case e: HTMLElement => e.isContentEditable
       case _ => false
     }
