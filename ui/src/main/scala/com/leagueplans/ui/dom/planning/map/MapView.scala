@@ -551,7 +551,8 @@ final class MapView(
       L.div(L.cls(Styles.link), PlaceMarkers.foldedMap, PlaceMarkers.label(s"To ${atlas.name(link.to.map)}", tooltip)),
       activateNow = true
     )
-    root.ref.addEventListener("click", (event: dom.MouseEvent) => {
+    // One that places a step is left for the map
+    root.ref.addEventListener("click", (event: dom.MouseEvent) => if (!isPlacing(event)) {
       event.stopPropagation()
       showOn(link.to.map, WorldPoint(link.to.x, link.to.y, link.to.plane), openingZoom(link.to.map))
     })
