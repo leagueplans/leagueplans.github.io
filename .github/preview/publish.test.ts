@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { asksToSignIn, publish, remove, type Tools } from "./publish.ts";
+import { checkPrivate, publish, remove, type Tools } from "./publish.ts";
 
 const page = "https://pr-5.dev.leagueplans.com";
 const deployment = "https://1a2b3c4d.dev.leagueplans.com";
 const answer = (status: number, location?: string) => async () => ({ status, headers: new Headers(location ? { location } : {}) });
+const challenge = async () => ({ status: 403, headers: new Headers({ "cf-mitigated": "challenge" }) });
 const signIn = answer(302, "https://team.cloudflareaccess.com/cdn-cgi/access/login/x");
 const published = (urls = [page]) => JSON.stringify({ preview: { urls }, deployment: { urls: [deployment] } });
 
@@ -37,7 +38,13 @@ test("finds the address after wrangler's progress", async () => {
   assert.equal(states.at(-1), `published ${page}`);
 });
 
-test("deletes a preview that it can't show to be private", async () => {
+test("publishes a preview if Cloudflare challenges the check", async () => {
+  const { states, tools } = fakeTools({ open: challenge });
+  await publish(5, tools);
+  assert.equal(states.at(-1), `published ${page}`);
+});
+
+test("deletes a preview that opens without signing in, or that wasn't published properly", async () => {
   const opens = (exposed: string): Tools["open"] => url => (url === exposed ? answer(200)() : signIn());
   const down: Tools["open"] = async () => { throw new Error("down"); };
   for (const options of [
@@ -67,13 +74,14 @@ test("tries again to delete, and doesn't mind if there's nothing there", async (
   }
 });
 
-test("only counts Cloudflare's sign-in page", async () => {
-  assert.equal(await asksToSignIn(page, { open: signIn, wait: 0 }), true);
-  for (const open of [answer(200), answer(404), answer(302, "/elsewhere"), answer(302, "https://cloudflareaccess.com.example.com/")])
-    assert.equal(await asksToSignIn(page, { open, wait: 0 }), false);
+test("only accepts Cloudflare's sign-in page, or its challenge", async () => {
+  for (const open of [signIn, challenge]) await checkPrivate(page, { open, wait: 0 });
+  for (const open of [answer(200), answer(403), answer(404), answer(302, "/elsewhere"), answer(302, "https://cloudflareaccess.com.example.com/")])
+    await assert.rejects(checkPrivate(page, { open, wait: 0 }), /instead of asking to sign in/);
 });
 
 test("tries an address again after a passing fault", async () => {
   const answers = [async () => { throw new Error("not yet"); }, answer(503), answer(429), signIn];
-  assert.equal(await asksToSignIn(page, { open: () => answers.shift()!(), wait: 0 }), true);
+  await checkPrivate(page, { open: () => answers.shift()!(), wait: 0 });
+  assert.equal(answers.length, 0);
 });
