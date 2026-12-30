@@ -49,6 +49,11 @@ final class GameMapLocatorTest extends AnyFreeSpec with Matchers {
         locator.unlocate(Point(7, 1002, 1007, 0)) shouldBe Some((3210, 9615, 0))
       }
 
+      "prefers a zone to the square around it" in {
+        val zoneInSquare = map(8, squares = List(Piece(3200, 9600, 0, 1, 640, 640)), zones = List(Piece(4000, 4000, 0, 1, 648, 648)))
+        GameMapLocator(List(zoneInSquare)).unlocate(Point(8, 650, 651, 0)) shouldBe Some((4002, 4003, 0))
+      }
+
       "finds nothing where a map shows nothing" in {
         locator.unlocate(Point(7, 5000, 5000, 0)) shouldBe None
         locator.unlocate(Point(7, 2890, 5320, 1)) shouldBe None

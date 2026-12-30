@@ -20,7 +20,7 @@ final class OptionByteCodecTest extends CodecSpec {
       forAll(testRoundTripSerialisation[Option[Byte]](_, Decoder.decodeLen))
 
     "decoding should fail for a multibyte len" in(
-      Decoder.decode[Byte](
+      Decoder.decode[Option[Byte]](
         Encoding.Len(Array(0b0, 0b1))
       ).left.value shouldBe a[DecodingFailure]
     )
