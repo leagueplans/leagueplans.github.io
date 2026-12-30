@@ -164,7 +164,7 @@ final class ItemActionsTest extends AnyFreeSpec with Matchers {
     "equips a weapon, saying what it unequipped" in {
       val action = ItemActions.equip(Holding(scimitar, noted = false, Kind.Inventory), player, items)
       action.map(_.report) shouldBe Some("Equipped Rune scimitar")
-      action.flatMap(_.detail) shouldBe Some("Unequipped Bronze sword")
+      action.flatMap(_.detail) shouldBe Some("Unequipped Bronze sword.")
       // The sword is taken off where the move applies, rather than by a move of its own
       action.map(_.effects) shouldBe
         Some(List(MoveItem(scimitar.id, Exact(1), Kind.Inventory, notedInSource = false, EquipmentSlot.Weapon, noteInTarget = false)))
@@ -184,7 +184,7 @@ final class ItemActionsTest extends AnyFreeSpec with Matchers {
       )
       val action = ItemActions.depositInventory(holding, items)
       action.map(_.effects) shouldBe Some(List(DepositAll(DepositSource.Inventory)))
-      action.flatMap(_.detail) shouldBe Some("1 stack at this step")
+      action.flatMap(_.detail) shouldBe Some("1 stack at this step.")
       ItemEffects.deposits(DepositSource.Inventory, holding, items) shouldBe
         List(MoveItem(logs.id, Exact(20), Kind.Inventory, notedInSource = true, Kind.Bank, noteInTarget = false))
     }
@@ -221,7 +221,7 @@ final class ItemActionsTest extends AnyFreeSpec with Matchers {
       action.detail shouldBe Some("+50 bank slots, paid from the bank")
 
       ItemActions.buyBankSpace(player).flatMap(_.detail) shouldBe
-        Some("+50 bank slots, but neither the inventory nor the bank holds enough coins")
+        Some("+50 bank slots. The step shows a problem, as there aren't enough coins.")
       ItemActions.buyBankSpace(player.copy(bankSpace = BankSpace(Set.empty, blocksBought = 9))) shouldBe None
     }
   }

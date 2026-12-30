@@ -4,7 +4,7 @@ import com.leagueplans.ui.dom.planning.player.card.Card
 import com.leagueplans.ui.dom.planning.player.item.ItemActionRunner
 import com.leagueplans.ui.dom.planning.player.item.card.ItemCardParts.{noFocusNotice, noFocusTip}
 import com.leagueplans.ui.model.player.item.ItemActions.Action
-import com.leagueplans.ui.model.player.item.{BankSpace, Depository, ItemActions}
+import com.leagueplans.ui.model.player.item.{BankSpace, Depository, ItemActions, ItemEffects}
 import com.leagueplans.ui.model.player.{Player, ViewerAccount}
 import com.leagueplans.uicommon.dom.{Popover, Tooltip}
 import com.leagueplans.uicommon.facades.floatingui.Placement
@@ -97,7 +97,13 @@ object BankSpaceCard {
           actionButton(purchase, "Buy more space", s"All ${BankSpace.blockPrices.size} blocks are bought", runner, tooltip, close),
           Signal.combine(runner.playerAtInsertion, purchase).map((player, purchase) =>
             val bought = s"${player.bankSpace.blocksBought} of ${BankSpace.blockPrices.size} blocks bought"
-            purchase.flatMap(_.detail).fold(s"$bought.")(detail => s"${detail.capitalize}. $bought.")
+            purchase.fold(s"$bought.") { _ =>
+              val cost = ItemEffects.coinsFor(player.bankSpace.blocksBought + 1, player) match {
+                case Some(place) => s"paid from the ${place.name.toLowerCase}"
+                case None => "but neither the inventory nor the bank holds enough coins"
+              }
+              s"+${BankSpace.blockSlots} bank slots, $cost. $bought."
+            }
           )
         )
       ),

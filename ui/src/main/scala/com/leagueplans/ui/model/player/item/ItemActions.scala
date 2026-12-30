@@ -196,7 +196,7 @@ object ItemActions {
         List(move),
         s"Equipped ${holding.item.fullName}",
         s"Equip ${holding.item.fullName}${if (displaced.isEmpty) "" else s", unequipping $displaced"}",
-        Option.when(displaced.nonEmpty)(s"Unequipped $displaced")
+        Option.when(displaced.nonEmpty)(s"Unequipped $displaced.")
       )
     }
 
@@ -221,19 +221,19 @@ object ItemActions {
     )
 
   /** Buys the next block of bank space, or None once they're all bought. Its detail says where the
-    * coins come from, or that there aren't enough, which the plan also shows as a problem. */
+    * coins come from. If there aren't enough, it's still bought, and the step shows a problem. */
   def buyBankSpace(player: Player): Option[Action] = {
     val block = player.bankSpace.blocksBought + 1
     BankSpace.price(block).map { price =>
       val paidFrom = ItemEffects.coinsFor(block, player) match {
-        case Some(place) => s"paid from the ${place.name.toLowerCase}"
-        case None => "but neither the inventory nor the bank holds enough coins"
+        case Some(place) => s", paid from the ${place.name.toLowerCase}"
+        case None => ". The step shows a problem, as there aren't enough coins."
       }
       Action(
         List(BuyBankSpace(block)),
         s"Bought bank space block $block",
         s"Buy block $block for ${price.withCommas} coins",
-        Some(s"+${BankSpace.blockSlots} bank slots, $paidFrom")
+        Some(s"+${BankSpace.blockSlots} bank slots$paidFrom")
       )
     }
   }
@@ -253,9 +253,9 @@ object ItemActions {
     Option.when(stacks > 0)(
       Action(
         List(DepositAll(source)),
-        s"Deposited $what",
+        s"Banked the $what",
         s"Deposit $what",
-        Some(if (stacks == 1) "1 stack at this step" else s"$stacks stacks at this step")
+        Some(if (stacks == 1) "1 stack at this step." else s"$stacks stacks at this step.")
       )
     )
   }
