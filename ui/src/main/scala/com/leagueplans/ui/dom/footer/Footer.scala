@@ -1,6 +1,6 @@
 package com.leagueplans.ui.dom.footer
 
-import com.leagueplans.ui.dom.DevMode
+import com.leagueplans.ui.dom.{DevMode, PullRequest}
 import com.leagueplans.ui.model.HelpContact
 import com.leagueplans.ui.model.status.StatusTracker
 import com.leagueplans.ui.projection.client.ProjectionClient
@@ -8,7 +8,7 @@ import com.leagueplans.uicommon.dom.form.Select
 import com.leagueplans.uicommon.facades.fontawesome.freesolid.FreeSolid
 import com.leagueplans.uicommon.utils.laminar.FontAwesome
 import com.raquo.airstream.core.{Observer, Signal}
-import com.raquo.laminar.api.{L, optionToModifier, textToTextNode}
+import com.raquo.laminar.api.{L, enrichSource, optionToModifier, textToTextNode}
 import org.scalajs.dom.window
 
 import scala.scalajs.js
@@ -19,6 +19,7 @@ object Footer {
     L.footerTag(
       L.cls(Styles.footer),
       credits,
+      L.child.maybe <-- PullRequest.previewed.map(_.map(preview)),
       // Pages that are otherwise hard to get to, which are easy to forget about
       Option.when(DevMode.isOn)(
         Select.dropdown[Option[DevMode.Page]](
@@ -51,6 +52,9 @@ object Footer {
       link("https://creativecommons.org/licenses/by-nc-sa/3.0/", "CC BY-NC-SA 3.0"),
       ")."
     )
+
+  private def preview(pullRequest: PullRequest): L.HtmlElement =
+    L.span("Preview of ", link(pullRequest.url, s"#${pullRequest.number}"), s" at ${pullRequest.shortCommit}")
 
   private def link(url: String, text: String): L.Anchor =
     L.a(L.cls(Styles.link), L.href(url), L.target("_blank"), text)

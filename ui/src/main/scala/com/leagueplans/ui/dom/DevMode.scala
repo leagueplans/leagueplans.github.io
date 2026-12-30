@@ -7,10 +7,10 @@ import com.raquo.airstream.state.{Val, Var}
 import com.raquo.laminar.api.{L, enrichSource}
 import org.scalajs.dom.{URLSearchParams, window}
 
-/** Conveniences for working on the site, offered only when it's served from this machine */
+/** Conveniences for working on the site, offered only on this machine and in previews of pull requests */
 object DevMode {
   val isOn: Boolean =
-    window.location.hostname == "localhost"
+    Environment.current != Environment.Live
 
   /** Pages that the site only shows in particular circumstances, such as to new visitors or after
     * a plan is deleted, which are easy to forget otherwise. Each can be shown on request, whatever
