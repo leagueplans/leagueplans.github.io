@@ -35,8 +35,9 @@ export function check(directory: string, limits = siteLimits): void {
     throw new Error("The bundle has no index.html");
 }
 
-/** Copies a bundle that passes the check, with settings of our own in place of any it came with */
-export function prepare(from: string, to: string, about: object): void {
+/** Copies a bundle that passes the check, with settings of our own in place of any it came with, and
+  * the plans to try it with */
+export function prepare(from: string, to: string, plans: string, about: object): void {
   check(from);
   rmSync(to, { recursive: true, force: true });
   cpSync(from, to, { recursive: true });
@@ -47,6 +48,10 @@ export function prepare(from: string, to: string, about: object): void {
   write("_redirects", redirects);
   write("_headers", headers);
   write(".assetsignore", "");
+  // For the site's footer to offer
+  rmSync(join(to, "test-plans"), { recursive: true, force: true });
+  cpSync(plans, join(to, "test-plans"), { recursive: true });
+  write("test-plans/index.json", JSON.stringify(readdirSync(plans).sort()));
   // For the site to say which pull request it is
   write("preview.json", JSON.stringify(about));
 }
@@ -54,5 +59,5 @@ export function prepare(from: string, to: string, about: object): void {
 if (import.meta.main) {
   const { BUNDLE, NUMBER, COMMIT, BASE, BASE_COMMIT } = process.env;
   const about = { number: Number(NUMBER), commit: COMMIT, base: BASE, baseCommit: BASE_COMMIT };
-  prepare(BUNDLE!, join(import.meta.dirname, "bundle"), about);
+  prepare(BUNDLE!, join(import.meta.dirname, "bundle"), join(import.meta.dirname, "plans"), about);
 }

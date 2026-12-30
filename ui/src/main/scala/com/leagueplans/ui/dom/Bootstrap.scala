@@ -35,8 +35,8 @@ object Bootstrap {
     )
 
     val (modalElement, modalController) = Modal(popovers)
-    val footer = Footer(statusTracker).amend(L.cls(Styles.footer))
     val manager = PlanManager(StorageClient(), toastPublisher)
+    val footer = Footer(statusTracker, manager, toastPublisher).amend(L.cls(Styles.footer))
     manager.start(listOnly = PlanListAddress.isRequested)
 
     val title = document.title
