@@ -191,13 +191,15 @@ object Bootstrap {
         js.timers.setTimeout(5.seconds)(
           items.decodeInBackground(
             batchSize = 200,
-            onFailure = error =>
+            onFailure = error => {
+              console.error(s"Couldn't load an item: ${error.getMessage}")
               toastPublisher.publish(
                 ToastHub.Type.Error,
                 Duration.Inf,
-                "Couldn't load game data",
-                Some(s"Failed to read an item: ${error.getMessage}")
+                "Couldn't load some items",
+                Some("Some items may be missing from searches. Reload the page to try again.")
               )
+            }
           )
         ): Unit
       case _ => ()

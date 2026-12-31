@@ -41,7 +41,7 @@ object TestPlans {
       picks.events.flatMapSwitch(add(manager, _)) --> Observer[Either[String, Unit]] {
         case Right(()) => ()
         case Left(reason) =>
-          toastPublisher.publish(ToastHub.Type.Error, 10.seconds, "Couldn't add the test plan", Some(reason))
+          toastPublisher.publish(ToastHub.Type.Error, 15.seconds, "Couldn't add the test plan", Some(reason), key = Some("test-plan"))
       }
     )
   }
