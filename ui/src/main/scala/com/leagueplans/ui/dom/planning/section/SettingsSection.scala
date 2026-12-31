@@ -1,5 +1,6 @@
 package com.leagueplans.ui.dom.planning.section
 
+import com.leagueplans.ui.dom.QuotedName
 import com.leagueplans.ui.dom.plans.actions.{DeleteButton, DownloadButton, DuplicateButton}
 import com.leagueplans.ui.dom.plans.{ModeSelect, PlanName}
 import com.leagueplans.ui.model.plan.Plan
@@ -91,7 +92,7 @@ object SettingsSection {
             // It can be undone, so this doesn't ask first
             L.onSubmit.preventDefault --> Observer[Any] { _ =>
               val mode = modeDraft.now()
-              ctx.undoToasts.report(s"“${plan.name.now()}” now uses ${mode.name}", change = "the change of game mode")(
+              ctx.undoToasts.report(s"${QuotedName(plan.name.now())} now uses ${mode.name}", change = "the change of game mode")(
                 plan.changeMode(mode)
               )
             }
