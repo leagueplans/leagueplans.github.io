@@ -8,6 +8,9 @@ target/
 # npm
 node_modules
 
+# Cloudflare's tools for running shareworker
+.wrangler
+
 # Claude
 .claude
 CLAUDE.md
