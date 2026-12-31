@@ -8,16 +8,15 @@ import com.leagueplans.ui.model.plan.{Duration, Step, WorldPoint}
 import com.leagueplans.ui.model.player.{Cache, Player}
 import com.leagueplans.ui.projection.client.{StepLoops, StepTimings}
 import com.leagueplans.ui.projection.model.StepTiming
-import com.leagueplans.uicommon.dom.{ArrowText, Button, IconButtonModifiers, Popover, TextDraft, Tooltip}
+import com.leagueplans.uicommon.dom.{ArrowText, Button, IconButtonModifiers, Popover, StrokedIcon, TextDraft, Tooltip}
 import com.leagueplans.uicommon.facades.floatingui.Placement
 import com.leagueplans.uicommon.utils.dom.CommandKey
 import com.leagueplans.uicommon.utils.laminar.EventProcessorOps.{handled, handledWith}
 import com.leagueplans.uicommon.utils.scala.IntOps.{withCommas, withoutCommas}
 import com.leagueplans.uicommon.wrappers.floatingui.FloatingConfig
-import com.raquo.airstream.core.{EventStream, Observer, Signal}
+import com.raquo.airstream.core.{Observer, Signal}
 import com.raquo.airstream.eventbus.EventBus
-import com.raquo.laminar.api.{L, StringSeqValueMapper, enrichSource, eventPropToProcessor, optionToModifier, seqToModifier, textToTextNode}
-import com.raquo.laminar.codecs.StringAsIsCodec
+import com.raquo.laminar.api.{L, StringSeqValueMapper, enrichSource, eventPropToProcessor, seqToModifier, textToTextNode}
 
 import scala.concurrent.duration.Duration as ScalaDuration
 import scala.scalajs.js
@@ -90,9 +89,7 @@ object PropertyRows {
       parse = DurationText.parse,
       describe = describeDuration,
       onCommit = commits.writer,
-      editRequests = EventStream.empty,
-      inputMode = "text",
-      help = Some(durationHelp),
+      help = durationHelp,
       tooltipContents = toTooltip(
         "Takes",
         "How long this step takes on its own, not counting its substeps or how many times it runs."
@@ -227,16 +224,13 @@ object PropertyRows {
     parse: String => Either[String, T],
     describe: T => String,
     onCommit: Observer[T],
-    editRequests: EventStream[Unit],
-    inputMode: String,
-    help: Option[Observer[String] => L.Modifier[L.Div]],
+    help: Observer[String] => L.Modifier[L.Div],
     tooltipContents: L.HtmlElement,
     tooltip: Tooltip
   ): L.Div = {
     val draft = TextDraft[T](toText, (_, text) => parse(text), onCommit)
 
     L.div(
-      editRequests.sample(value) --> draft.start,
       L.child <-- draft.isEditing.splitBoolean(
         whenFalse = _ =>
           Button(_.handledWith(_.sample(value)) --> draft.start).amend(
@@ -254,7 +248,6 @@ object PropertyRows {
             L.span(L.cls(Styles.label), label),
             L.input(
               L.cls(Styles.input),
-              L.inputMode(inputMode),
               L.aria.label(label),
               draft.input
             )
@@ -264,7 +257,7 @@ object PropertyRows {
         Option.when(isEditing)(
           L.div(
             L.cls(Styles.help),
-            help.map(_(draft.setText)),
+            help(draft.setText),
             L.child.maybe <-- draft.status.map(_.map {
               case Right(result) => L.span(L.cls(Styles.valid), s"✓ ${describe(result)} · Enter to save, Esc to cancel")
               case Left(error) => L.span(L.cls(Styles.invalid), error)
@@ -297,17 +290,7 @@ object PropertyRows {
     L.span(L.cls(Styles.pencil), icon("M11 2.5l2.5 2.5L6 12.5H3.5V10z"))
 
   private def icon(path: String): L.SvgElement =
-    L.svg.svg(
-      L.svg.cls(Styles.icon),
-      L.svg.viewBox("0 0 16 16"),
-      L.svg.fill("none"),
-      L.svg.stroke("currentColor"),
-      L.svg.strokeWidth("1.6"),
-      L.svg.strokeLineCap("round"),
-      L.svg.strokeLineJoin("round"),
-      L.svg.svgAttr("aria-hidden", StringAsIsCodec, namespace = None)("true"),
-      L.svg.path(L.svg.d(path))
-    )
+    StrokedIcon(strokeWidth = 1.6, path).amend(L.svg.cls(Styles.icon))
 
   @js.native @JSImport("/styles/planning/details/propertyRows.module.css", JSImport.Default)
   private object Styles extends js.Object {
