@@ -6,6 +6,29 @@ import com.leagueplans.ui.dom.planning.section.changelog.ChangelogEntry.Date
 /** Newest first */
 object ChangelogEntries {
   val all: List[ChangelogEntry] = List(
+    ChangelogEntry(Date(2027, 1, 2), "Shops")(
+      Para(
+        "The new Shops section can be used to plan what you'll buy, and what it'll cost. Focus a step, then search" +
+          " for an item and pick a shop that sells it. Enter an amount and click Buy to add the purchase to your step."
+      ),
+      Para(
+        "In recent leagues, shops restock after every click, so the planner works out how many clicks you'll need." +
+          " Buying fewer per click can cost less, and you can pick the balance of cost and clicks that suits you." +
+          " In other game modes, the planner counts the worlds you'll hop between, or the times you'll reopen the" +
+          " shop, instead."
+      ),
+      Bullets(
+        "Enter an amount beside an item's name to compare what every shop charges for it. Where shops differ, you" +
+          " can sort them by the cheapest, or by the fewest clicks.",
+        "You can also browse shops by kind or location. The In this plan tab lists the shops you're already using.",
+        "Switch a list of shops from List to Map to see where they are. Tick \"Show my steps\" to see which are near" +
+          " your route.",
+        "The step details panel shows what each purchase costs. Click the number you buy per click to change it.",
+        "Click an item in the Items section, then the button that says how many shops sell it, to see where to buy" +
+          " more."
+      ),
+      OpenSection(SectionKey.Shops)
+    ),
     ChangelogEntry(Date(2026, 12, 28), "Map")(
       Para(
         "The new Map section can be used to plot out your route. Focus a step, then ", Keys("Ctrl"),
