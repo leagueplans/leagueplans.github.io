@@ -9,7 +9,7 @@ on:
 # The build runs third-party code (npm packages, and the build's plugins and libraries), so it
 # gets no write access: it hands the bundle to a second job, which deploys it. That keeps the
 # build from deploying anything but the bundle, though not from changing the bundle, which
-# building it inevitably allows. Neither job can write to the repository: the deployment goes to
+# building it inevitably allows. No job can write to the repository's files: the deployment goes to
 # Pages rather than into a branch, and the github-pages environment accepts it only from main.
 permissions: {}
 
@@ -151,6 +151,7 @@ jobs:
     needs: build
     if: (github.ref == 'refs/heads/main') && (needs.build.outputs.built == 'true')
     runs-on: ubuntu-26.04
+    timeout-minutes: 15
     permissions:
       pages: write
       id-token: write
@@ -160,3 +161,25 @@ jobs:
     steps:
     - id: deploy
       uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+  # GitHub tells whoever started a run that it failed. game-data starts one through an App, so nobody
+  # would hear.
+  report-failure:
+    needs: [build, publish]
+    if: >-
+      always() && github.ref == 'refs/heads/main'
+      && github.actor == 'leagueplans-publish[bot]'
+      && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+    - name: Open an issue
+      env:
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
+        RUN: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      run: |
+        gh issue create --assignee DanielMoss --title "The site wasn't published with the new game data" \
+          --body "[The run]($RUN) that game-data started didn't finish. Once it's fixed, run Publish by hand."
