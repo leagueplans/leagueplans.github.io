@@ -2,7 +2,8 @@ package com.leagueplans.ui.storage.migrations
 
 import com.leagueplans.codec.Encoding
 import com.leagueplans.codec.encoding.Encoder
-import com.leagueplans.ui.storage.model.{PlanExport, SchemaVersion}
+import com.leagueplans.planformat.SchemaVersion
+import com.leagueplans.ui.storage.model.PlanExport
 
 /** Exp effects hold a number of actions and the exp each gives, where V9's held only their exp.
   * Each becomes a single action of all of its exp.

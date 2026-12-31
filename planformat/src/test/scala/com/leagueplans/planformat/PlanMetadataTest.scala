@@ -1,4 +1,4 @@
-package com.leagueplans.ui.storage.model
+package com.leagueplans.planformat
 
 import com.leagueplans.codec.codecs.CodecSpec
 import com.leagueplans.codec.decoding.Decoder

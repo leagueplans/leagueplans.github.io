@@ -1,6 +1,7 @@
 package com.leagueplans.ui.dom.plans
 
 import com.leagueplans.codec.decoding.DecodingFailure
+import com.leagueplans.planformat.{PlanMetadata, SchemaVersion}
 import com.leagueplans.ui.dom.QuotedName
 import com.leagueplans.ui.dom.plans.PlanManager.*
 import com.leagueplans.ui.model.HelpContact
@@ -11,7 +12,7 @@ import com.leagueplans.ui.storage.client.{PendingSubscription, PlanSubscription,
 import com.leagueplans.ui.storage.local.{LocalStorage, PlanLocalStorage}
 import com.leagueplans.ui.storage.migrations.MigrationError
 import com.leagueplans.ui.storage.model.errors.{DeletionError, FileSystemError, StoredPlanError, SubscriptionError}
-import com.leagueplans.ui.storage.model.{LoadProgress, PlanID, PlanMetadata, SchemaVersion}
+import com.leagueplans.ui.storage.model.{LoadProgress, PlanID}
 import com.leagueplans.uicommon.dom.ToastHub
 import com.leagueplans.uicommon.utils.airstream.EventStreamOps.andThen
 import com.leagueplans.uicommon.wrappers.locks.Locks

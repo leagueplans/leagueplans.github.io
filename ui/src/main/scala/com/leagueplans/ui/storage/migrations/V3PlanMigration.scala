@@ -3,7 +3,8 @@ package com.leagueplans.ui.storage.migrations
 import com.leagueplans.codec.Encoding
 import com.leagueplans.codec.decoding.DecodingFailure
 import com.leagueplans.codec.encoding.Encoder
-import com.leagueplans.ui.storage.model.{PlanExport, SchemaVersion}
+import com.leagueplans.planformat.SchemaVersion
+import com.leagueplans.ui.storage.model.PlanExport
 
 object V3PlanMigration extends PlanMigration {
   val fromVersion: SchemaVersion = SchemaVersion.V2

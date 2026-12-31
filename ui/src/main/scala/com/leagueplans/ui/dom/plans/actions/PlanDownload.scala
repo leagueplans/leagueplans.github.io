@@ -1,8 +1,9 @@
 package com.leagueplans.ui.dom.plans.actions
 
 import com.leagueplans.codec.encoding.Encoder
+import com.leagueplans.planformat.PlanMetadata
 import com.leagueplans.ui.model.plan.Plan
-import com.leagueplans.ui.storage.model.{PlanExport, PlanMetadata, StepMappings}
+import com.leagueplans.ui.storage.model.{PlanExport, StepMappings}
 import com.raquo.airstream.core.EventStream
 import com.raquo.laminar.api.L
 import org.scalajs.dom.{Blob, CompressionFormat, CompressionStream, Response, URL}

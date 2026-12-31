@@ -2,9 +2,10 @@ package com.leagueplans.ui.storage.migrations
 
 import com.leagueplans.codec.Encoding
 import com.leagueplans.codec.encoding.Encoder
+import com.leagueplans.planformat.SchemaVersion
 import com.leagueplans.ui.model.plan.Requirement
 import com.leagueplans.ui.model.player.item.Depository
-import com.leagueplans.ui.storage.model.{PlanExport, SchemaVersion}
+import com.leagueplans.ui.storage.model.PlanExport
 
 /** Item effects take a quantity rather than a number: a move's is exact or Max, and an addition's
   * is a signed amount, Fill or Empty. Every existing quantity becomes exact.

@@ -3,9 +3,10 @@ package com.leagueplans.ui.storage.migrations
 import com.leagueplans.codec.Encoding
 import com.leagueplans.codec.decoding.Decoder
 import com.leagueplans.codec.encoding.Encoder
+import com.leagueplans.planformat.SchemaVersion
 import com.leagueplans.ui.model.plan.Step
 import com.leagueplans.ui.storage.ExportedPlanDecoder
-import com.leagueplans.ui.storage.model.{PlanExport, SchemaVersion, StepMappings}
+import com.leagueplans.ui.storage.model.{PlanExport, StepMappings}
 import com.leagueplans.ui.testutils.readFile
 import com.raquo.airstream.ownership.ManualOwner
 import org.scalajs.macrotaskexecutor.MacrotaskExecutor

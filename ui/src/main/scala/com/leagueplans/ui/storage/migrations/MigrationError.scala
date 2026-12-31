@@ -1,6 +1,6 @@
 package com.leagueplans.ui.storage.migrations
 
-import com.leagueplans.ui.storage.model.SchemaVersion
+import com.leagueplans.planformat.SchemaVersion
 
 enum MigrationError(val message: String) {
   case UnsupportedInputSchema(

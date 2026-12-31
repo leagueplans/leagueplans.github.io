@@ -1,7 +1,8 @@
 package com.leagueplans.ui.storage.worker
 
+import com.leagueplans.planformat.PlanMetadata
 import com.leagueplans.ui.model.plan.Plan
-import com.leagueplans.ui.storage.model.{PlanExport, PlanID, PlanList, PlanMetadata, Rename, StepUpdates}
+import com.leagueplans.ui.storage.model.{PlanExport, PlanID, PlanList, Rename, StepUpdates}
 import com.leagueplans.ui.storage.model.errors.FileSystemError as UIError
 import com.leagueplans.ui.storage.opfs.{PlansDirectory, RootDirectory}
 import com.leagueplans.ui.storage.worker.PlanStorage.convert

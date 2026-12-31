@@ -1,11 +1,12 @@
 package com.leagueplans.ui.dom.plans.form
 
+import com.leagueplans.planformat.PlanMetadata
 import com.leagueplans.ui.dom.plans.PlanManager
 import com.leagueplans.ui.model.common.forest.Forest
 import com.leagueplans.ui.model.plan.{Plan, Step}
 import com.leagueplans.ui.model.player.mode.Mode
 import com.leagueplans.ui.storage.model.errors.FileSystemError
-import com.leagueplans.ui.storage.model.{PlanID, PlanMetadata}
+import com.leagueplans.ui.storage.model.PlanID
 import com.raquo.airstream.core.EventStream
 
 /** Making a plan with no steps, shared by the new plan dialog and the welcome screen */
