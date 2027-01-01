@@ -1,0 +1,236 @@
+package com.leagueplans.scraper.dumper.shops
+
+import cats.data.NonEmptyList
+import com.leagueplans.common.model.ShopLine.{Cost, Offer, Pricing}
+import com.leagueplans.common.model.{AcceptedItems, InfoboxKey, Item, ItemData, ScrapedShop, Shop, ShopCurrency, ShopLine, ShopMode, ShopScrape}
+import com.leagueplans.scraper.dumper.shops.ItemMatcher.Infobox
+import com.leagueplans.scraper.wiki.model.StorelineRow.Stock
+import com.leagueplans.scraper.wiki.model.{ResolvedTitle, StorelineRow}
+import org.scalatest.freespec.AnyFreeSpec
+import org.scalatest.matchers.should.Matchers
+
+final class ShopAssemblerTest extends AnyFreeSpec with Matchers {
+  private def item(id: Int, name: String, versions: String*): (InfoboxKey, Item.ID, ItemData) =
+    (
+      InfoboxKey(pageID = name.hashCode, versions.toList),
+      Item.ID(id),
+      ItemData(
+        gameID = Some(id * 100),
+        name,
+        examine = "",
+        NonEmptyList.one(ItemData.Image(Item.Image.Bin(1), "png", "", "")),
+        Item.Bankable.Yes(stacks = true),
+        stackable = false,
+        noteable = true,
+        equipmentType = None
+      )
+    )
+
+  private val coins = ShopCurrency.OfItem(Item.ID(1))
+
+  private val matcher = {
+    val pages = List("Coins", "Knife", "Prayer potion", "Bark", "Rod")
+    ItemMatcher(
+      pages.map(title => title -> ResolvedTitle(title, Some(title.hashCode), None)).toMap +
+        ("Prayer potion(3)" -> ResolvedTitle("Prayer potion", Some("Prayer potion".hashCode), Some("3 dose"))),
+      List(
+        Infobox("Coins", None, None, isDefault = true, Some(1), Set(100)),
+        Infobox("Knife", None, None, isDefault = true, Some(6), Set(200)),
+        Infobox("Prayer potion", Some("3 dose"), Some("(3)"), isDefault = false, Some(114), Set(300)),
+        Infobox("Prayer potion", Some("4 dose"), Some("(4)"), isDefault = true, Some(152), Set(400)),
+        Infobox("Prayer potion", Some("Beta"), None, isDefault = false, Some(1), Set(999)),
+        Infobox("Bark", None, None, isDefault = true, Some(1), Set(500)),
+        Infobox("Rod", None, None, isDefault = true, Some(10), Set(600))
+      ),
+      AcceptedItems(
+        nextID = 7,
+        Vector(
+          item(1, "Coins"),
+          item(2, "Knife"),
+          item(3, "Prayer potion", "3 dose"),
+          item(4, "Prayer potion", "4 dose"),
+          item(5, "Bark"),
+          item(6, "Rod")
+        ),
+        retired = Map.empty
+      )
+    )
+  }
+
+  private val knife =
+    StorelineRow(
+      page = "General Store",
+      item = "Knife",
+      displayName = "Knife",
+      label = None,
+      price = Some(7),
+      currency = "Coins",
+      markup = 1300,
+      rise = 30,
+      Stock.Limited(5),
+      restockTicks = Some(100),
+      places = List(("[[Lumbridge]]", "Misthalin"))
+    )
+
+  private val rod = knife.copy(item = "Rod", displayName = "Rod", price = Some(13))
+
+  private def assemble(rows: StorelineRow*): ShopScrape =
+    ShopAssembler.assemble(rows.toList, Map("General Store" -> 10), matcher)
+
+  private def fixed(offers: (Int, List[Cost])*): Pricing =
+    Pricing.Fixed(NonEmptyList.fromListUnsafe(offers.toList.map(Offer(_, _))))
+
+  private def onlyLine(rows: StorelineRow*): ShopLine =
+    assemble(rows*).shops.flatMap(_.lines) match {
+      case Vector(line) => line
+      case others => fail(s"Expected one line, not $others")
+    }
+
+  "ShopAssembler" - {
+    "assembling a shop" in {
+      assemble(knife) shouldBe ShopScrape(
+        Vector(ScrapedShop(
+          pageID = 10,
+          name = "General Store",
+          label = None,
+          kinds = List.empty,
+          List(Shop.Location("Lumbridge", Some("Misthalin"), point = None)),
+          omittedTrades = 0,
+          Vector(ShopLine(
+            Item.ID(2),
+            Pricing.Rising(coins, value = 6, markup = 1300, rise = 30),
+            Some(5),
+            Some(100),
+            Set.empty,
+            label = None
+          ))
+        )),
+        findings = List.empty
+      )
+    }
+
+    "leaves out what a shop only buys" in {
+      assemble(knife.copy(price = None)).shops shouldBe empty
+      assemble(knife.copy(stock = Stock.Limited(0))).shops shouldBe empty
+    }
+
+    "matching items" - {
+      def itemFor(name: String): Item.ID = onlyLine(knife.copy(item = name)).item
+
+      "takes the version that a redirect leads to" in {
+        itemFor("Prayer potion(3)") shouldBe Item.ID(3)
+      }
+
+      "takes the version that's named after a #, however it's worded" in {
+        itemFor("Prayer potion#3 dose") shouldBe Item.ID(3)
+        itemFor("Prayer potion#(3)") shouldBe Item.ID(3)
+      }
+
+      "takes the page's default version if none is named" in {
+        itemFor("Prayer potion") shouldBe Item.ID(4)
+      }
+
+      "reports a version that isn't one of our items" in {
+        val scrape = assemble(knife.copy(item = "Prayer potion#Beta"))
+        scrape.shops shouldBe empty
+        scrape.findings.flatMap(_.entries) shouldBe List("Knife (General Store)")
+      }
+    }
+
+    "prices" - {
+      "never change if they were set by hand, which is reported" in {
+        val scrape = assemble(knife.copy(price = Some(9)))
+        scrape.shops.flatMap(_.lines).map(_.pricing) shouldBe Vector(fixed(1 -> List(Cost(coins, 9))))
+        scrape.findings.flatMap(_.entries) shouldBe List("Knife (General Store): 9, where the item's value gives 7")
+      }
+
+      "never change if the stock is unlimited" in {
+        val line = onlyLine(knife.copy(stock = Stock.Unlimited))
+        line.pricing shouldBe fixed(1 -> List(Cost(coins, 7)))
+        line.stock shouldBe None
+      }
+
+      "are for a whole bundle" in {
+        def size(name: String): Pricing = onlyLine(knife.copy(displayName = name, stock = Stock.Unlimited)).pricing
+        size("Knife (x1,000)") shouldBe fixed(1000 -> List(Cost(coins, 7)))
+        size("2 × Knife") shouldBe fixed(2 -> List(Cost(coins, 7)))
+      }
+
+      "are nothing for something free" in {
+        onlyLine(knife.copy(price = Some(0), stock = Stock.Unlimited)).pricing shouldBe fixed(1 -> List.empty)
+        onlyLine(knife.copy(currency = "None", stock = Stock.Unlimited)).pricing shouldBe fixed(1 -> List.empty)
+      }
+
+      "are in points if the currency isn't an item, whose names are the same however they're capitalised" in {
+        val slayer = knife.copy(currency = "Points", stock = Stock.Unlimited)
+        val shop = assemble(slayer, slayer.copy(item = "Bark"), slayer.copy(item = "Rod", currency = "points")).shops.head
+        shop.lines.map(_.pricing).distinct shouldBe Vector(fixed(1 -> List(Cost(ShopCurrency.Points("Points"), 7))))
+      }
+
+      "keep each way to buy the same item" in {
+        val single = knife.copy(stock = Stock.Unlimited)
+        onlyLine(single, single.copy(displayName = "2 × Knife", price = Some(10))).pricing shouldBe
+          fixed(1 -> List(Cost(coins, 7)), 2 -> List(Cost(coins, 10)))
+      }
+    }
+
+    "takes a price without a stock number as unlimited, and reports it" in {
+      val scrape = assemble(knife.copy(stock = Stock.Unstated))
+      scrape.shops.flatMap(_.lines).map(_.stock) shouldBe Vector(None)
+      scrape.findings.flatMap(_.entries) shouldBe List("Knife (General Store)")
+    }
+
+    "lists an item once if it's sold in several places" in {
+      val shop = assemble(knife, knife.copy(places = List(("[[Varrock]]", "Misthalin")))).shops.head
+      shop.lines should have size 1
+      shop.locations.map(_.name) shouldBe List("Lumbridge", "Varrock")
+    }
+
+    "labelled stock tables" - {
+      "are shops of their own if they share an item with the main one" in {
+        val gloves = knife.copy(label = Some("Karamja gloves"), price = Some(6), markup = 1000)
+        // Labels are the same whatever their case or punctuation
+        val more = rod.copy(label = Some("karamja gloves."))
+        assemble(knife, gloves, more).shops.map(shop => (shop.label, shop.lines.map(_.item))) shouldBe Vector(
+          (None, Vector(Item.ID(2))),
+          (Some("Karamja gloves"), Vector(Item.ID(2), Item.ID(6)))
+        )
+      }
+
+      "are shops of their own if there's no main one" in {
+        assemble(knife.copy(label = Some("east")), rod.copy(label = Some("west"))).shops.map(_.label) shouldBe
+          Vector(Some("east"), Some("west"))
+      }
+
+      "join the main one if they share nothing with it, and keep the label" in {
+        val shops = assemble(knife, rod.copy(label = Some("With Barbarian Training"))).shops
+        shops.map(_.label) shouldBe Vector(None)
+        shops.flatMap(_.lines).map(line => (line.item, line.modes, line.label)) shouldBe Vector(
+          (Item.ID(2), Set.empty, None),
+          (Item.ID(6), Set.empty, Some("With Barbarian Training"))
+        )
+      }
+
+      "join the main one if they're for a game mode, even if they share an item with it" in {
+        val inLeague = knife.copy(label = Some("Demonic Pacts League"), stock = Stock.Limited(50))
+        val inLeagueToo = inLeague.copy(label = Some("(Raging Echoes League)"))
+        val shops = assemble(knife, inLeague, inLeagueToo).shops
+        shops.map(_.label) shouldBe Vector(None)
+        shops.flatMap(_.lines).map(line => (line.stock, line.modes)) shouldBe Vector(
+          (Some(5), Set.empty),
+          (Some(50), Set(ShopMode.DemonicPactsLeague, ShopMode.RagingEchoesLeague))
+        )
+      }
+    }
+
+    "takes the first region that something is in" in {
+      val shop = assemble(knife.copy(places = List(("[[Lumbridge]]", "Asgarnia&Desert, Asgarnia&Fremennik")))).shops.head
+      shop.locations.map(_.region) shouldBe List(Some("Asgarnia"))
+    }
+
+    "reports a place without a region" in {
+      assemble(knife.copy(places = List(("[[Nowhere]]", "No")))).findings shouldBe
+        List(ShopScrape.Finding("Places without a region", List("Nowhere (General Store)")))
+    }
+  }
+}
