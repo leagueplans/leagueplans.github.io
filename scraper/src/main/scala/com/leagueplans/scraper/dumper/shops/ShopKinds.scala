@@ -38,9 +38,9 @@ private[shops] object ShopKinds {
   private val byIcon: Map[String, String] =
     List(
       "General stores" -> List("General store"),
-      "Pubs" -> List("Pub", "Wine trader"),
+      "Pubs" -> List("Pub"),
       "Food and cooking" ->
-        List("Food shop", "Cookery shop", "Spice shop", "Vegetable shop", "Kebab shop", "Tea trader", "Cooking range"),
+        List("Food shop", "Cookery shop", "Spice shop", "Vegetable shop", "Kebab shop", "Tea trader", "Wine trader", "Cooking range"),
       "Fishing" -> List("Fishing shop"),
       melee -> List("Sword shop", "Axe shop", "Scimitar shop", "Mace shop"),
       archery -> List("Archery shop"),
@@ -48,9 +48,10 @@ private[shops] object ShopKinds {
       armour ->
         List("Platebody shop", "Shield shop", "Helmet shop", "Platelegs shop", "Chainbody shop", "Plateskirt shop"),
       "Clothes, silk, and fur" -> List("Clothes shop", "Fur trader", "Silk trader", "Dye trader"),
-      "Mining, gems, and silver" -> List("Mining shop", "Gem shop", "Silver shop", "Jewellery shop"),
+      "Mining" -> List("Mining shop"),
       "Farming" -> List("Farming shop", "Garden supplier"),
-      "Crafting and building" -> List("Crafting shop", "Stonemason", "Candle shop", "Sawmill", "Rope trader"),
+      "Crafting" -> List("Crafting shop", "Gem shop", "Silver shop", "Jewellery shop"),
+      "Building" -> List("Stonemason", "Sawmill"),
       "Herblore" -> List("Herbalist", "Apothecary"),
       "Hunter" -> List("Hunter shop"),
       "Slayer" -> List("Slayer Master"),
@@ -65,9 +66,18 @@ private[shops] object ShopKinds {
       )
     ).flatMap((kind, icons) => icons.map(_.toLowerCase -> kind)).toMap
 
-  /** Icons that say nothing about what's sold */
-  private val unhelpfulIcons = 
-    Set("bank", "quest start", "holiday item trader", "estate agent", "makeover mage", "newspaper trader")
+  /** Icons that say nothing about what's sold, or whose shops don't belong with any others */
+  private val unhelpfulIcons =
+    Set(
+      "bank",
+      "quest start",
+      "holiday item trader",
+      "estate agent",
+      "makeover mage",
+      "newspaper trader",
+      "candle shop",
+      "rope trader"
+    )
 
   /** Shops whose icon is missing or misleads */
   private val byPage: Map[String, String] =
@@ -98,7 +108,7 @@ private[shops] object ShopKinds {
         "Reldak's Leather Armour"
       ),
       melee -> List("Weapons galore", "Tamayu's Spear Stall", "Happy Heroes' H'emporium.", "Smith"),
-      "Mining, gems, and silver" -> List("Ore store", "Ore seller."),
+      "Mining" -> List("Ore store", "Ore seller."),
       "Fishing" -> List("Keepa Kettilon's store", "Tiadeche's Karambwan Stall"),
       "Food and cooking" -> List("Rok's Chocs Box.", "Culinaromancer's Chest", "Gnome Waiter", "Ali the Kebab seller"),
       "Pubs" -> List("Barmaid", "Raqueel", "Bartender (The Warrens)"),
@@ -110,34 +120,36 @@ private[shops] object ShopKinds {
         "Legends Guild General Store."
       ),
       "Farming" -> List("Chet", "Gardener Gunnhild"),
-      "Crafting and building" -> List("Miltog's Lamps", "Seb's Shipyard Supplies"),
+      "Crafting" -> List("Miltog's Lamps", "Darkmeyer Lantern Shop"),
+      "Building" -> List("Seb's Shipyard Supplies"),
       "Clothes, silk, and fur" -> List("Trader Sven's Black-market Goods.", "Silk trader", "Contraband yak produce."),
       "Rewards" -> List("Alry the Angler's Angling Accessories", "Mixology Rewards")
     ).flatMap((kind, pages) => pages.map(_ -> kind)).toMap
 
-  /** Shops to find under woodcutting too, which has no icon of its own */
-  private val woodcutting =
-    Set("Perry's Chop-chop Shop", "Bob's Brilliant Axes", "Lunami's Axe Shop", "Forestry Shop")
+  /** Shops to find under another kind as well as their usual one. Woodcutting has no icon of its own. */
+  private val alsoUnder: Map[String, String] =
+    List(
+      "Woodcutting" -> List("Perry's Chop-chop Shop", "Bob's Brilliant Axes", "Lunami's Axe Shop", "Forestry Shop"),
+      "Mining" -> List("TzHaar-Hur-Lek's Ore and Gem Store", "TzHaar-Hur-Rin's Ore and Gem Store")
+    ).flatMap((kind, pages) => pages.map(_ -> kind)).toMap
 
   /** @param isGardener whether the wiki lists the page as one of the gardeners who look after crops */
   def of(page: String, details: Option[ShopPage], isGardener: Boolean, stock: Stock): List[String] = {
+    val extra = alsoUnder.get(page.stripSuffix("."))
     val main =
       byPage.get(page)
         .orElse(details.flatMap(_.icon).flatMap(icon => byIcon.get(icon.toLowerCase)))
         .orElse(Option.when(isGardener)("Farming"))
         .orElse(capes(stock))
-        .orElse(Option.when(!stock.takesCoins && stock.takesAnything && !isWoodcutting(page))("Rewards"))
+        .orElse(Option.when(!stock.takesCoins && stock.takesAnything && extra.isEmpty)("Rewards"))
 
     val equipment = main.toList.filter(Set(melee, archery, armour).contains).flatMap(_ => bySales(stock))
-    (Option.when(isWoodcutting(page))("Woodcutting").toList ++ main ++ equipment).distinct
+    (extra.toList ++ main ++ equipment).distinct
   }
 
   /** Whether an icon isn't one that this knows what to do with */
   def isUnknown(icon: String): Boolean =
     !byIcon.contains(icon.toLowerCase) && !unhelpfulIcons.contains(icon.toLowerCase) && !icon.equalsIgnoreCase("Forestry shop")
-
-  private def isWoodcutting(page: String): Boolean =
-    woodcutting.contains(page.stripSuffix("."))
 
   private def capes(stock: Stock): Option[String] = {
     val names = stock.displayNames.map(_.toLowerCase)

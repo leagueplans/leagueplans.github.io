@@ -43,6 +43,7 @@ final class ShopKindsTest extends AnyFreeSpec with Matchers with EitherValues {
     "gives none if nothing says" in {
       kinds() shouldBe List.empty
       kinds(icon = Some("Bank")) shouldBe List.empty
+      kinds(icon = Some("Rope trader")) shouldBe List.empty
     }
 
     "says which icons aren't known" in {
@@ -62,6 +63,10 @@ final class ShopKindsTest extends AnyFreeSpec with Matchers with EitherValues {
     "puts woodcutting shops under their usual kind too" in {
       kinds("Bob's Brilliant Axes.", icon = Some("Axe shop")) shouldBe List("Woodcutting", "Melee weapons")
       kinds("Forestry Shop", stock = ordinary.copy(takesCoins = false)) shouldBe List("Woodcutting")
+    }
+
+    "puts shops that sell ore as well as gems under both" in {
+      kinds("TzHaar-Hur-Lek's Ore and Gem Store.", icon = Some("Gem shop")) shouldBe List("Mining", "Crafting")
     }
 
     "puts a shop under each sort of equipment that's a fifth of what it sells" in {
