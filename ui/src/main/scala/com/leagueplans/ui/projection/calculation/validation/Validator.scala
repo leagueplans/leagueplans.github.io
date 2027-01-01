@@ -126,12 +126,12 @@ object Validator {
             // Coins come first
             val costs = purchases.itemCosts(buy).toList.sortBy((item, _) => (item != BankSpace.coins, cache.items(item).fullName))
             val lacking = costs.collect { case (item, _) if short.contains(item) =>
-              (item, player.get(Depository.Kind.Inventory).count(item, noted = false))
+              (item, Purchases.held(player, item))
             }
             val held = lacking.map {
-              case (_, 0) if costs.size == 1 => "none"
+              case (_, 0L) if costs.size == 1 => "none"
               case (_, n) if costs.size == 1 => s"only ${n.withCommas}"
-              case (item, 0) => s"no ${if (item == BankSpace.coins) "coins" else cache.items(item).fullName}"
+              case (item, 0L) => s"no ${if (item == BankSpace.coins) "coins" else cache.items(item).fullName}"
               case (item, n) => s"only ${amount(item, n)}"
             }
             s"This costs ${listed(costs.map(amount))}, but the inventory has ${listed(held)}"

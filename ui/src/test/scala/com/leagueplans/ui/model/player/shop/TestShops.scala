@@ -76,6 +76,12 @@ object TestShops {
 
   val purchases: Purchases = Purchases(shops, ShopRefresh.World, mode = None)
 
+  /** The same shop, where a knife costs 300 logs instead */
+  val purchasesForLogs: Purchases = {
+    val knives = line(knife, fixed(1, Cost(ShopCurrency.OfItem(logs.id), 300)), stock = None)
+    purchases.copy(shops = Shops(List(shop.copy(lines = Vector(knives))), Map.empty))
+  }
+
   def buy(item: Item, quantity: Int): BuyFromShop =
     BuyFromShop(shop.id, item.id, quantity, perRefresh = None, arrivalStock = None)
 }

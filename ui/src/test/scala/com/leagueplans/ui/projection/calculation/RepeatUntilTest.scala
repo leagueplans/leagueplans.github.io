@@ -94,6 +94,22 @@ final class RepeatUntilTest extends AsyncFreeSpec with Matchers with LoneElement
       }
     }
 
+    "counts what a purchase couldn't pay in notes, so it stops before they run out" in {
+      val logs = TestShops.logs.id
+      val resolver = EffectResolver(List.empty, _ => 0, cache, TestShops.purchasesForLogs)
+      val condition = StopCondition.ItemCount(logs, ItemLocation.Inventory, ItemForms.Noted, Comparison.AtMost, 0, stopBefore = true)
+      val gather = step("gather", Repetitions.once, Effect.AddItem(logs, ItemChange.By(1000), Depository.Kind.Inventory, note = true))
+      val loop = step("loop", until(condition), TestShops.buy(TestShops.knife, 1))
+      val after = step("after", Repetitions.once)
+      new Projector(player, resolver, cache)
+        .computeAsync(forest(gather -> None, loop -> None, after -> None), Some(after.id), new AbortController().signal)
+        .map { projection =>
+          val inventory = projection.get.playerBeforeStep.get(Depository.Kind.Inventory)
+          inventory.count(logs, noted = true) shouldBe 100
+          inventory.count(TestShops.knife.id, noted = false) shouldBe 3
+        }
+    }
+
     "plays a step until its condition is met, and no more" in {
       // Level 2 is 83 xp, which the second rep of 50 xp passes
       val loop = step("loop", until(fishingLevel(2)), fishing(50))

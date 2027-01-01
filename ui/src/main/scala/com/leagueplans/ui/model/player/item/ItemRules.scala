@@ -26,7 +26,10 @@ final case class ItemRules(items: Item.ID => Item, purchases: Purchases) {
   def shortfall(player: Player, effect: Effect): Map[(Item.ID, Depository.Kind, Boolean), Long] =
     effect match {
       case buy: BuyFromShop =>
-        purchases.shortfall(player, buy).map((item, short) => (item, Depository.Kind.Inventory, false) -> short)
+        // Both forms have run out, so whichever a condition counts would have gone below zero
+        purchases.shortfall(player, buy).flatMap((item, short) =>
+          List(true, false).map(noted => (item, Depository.Kind.Inventory, noted) -> short)
+        )
       case change: (Effect.AddItem | Effect.MoveItem) =>
         ItemEffects.shortfall(change, player).map((key, short) => key -> short.toLong).toMap
       case _ =>

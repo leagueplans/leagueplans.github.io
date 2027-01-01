@@ -97,11 +97,15 @@ private[merge] object EffectDependencies {
         val coins = Set(Kind.Inventory, Kind.Bank).map(place => Resource.Stack(Some(BankSpace.coins), Some(false), place))
         Access(coins, space(Kind.Inventory), coins)
 
-      // Spending the last of what it costs frees a slot
+      // Spending the last of what it costs frees a slot. Notes are spent first, so which form pays
+      // depends on what's held.
       case buy: BuyFromShop =>
-        val costs = rules.purchases.itemCosts(buy).keySet.map(item => Resource.Stack(Some(item), Some(false), Kind.Inventory))
+        val currencies = rules.purchases.itemCosts(buy).keySet
+        def stacks(items: Set[Item.ID]): Set[Resource] =
+          items.map(item => Resource.Stack(Some(item), noted = None, Kind.Inventory))
+        val costs = stacks(currencies)
         Access(
-          reads = Set.empty,
+          reads = stacks(currencies.filter(rules.items(_).noteable)),
           supplies = Set(Resource.Stack(Some(buy.item), Some(false), Kind.Inventory)) ++ (if (costs.isEmpty) Set.empty else space(Kind.Inventory)),
           consumes = costs ++ space(Kind.Inventory)
         )

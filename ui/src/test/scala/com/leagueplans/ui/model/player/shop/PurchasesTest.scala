@@ -37,9 +37,17 @@ final class PurchasesTest extends AnyFreeSpec with Matchers {
       after(holding(coins -> 90), buy(knife, 12)) shouldBe Map(knife.id -> 12)
     }
 
-    "leaves notes of the currency alone" in {
-      val notes = holding().copy(depositories = Map(inventory -> Depository(Map((coins.id, true) -> 100), inventory)))
-      purchases(notes, buy(knife, 1)).get(inventory).contents shouldBe Map((coins.id, true) -> 100, (knife.id, false) -> 1)
+    "pays with notes first, then with the items themselves" in {
+      def after(notes: Int, unnoted: Int) = {
+        val contents = Map((logs.id, true) -> notes, (logs.id, false) -> unnoted).filter(_._2 > 0)
+        val player = holding().copy(depositories = Map(inventory -> Depository(contents, inventory)))
+        (purchasesForLogs(player, buy(knife, 1)).get(inventory).contents, purchasesForLogs.shortfall(player, buy(knife, 1)))
+      }
+      val bought = (knife.id, false) -> 1
+      after(notes = 310, unnoted = 5) shouldBe (Map((logs.id, true) -> 10, (logs.id, false) -> 5, bought), Map.empty)
+      after(notes = 290, unnoted = 15) shouldBe (Map((logs.id, false) -> 5, bought), Map.empty)
+      after(notes = 0, unnoted = 300) shouldBe (Map(bought), Map.empty)
+      after(notes = 280, unnoted = 15) shouldBe (Map(bought), Map(logs.id -> 5L))
     }
 
     "takes each item of a price in several" in {

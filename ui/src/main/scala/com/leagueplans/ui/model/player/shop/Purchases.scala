@@ -20,6 +20,21 @@ object Purchases {
     /** The shop only sells the item in other game modes */
     case OtherModes(shop: Shop)
   }
+
+  /** How many of an item the inventory can pay with, noted or not. Logs are the only currency that
+    * can be noted. */
+  def held(player: Player, item: Item.ID): Long = {
+    val contents = player.get(Depository.Kind.Inventory)
+    contents.count(item, noted = true).toLong + contents.count(item, noted = false)
+  }
+
+  /** Takes what the inventory can pay of a cost. Notes go first, as the wiki lists the Forestry Shop's
+    * logs as noted. It doesn't say whether the shop takes unnoted ones too, so those are allowed. */
+  def pay(player: Player, item: Item.ID, cost: Long): Player =
+    List(true, false).foldLeft((player, cost)) { case ((player, left), noted) =>
+      val paid = left.min(player.get(Depository.Kind.Inventory).count(item, noted))
+      (ItemEffects.change(player, Depository.Kind.Inventory, item, noted, -paid.toInt), left - paid)
+    }._1
 }
 
 /** What buying from shops costs, and does to a player, in a plan's game mode
@@ -54,17 +69,13 @@ final case class Purchases(shops: Shops, refresh: ShopRefresh, mode: Option[Shop
     * shop doesn't sell them or the player can't pay, so that the rest of the plan isn't thrown off by
     * one mistake, which the plan shows as a problem. */
   def apply(player: Player, buy: BuyFromShop): Player = {
-    val inventory = Depository.Kind.Inventory
-    val paid = itemCosts(buy).foldLeft(player) { case (player, (item, cost)) =>
-      val held = player.get(inventory).count(item, noted = false)
-      ItemEffects.change(player, inventory, item, noted = false, -cost.min(held).toInt)
-    }
-    ItemEffects.change(paid, inventory, buy.item, noted = false, buy.quantity)
+    val paid = itemCosts(buy).foldLeft(player) { case (player, (item, cost)) => Purchases.pay(player, item, cost) }
+    ItemEffects.change(paid, Depository.Kind.Inventory, buy.item, noted = false, buy.quantity)
   }
 
   /** How much more of each item a purchase costs than the inventory holds */
   def shortfall(player: Player, buy: BuyFromShop): Map[Item.ID, Long] =
     itemCosts(buy)
-      .map((item, cost) => item -> (cost - player.get(Depository.Kind.Inventory).count(item, noted = false)))
+      .map((item, cost) => item -> (cost - Purchases.held(player, item)))
       .filter((_, short) => short > 0)
 }

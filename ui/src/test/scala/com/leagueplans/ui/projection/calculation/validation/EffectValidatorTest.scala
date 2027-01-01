@@ -87,6 +87,16 @@ final class EffectValidatorTest extends AnyFreeSpec with Matchers {
           List("This costs 10 coins and 2 × Bark, but the inventory has no Bark")
       }
 
+      "counts notes and unnoted items together" in {
+        def problemsFor(notes: Int, unnoted: Int) = {
+          val contents = Map((TestShops.logs.id, true) -> notes, (TestShops.logs.id, false) -> unnoted)
+          val holder = player().copy(depositories = Map(Kind.Inventory -> Depository(contents, Kind.Inventory)))
+          EffectValidator.validate(buy(knife, 1))(holder, TestShops.purchasesForLogs(holder, buy(knife, 1)), None, cache, TestShops.purchasesForLogs)
+        }
+        problemsFor(notes = 290, unnoted = 10) shouldBe empty
+        problemsFor(notes = 280, unnoted = 15) shouldBe List("This costs 300 × Logs, but the inventory has only 295")
+      }
+
       "says a cost of more than a stack holds" in {
         problems(buy(rope, 1000000000), holding(coins -> 5)).head shouldBe "This costs 3,000,000,000 coins, but the inventory has only 5"
       }

@@ -392,6 +392,16 @@ final class StepEffectsTest extends AnyFreeSpec with Matchers {
         merged(buy(knife, 5), buy(rope, 1), buy(knife, 5)) shouldBe List(buy(knife, 5), buy(rope, 1), buy(knife, 5))
       }
 
+      "stay where they are between removals of notes that they could be paid with" in {
+        val drop = AddItem(TestShops.logs.id, ItemChange.By(-5), Kind.Inventory, note = true)
+        val forLogs = rules.copy(purchases = TestShops.purchasesForLogs)
+        val effects = List(drop, buy(knife, 1), drop)
+        effects.foldLeft(EffectList.empty)(StepEffects.add(_, _, playerAtStart = None, forLogs)).underlying shouldBe effects
+        // Coins can't be noted, so it doesn't matter when they're dropped
+        val dropCoins = add(ItemChange.By(-5), coins.id)
+        merged(dropCoins, buy(knife, 1), dropCoins) shouldBe List(add(ItemChange.By(-10), coins.id), buy(knife, 1))
+      }
+
       "move past what has nothing to do with them" in {
         val gain = Effect.GainExp(Skill.Fishing, 1, Exp(10))
         merged(buy(basket, 1), gain, buy(basket, 1)) shouldBe List(buy(basket, 2), gain)
