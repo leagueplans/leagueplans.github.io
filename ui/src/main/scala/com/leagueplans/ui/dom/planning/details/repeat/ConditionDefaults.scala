@@ -42,6 +42,8 @@ object ConditionDefaults {
         OwnItem(item, Use.Removes, ItemLocation.Inventory, forms(notedInSource))
       case Effect.MoveItem(item, _, _, _, target, noteInTarget) =>
         OwnItem(item, Use.Adds, location(target), forms(noteInTarget))
+      case Effect.BuyFromShop(_, item, _, _, _) =>
+        OwnItem(item, Use.Adds, ItemLocation.Inventory, ItemForms.Unnoted)
     }.distinctBy(_.item)
 
   /** Reaching the level after the player's, typed to confirm */

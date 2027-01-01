@@ -1,7 +1,7 @@
 package com.leagueplans.ui.dom.planning.details.repeat
 
 import cats.data.NonEmptyList
-import com.leagueplans.common.model.{InfoboxKey, Item, Skill}
+import com.leagueplans.common.model.{InfoboxKey, Item, Shop, Skill}
 import com.leagueplans.ui.dom.planning.details.repeat.ConditionDefaults.{OwnItem, Start, Use}
 import com.leagueplans.ui.model.plan.StopCondition.{Comparison, ItemForms, ItemLocation}
 import com.leagueplans.ui.model.plan.*
@@ -68,6 +68,11 @@ final class ConditionDefaultsTest extends AnyFreeSpec with Matchers {
         )
         ConditionDefaults.ownItems(s).map(own => (own.item, own.use)) shouldBe
           List(rope.id -> Use.Adds, feathers.id -> Use.Removes)
+      }
+
+      "count a purchase as adding to the inventory" in {
+        ConditionDefaults.ownItems(step(Effect.BuyFromShop(Shop.ID(1), rope.id, 5, None, None))) shouldBe
+          List(OwnItem(rope.id, Use.Adds, ItemLocation.Inventory, ItemForms.Unnoted))
       }
 
       "are as the first effect naming them has them" in {

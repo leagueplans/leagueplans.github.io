@@ -1,14 +1,15 @@
 package com.leagueplans.ui.dom.planning
 
-import com.leagueplans.common.model.Item
 import com.leagueplans.ui.dom.planning.drag.DragSession.Dragged.DraggedStepContent
 import com.leagueplans.ui.dom.planning.drag.{DropRules, StepContentTransfer}
 import com.leagueplans.ui.dom.planning.forest.Forester
 import com.leagueplans.ui.model.plan.merge.StepEffects
-import com.leagueplans.ui.model.plan.{Effect, EffectList, Requirement, Step}
-import com.leagueplans.ui.model.player.{FocusContext, Player}
+import com.leagueplans.ui.model.plan.{Effect, EffectList, Plan, Requirement, Step}
+import com.leagueplans.ui.model.player.item.ItemRules
+import com.leagueplans.ui.model.player.shop.Purchases
+import com.leagueplans.ui.model.player.{Cache, FocusContext, Player}
 import com.raquo.airstream.core.{Observer, Signal}
-import com.raquo.laminar.api.{L, enrichSource}
+import com.raquo.laminar.api.{L, enrichSource, seqToModifier}
 
 /** Changes the effects and requirements of the plan's steps, keeping each step's effects merged.
   *
@@ -16,14 +17,19 @@ import com.raquo.laminar.api.{L, enrichSource}
   * before it. That's only known for the focused step, once the projection has been worked out for
   * it rather than for the step focused before, so other steps keep what's left.
   */
-final class StepEditor(forester: Forester[Step.ID, Step], focusContext: FocusContext, items: Item.ID => Item) {
-  // Edits are made outside any stream, so they read the player from here
+final class StepEditor(forester: Forester[Step.ID, Step], focusContext: FocusContext, cache: Cache, settings: Signal[Plan.Settings]) {
+  // Edits are made outside any stream, so they read the player and the rules from here
   private var settledPlayerBefore = Option.empty[(Step.ID, Player)]
+  private var rules = ItemRules(cache.items, Purchases.none)
 
-  /** Keeps the player before the focused step up to date. Bind it to the page. */
+  /** Keeps the player before the focused step, and what shops charge in the plan's game mode, up to
+    * date. Bind it to the page. */
   val binder: L.Modifier[L.HtmlElement] =
-    Signal.combine(focusContext.focusID, focusContext.playerBeforeFocusIfCurrent).map(_.zip(_)) -->
-      (settled => settledPlayerBefore = settled)
+    List(
+      Signal.combine(focusContext.focusID, focusContext.playerBeforeFocusIfCurrent).map(_.zip(_)) -->
+        (settled => settledPlayerBefore = settled),
+      settings --> (settings => rules = ItemRules(cache.items, Purchases(settings, cache)))
+    )
 
   private def playerBefore(step: Step.ID): Option[Player] =
     settledPlayerBefore.collect { case (`step`, player) => player }
@@ -52,13 +58,13 @@ final class StepEditor(forester: Forester[Step.ID, Step], focusContext: FocusCon
   /** Adds effects to the end of a step's effects, merging them where they can */
   def addEffects(step: Step.ID, effects: Seq[Effect]): Unit =
     forester.update(step, s => s.deepCopy(directEffects =
-      effects.foldLeft(s.directEffects)(StepEffects.add(_, _, playerBefore(step), items))
+      effects.foldLeft(s.directEffects)(StepEffects.add(_, _, playerBefore(step), rules))
     ))
 
   /** Changes a step's effects, as by deleting, reordering or editing one, and merges them again */
   def editEffects(step: Step.ID)(edit: List[Effect] => List[Effect]): Unit =
     forester.update(step, s => s.deepCopy(directEffects =
-      StepEffects.reconcile(EffectList(edit(s.directEffects.underlying)), playerBefore(step), items)
+      StepEffects.reconcile(EffectList(edit(s.directEffects.underlying)), playerBefore(step), rules)
     ))
 
   def editRequirements(step: Step.ID)(edit: List[Requirement] => List[Requirement]): Unit =
@@ -72,7 +78,7 @@ final class StepEditor(forester: Forester[Step.ID, Step], focusContext: FocusCon
         source <- batch.forest.nodes.get(content.from)
         target <- batch.forest.nodes.get(droppedOver)
         if DropRules.canDrop(content, droppedOver, batch.forest)
-        moved <- StepContentTransfer(content, source, target, items, playerBefore(source.id))
+        moved <- StepContentTransfer(content, source, target, rules, playerBefore(source.id))
       } {
         batch.update(moved.source)
         batch.update(moved.target)

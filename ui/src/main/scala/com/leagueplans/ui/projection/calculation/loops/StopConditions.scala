@@ -50,7 +50,7 @@ object StopConditions {
     (for {
       place <- places(where)
       noted <- notedness(forms)
-    } yield context.player.get(place).count(item, noted).toLong - context.shortfalls.getOrElse((item, place, noted), 0)).sum
+    } yield context.player.get(place).count(item, noted).toLong - context.shortfalls.getOrElse((item, place, noted), 0L)).sum
 
   private def places(where: ItemLocation): List[Depository.Kind] =
     where match {

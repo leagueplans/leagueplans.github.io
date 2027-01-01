@@ -21,6 +21,8 @@ object RowSummary {
         s"Remove ${ItemActions.describe(items(item), ItemQuantity.Max)}"
       case Effect.MoveItem(item, quantity, source, _, target, _) =>
         s"${moveVerb(source, target)} ${ItemActions.describe(items(item), quantity)}"
+      case Effect.BuyFromShop(_, item, quantity, _, _) =>
+        s"Buy ${ItemActions.describe(items(item), ItemQuantity.Exact(quantity))}"
       case _ => title
     }
 

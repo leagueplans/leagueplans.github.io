@@ -35,7 +35,7 @@ object UnknownTask {
       case Effect.CompleteLeagueTask(id) => Option.unless(cache.leagueTasks.contains(id))("league task")
       case Effect.CompleteGridTile(id) => Option.unless(cache.gridTiles.contains(id))("grid tile")
       case _: (Effect.GainExp | Effect.GainExpToTarget | Effect.UnlockSkill | Effect.AddItem | Effect.MoveItem |
-        Effect.DepositAll | Effect.BuyBankSpace) | Effect.SetBankPin => None
+        Effect.DepositAll | Effect.BuyBankSpace | Effect.BuyFromShop) | Effect.SetBankPin => None
     }
     unknown.map(kind => s"This plan uses a $kind that this version of the planner doesn't know")
   }

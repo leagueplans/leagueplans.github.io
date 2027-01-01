@@ -73,7 +73,7 @@ object PlanningPage {
       (hotkeysEnabled, section, locked) => hotkeysEnabled || (section.exists(_.key == SectionKey.Settings) && !locked)
     ).distinct
     val dragSession = DragSession()
-    val stepEditor = StepEditor(forester, focusContext, cache.items)
+    val stepEditor = StepEditor(forester, focusContext, cache, settings)
     val undoToasts = UndoToasts(history, toastPublisher)
     val tips = PlanningTips.load()
     // The newcomers' hints read this, so the steps are only searched once per change

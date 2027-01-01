@@ -9,6 +9,7 @@ import com.leagueplans.ui.dom.planning.forest.Forester
 import com.leagueplans.ui.dom.planning.plan.{FocusController, HotkeyModifiers}
 import com.leagueplans.ui.dom.planning.section.SectionKey
 import com.leagueplans.ui.model.plan.{Effect, ExpMultiplier, Plan, Requirement, Step}
+import com.leagueplans.ui.model.player.shop.Purchases
 import com.leagueplans.ui.model.player.{Cache, Player}
 import com.leagueplans.ui.projection.calculation.EffectResolver
 import com.leagueplans.ui.dom.planning.plan.history.UndoToasts
@@ -180,6 +181,7 @@ object StepDetails {
                 cache,
                 ExpMultiplier.calculateMultiplier(settings.expMultipliers)(_, _, cache),
                 playersAt.lift(i),
+                Purchases(settings, cache),
                 contextMenu
               )
           ),
@@ -233,7 +235,9 @@ object StepDetails {
       case Kind.Effects =>
         step.directEffects.underlying.lift(row.index).map(effect =>
           RowSummary.of(
-            effect, cache.items, title = RowContent.of(effect, cache, multiplierOf = (_, _) => 1, playerAt = None, contextMenu).title
+            effect,
+            cache.items,
+            title = RowContent.of(effect, cache, multiplierOf = (_, _) => 1, playerAt = None, Purchases.none, contextMenu).title
           )
         )
       case Kind.Requirements =>

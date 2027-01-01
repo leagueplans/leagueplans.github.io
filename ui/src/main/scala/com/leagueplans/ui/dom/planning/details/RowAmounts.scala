@@ -41,6 +41,8 @@ object RowAmounts {
       case move: Effect.MoveItem =>
         val most = mostWord(move, items)
         Some(Amount(label(move.quantity, most), editText(move.quantity, most), Tone.Neutral, counted = true))
+      case buy: Effect.BuyFromShop =>
+        Some(Amount(s"+${buy.quantity.withCommas}", buy.quantity.toString, Tone.Gain, counted = true))
       case _: (Effect.UnlockSkill | Effect.CompleteQuest | Effect.CompleteDiaryTask | Effect.CompleteLeagueTask |
                Effect.CompleteGridTile | Effect.DepositAll | Effect.BuyBankSpace) | Effect.SetBankPin =>
         None
@@ -63,6 +65,14 @@ object RowAmounts {
       case e: Effect.AddItem =>
         parseQuantity(text, "max").map(q => e.copy(change = changeOf(q, ItemChange.Fill, identity)))
       case e: Effect.MoveItem => parseQuantity(text, mostWord(e, items)).map(q => e.copy(quantity = q))
+      // A shop sells an exact amount, as how many can be afforded depends on the price
+      case e: Effect.BuyFromShop =>
+        ItemQuantity.parse(text) match {
+          case Right(ItemQuantity.Exact(n)) => Right(e.copy(quantity = n))
+          case Left(ItemQuantity.Problem.Comma) => Left(usePoint)
+          case Left(ItemQuantity.Problem.AboveMax) => Left(aboveMax)
+          case _ => Left("Type an amount from 1, such as 250 or 1.5k")
+        }
       case _ => Left("This effect has no amount")
     }
 
@@ -97,9 +107,12 @@ object RowAmounts {
   private def parseQuantity(text: String, most: String): Either[String, ItemQuantity] =
     ItemQuantity.parse(text).left.map {
       case ItemQuantity.Problem.Comma => usePoint
-      case ItemQuantity.Problem.AboveMax => s"A stack can hold at most ${Int.MaxValue.withCommas}"
+      case ItemQuantity.Problem.AboveMax => aboveMax
       case _ => s"Type an amount from 1, such as 250 or 1.5k, or $most"
     }
+
+  private val aboveMax: String =
+    s"A stack can hold at most ${Int.MaxValue.withCommas}"
 
   def of(requirement: Requirement): Option[Amount] =
     requirement match {

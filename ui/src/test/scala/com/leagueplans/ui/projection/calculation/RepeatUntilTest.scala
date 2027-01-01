@@ -11,6 +11,7 @@ import com.leagueplans.ui.model.player.mode.MainGame
 import com.leagueplans.ui.model.player.skill.{Exp, Level, Stats}
 import com.leagueplans.ui.model.player.{Cache, GridStatus, Player}
 import com.leagueplans.ui.projection.model.{LoopPasses, LoopProblem, LoopRun, Projection, StepError}
+import com.leagueplans.ui.model.player.shop.TestShops
 import org.scalajs.dom.AbortController
 import org.scalajs.macrotaskexecutor.MacrotaskExecutor
 import org.scalatest.LoneElement
@@ -38,8 +39,8 @@ final class RepeatUntilTest extends AsyncFreeSpec with Matchers with LoneElement
     )
 
   private val feathers = item(314, "Feather", stackable = true)
-  private val cache = Cache(Set(feathers), Set.empty, Set.empty, Set.empty, Set.empty)
-  private val resolver = EffectResolver(List.empty, _ => 0, cache)
+  private val cache = Cache(Set(feathers) ++ TestShops.items, Set.empty, Set.empty, Set.empty, Set.empty)
+  private val resolver = EffectResolver(List.empty, _ => 0, cache, TestShops.purchases)
   private val player = Player(Stats(), Map.empty, Set.empty, Set.empty, LeagueStatus(0, Set.empty, Skill.values.toSet), GridStatus(Set.empty))
 
   private def step(id: String, repetitions: Repetitions, effects: Effect*): Step =
@@ -79,6 +80,36 @@ final class RepeatUntilTest extends AsyncFreeSpec with Matchers with LoneElement
   private def featherCount(player: Player): Int = player.get(Depository.Kind.Inventory).count(feathers.id, noted = false)
 
   "Repeat until" - {
+    "counts what a purchase couldn't pay, so it stops before the coins run out" in {
+      // 12 knives cost 90 coins
+      def coinsAtMost(stopBefore: Boolean) =
+        StopCondition.ItemCount(TestShops.coins.id, ItemLocation.Inventory, ItemForms.Unnoted, Comparison.AtMost, 0, stopBefore)
+      val earn = step("earn", Repetitions.once, Effect.AddItem(TestShops.coins.id, ItemChange.By(980), Depository.Kind.Inventory, note = false))
+      val loop = step("loop", until(coinsAtMost(stopBefore = true)), TestShops.buy(TestShops.knife, 12))
+      val after = step("after", Repetitions.once)
+      project(forest(earn -> None, loop -> None, after -> None), after).map { projection =>
+        val inventory = projection.playerBeforeStep.get(Depository.Kind.Inventory)
+        inventory.count(TestShops.coins.id, noted = false) shouldBe 80
+        inventory.count(TestShops.knife.id, noted = false) shouldBe 120
+      }
+    }
+
+    "counts what a purchase couldn't pay in notes, so it stops before they run out" in {
+      val logs = TestShops.logs.id
+      val resolver = EffectResolver(List.empty, _ => 0, cache, TestShops.purchasesForLogs)
+      val condition = StopCondition.ItemCount(logs, ItemLocation.Inventory, ItemForms.Noted, Comparison.AtMost, 0, stopBefore = true)
+      val gather = step("gather", Repetitions.once, Effect.AddItem(logs, ItemChange.By(1000), Depository.Kind.Inventory, note = true))
+      val loop = step("loop", until(condition), TestShops.buy(TestShops.knife, 1))
+      val after = step("after", Repetitions.once)
+      new Projector(player, resolver, cache)
+        .computeAsync(forest(gather -> None, loop -> None, after -> None), Some(after.id), new AbortController().signal)
+        .map { projection =>
+          val inventory = projection.get.playerBeforeStep.get(Depository.Kind.Inventory)
+          inventory.count(logs, noted = true) shouldBe 100
+          inventory.count(TestShops.knife.id, noted = false) shouldBe 3
+        }
+    }
+
     "plays a step until its condition is met, and no more" in {
       // Level 2 is 83 xp, which the second rep of 50 xp passes
       val loop = step("loop", until(fishingLevel(2)), fishing(50))

@@ -1,10 +1,10 @@
 package com.leagueplans.ui.dom.planning.drag
 
 import com.leagueplans.ui.dom.planning.drag.DragSession.Dragged.{DraggedEffect, DraggedRequirement, DraggedStepContent}
-import com.leagueplans.common.model.Item
 import com.leagueplans.ui.model.plan.{EffectList, Requirement, Step}
 import com.leagueplans.ui.model.plan.merge.StepEffects
 import com.leagueplans.ui.model.player.Player
+import com.leagueplans.ui.model.player.item.ItemRules
 
 /** Moves an effect or requirement dragged out of one step's details onto another step */
 object StepContentTransfer {
@@ -29,16 +29,16 @@ object StepContentTransfer {
     dragged: DraggedStepContent,
     source: Step,
     target: Step,
-    items: Item.ID => Item,
+    rules: ItemRules,
     sourcePlayerBefore: Option[Player]
   ): Option[(source: Step, target: Step)] =
     dragged match {
       case DraggedEffect(_, index, effect) =>
         Option.when(source.directEffects.underlying.lift(index).contains(effect))((
           source = source.deepCopy(directEffects =
-            StepEffects.reconcile(EffectList(source.directEffects.underlying.patch(index, Nil, 1)), sourcePlayerBefore, items)
+            StepEffects.reconcile(EffectList(source.directEffects.underlying.patch(index, Nil, 1)), sourcePlayerBefore, rules)
           ),
-          target = target.deepCopy(directEffects = StepEffects.reconcile(EffectList(target.directEffects.underlying :+ effect), playerAtStart = None, items))
+          target = target.deepCopy(directEffects = StepEffects.reconcile(EffectList(target.directEffects.underlying :+ effect), playerAtStart = None, rules))
         ))
 
       case DraggedRequirement(_, index, requirement) =>

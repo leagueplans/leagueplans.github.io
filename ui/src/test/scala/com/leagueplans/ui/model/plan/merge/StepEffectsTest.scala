@@ -11,6 +11,8 @@ import com.leagueplans.ui.model.player.item.Depository.Kind.EquipmentSlot
 import com.leagueplans.ui.model.player.league.LeagueStatus
 import com.leagueplans.ui.model.player.skill.{Exp, Level, Stats}
 import com.leagueplans.ui.model.player.{GridStatus, Player}
+import com.leagueplans.ui.model.player.item.ItemRules
+import com.leagueplans.ui.model.player.shop.TestShops
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -51,6 +53,8 @@ final class StepEffectsTest extends AnyFreeSpec with Matchers {
       )
     ).toMap
 
+  private val rules = ItemRules((TestShops.items.map(item => item.id -> item).toMap ++ items), TestShops.purchases)
+
   private def move(item: Item.ID, quantity: ItemQuantity, source: Depository.Kind, target: Depository.Kind): MoveItem =
     MoveItem(item, quantity, source, notedInSource = false, target, noteInTarget = false)
 
@@ -71,7 +75,7 @@ final class StepEffectsTest extends AnyFreeSpec with Matchers {
     )
 
   private def merged(effects: Effect*): List[Effect] =
-    effects.foldLeft(EffectList.empty)(StepEffects.add(_, _, playerAtStart = None, items)).underlying
+    effects.foldLeft(EffectList.empty)(StepEffects.add(_, _, playerAtStart = None, rules)).underlying
 
   "StepEffects" - {
     "adds up exact amounts of the same move" in {
@@ -118,7 +122,7 @@ final class StepEffectsTest extends AnyFreeSpec with Matchers {
       val equip = move(sword, Exact(1), Kind.Bank, EquipmentSlot.Weapon)
       val effects = List(equip, DepositAll(DepositSource.Equipment))
       def mergedFrom(worn: Item.ID) =
-        StepEffects.reconcile(EffectList(effects), Some(player((Kind.Bank, sword) -> 1, (EquipmentSlot.Weapon, worn) -> 1)), items).underlying
+        StepEffects.reconcile(EffectList(effects), Some(player((Kind.Bank, sword) -> 1, (EquipmentSlot.Weapon, worn) -> 1)), rules).underlying
       mergedFrom(dagger) shouldBe List(DepositAll(DepositSource.Equipment))
       mergedFrom(relic) shouldBe effects
       merged(effects*) shouldBe effects
@@ -203,7 +207,7 @@ final class StepEffectsTest extends AnyFreeSpec with Matchers {
       val equip = move(sword, Exact(1), Kind.Inventory, EquipmentSlot.Weapon)
       val unequip = move(sword, Exact(1), EquipmentSlot.Weapon, Kind.Inventory)
       def added(start: Player, effects: Effect*) =
-        effects.foldLeft(EffectList.empty)(StepEffects.add(_, _, Some(start), items)).underlying
+        effects.foldLeft(EffectList.empty)(StepEffects.add(_, _, Some(start), rules)).underlying
 
       "which is nothing when nothing was in the way" in {
         added(player((Kind.Inventory, sword) -> 1), equip, unequip) shouldBe empty
@@ -244,13 +248,13 @@ final class StepEffectsTest extends AnyFreeSpec with Matchers {
 
     "when reconciled, merges effects that can now meet, without keeping later choices" in {
       val removeLobsters = add(ItemChange.By(-3), lobster)
-      StepEffects.reconcile(EffectList(List(withdraw(Exact(2)), withdraw(Exact(3)))), playerAtStart = None, items).underlying shouldBe List(withdraw(Exact(5)))
+      StepEffects.reconcile(EffectList(List(withdraw(Exact(2)), withdraw(Exact(3)))), playerAtStart = None, rules).underlying shouldBe List(withdraw(Exact(5)))
       // Deleting what separated a fill from an exact addition doesn't replace the fill
-      StepEffects.reconcile(EffectList(List(add(ItemChange.Fill), add(ItemChange.By(2)))), playerAtStart = None, items).underlying shouldBe
+      StepEffects.reconcile(EffectList(List(add(ItemChange.Fill), add(ItemChange.By(2)))), playerAtStart = None, rules).underlying shouldBe
         List(add(ItemChange.Fill), add(ItemChange.By(2)))
-      StepEffects.reconcile(EffectList(List(withdraw(Max), withdraw(Exact(2)))), playerAtStart = None, items).underlying shouldBe
+      StepEffects.reconcile(EffectList(List(withdraw(Max), withdraw(Exact(2)))), playerAtStart = None, rules).underlying shouldBe
         List(withdraw(Max), withdraw(Exact(2)))
-      StepEffects.reconcile(EffectList(List(withdraw(Exact(2)), removeLobsters, withdraw(Exact(3)))), playerAtStart = None, items).underlying shouldBe
+      StepEffects.reconcile(EffectList(List(withdraw(Exact(2)), removeLobsters, withdraw(Exact(3)))), playerAtStart = None, rules).underlying shouldBe
         List(withdraw(Exact(2)), removeLobsters, withdraw(Exact(3)))
     }
 
@@ -315,15 +319,15 @@ final class StepEffectsTest extends AnyFreeSpec with Matchers {
     "keeps a gain until a target that the skill has already reached, as an earlier step could change" in {
       val start = player().copy(stats = Stats(Skill.Attack -> Exp(1000)))
       val toTarget = Effect.GainExpToTarget(Skill.Attack, ExpTarget.AtLevel(Level(5)), None)
-      StepEffects.add(EffectList.empty, toTarget, Some(start), items).underlying shouldBe List(toTarget)
-      StepEffects.reconcile(EffectList(List(toTarget)), Some(start), items).underlying shouldBe List(toTarget)
+      StepEffects.add(EffectList.empty, toTarget, Some(start), rules).underlying shouldBe List(toTarget)
+      StepEffects.reconcile(EffectList(List(toTarget)), Some(start), rules).underlying shouldBe List(toTarget)
     }
 
     "drops what a merge leaves that comes to nothing at the step" - {
       val equip = move(arrows, Max, Kind.Bank, EquipmentSlot.Ammo)
       val unequip = move(arrows, Max, EquipmentSlot.Ammo, Kind.Bank)
       def added(start: Player, effects: Effect*) =
-        effects.foldLeft(EffectList.empty)(StepEffects.add(_, _, Some(start), items)).underlying
+        effects.foldLeft(EffectList.empty)(StepEffects.add(_, _, Some(start), rules)).underlying
 
       "when an effect is added" in {
         // Nothing was equipped, so unequipping everything equipped does nothing
@@ -350,9 +354,57 @@ final class StepEffectsTest extends AnyFreeSpec with Matchers {
       "when reconciled, but not what was already there, nor without the player at the start" in {
         val start = player((Kind.Bank, arrows) -> 100)
         // As after deleting what separated the equip from the unequip
-        StepEffects.reconcile(EffectList(List(equip, unequip)), Some(start), items).underlying shouldBe empty
-        StepEffects.reconcile(EffectList(List(unequip)), Some(start), items).underlying shouldBe List(unequip)
-        StepEffects.reconcile(EffectList(List(equip, unequip)), None, items).underlying shouldBe List(unequip)
+        StepEffects.reconcile(EffectList(List(equip, unequip)), Some(start), rules).underlying shouldBe empty
+        StepEffects.reconcile(EffectList(List(unequip)), Some(start), rules).underlying shouldBe List(unequip)
+        StepEffects.reconcile(EffectList(List(equip, unequip)), None, rules).underlying shouldBe List(unequip)
+      }
+    }
+
+    "purchases" - {
+      import TestShops.{basket, buy, coins, feather, gone, knife, rope}
+
+      "add up when they're of the same thing, bought the same way" in {
+        merged(buy(knife, 5), buy(knife, 7)) shouldBe List(buy(knife, 12))
+        // Even when they're identical, which is dropped for some effects
+        merged(buy(knife, 5), buy(knife, 5)) shouldBe List(buy(knife, 10))
+      }
+
+      "add up when reconciled" in {
+        StepEffects.reconcile(EffectList(List(buy(knife, 5), buy(knife, 5))), playerAtStart = None, rules).underlying shouldBe
+          List(buy(knife, 10))
+      }
+
+      "stay apart when they're bought another way, elsewhere, or come to more than an effect holds" in {
+        def staysApart(effects: Effect*) = merged(effects*) shouldBe effects.toList
+        staysApart(buy(knife, 5), buy(knife, 5).copy(perRefresh = Some(2)))
+        staysApart(buy(knife, 5), buy(knife, 5).copy(arrivalStock = Some(2)))
+        staysApart(buy(knife, 5), buy(knife, 5).copy(shop = gone))
+        staysApart(buy(knife, 5), buy(rope, 5))
+        staysApart(buy(feather, Int.MaxValue), buy(feather, 100))
+      }
+
+      "don't move before what supplies their currency or their space" in {
+        val getCoins = add(ItemChange.By(100), coins.id)
+        merged(buy(knife, 5), getCoins, buy(knife, 5)) shouldBe List(buy(knife, 5), getCoins, buy(knife, 5))
+        val makeSpace = add(ItemChange.By(-2), lobster)
+        merged(buy(knife, 5), makeSpace, buy(knife, 5)) shouldBe List(buy(knife, 5), makeSpace, buy(knife, 5))
+        // Another purchase could have spent the last of the coins, freeing the slot they were in
+        merged(buy(knife, 5), buy(rope, 1), buy(knife, 5)) shouldBe List(buy(knife, 5), buy(rope, 1), buy(knife, 5))
+      }
+
+      "stay where they are between removals of notes that they could be paid with" in {
+        val drop = AddItem(TestShops.logs.id, ItemChange.By(-5), Kind.Inventory, note = true)
+        val forLogs = rules.copy(purchases = TestShops.purchasesForLogs)
+        val effects = List(drop, buy(knife, 1), drop)
+        effects.foldLeft(EffectList.empty)(StepEffects.add(_, _, playerAtStart = None, forLogs)).underlying shouldBe effects
+        // Coins can't be noted, so it doesn't matter when they're dropped
+        val dropCoins = add(ItemChange.By(-5), coins.id)
+        merged(dropCoins, buy(knife, 1), dropCoins) shouldBe List(add(ItemChange.By(-10), coins.id), buy(knife, 1))
+      }
+
+      "move past what has nothing to do with them" in {
+        val gain = Effect.GainExp(Skill.Fishing, 1, Exp(10))
+        merged(buy(basket, 1), gain, buy(basket, 1)) shouldBe List(buy(basket, 2), gain)
       }
     }
   }

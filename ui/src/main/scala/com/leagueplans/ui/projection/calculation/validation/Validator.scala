@@ -1,10 +1,12 @@
 package com.leagueplans.ui.projection.calculation.validation
 
-import com.leagueplans.common.model.{Item, Skill}
+import com.leagueplans.common.model.{Item, ShopPricing, Skill}
 import com.leagueplans.ui.model.plan.{ExpTarget, ItemChange}
-import com.leagueplans.ui.model.plan.Effect.{AddItem, DepositSource, MoveItem}
+import com.leagueplans.ui.model.plan.Effect.{AddItem, BuyFromShop, DepositSource, MoveItem}
 import com.leagueplans.ui.model.player.item.{BankSpace, Depository, ItemEffects, ItemRoute, UnknownItem}
 import com.leagueplans.ui.model.player.mode.Mode
+import com.leagueplans.ui.model.player.shop.Purchases
+import com.leagueplans.ui.model.player.shop.Purchases.Unavailable
 import com.leagueplans.ui.model.player.skill.Level
 import com.leagueplans.ui.model.player.{Cache, Player}
 import com.leagueplans.uicommon.utils.scala.IntOps.withCommas
@@ -78,6 +80,64 @@ object Validator {
             else Left(s"$costs, and the cost cannot be split between the inventory and the bank")
           case _ => Right(())
         }
+    }
+
+  /** The shop sells the item in the plan's game mode. If not, the purchase takes nothing. */
+  def soldAt(buy: BuyFromShop, purchases: Purchases): Validator =
+    new Validator {
+      def apply(player: Player, league: Option[Mode.League], cache: Cache): Either[String, Unit] = {
+        val item = cache.items(buy.item).fullName
+        purchases.terms(buy.shop, buy.item).map(_ => ()).left.map {
+          case Unavailable.NoSuchShop => "This shop is no longer in the game, so the purchase is counted as free"
+          case Unavailable.NotSold(shop) => s"${shop.name} doesn't sell $item, so the purchase is counted as free"
+          case Unavailable.OtherModes(shop) => s"${shop.name} only sells $item in other game modes, so the purchase is counted as free"
+        }
+      }
+    }
+
+  /** Something sold in bundles can only be bought in whole ones */
+  def wholeBundles(buy: BuyFromShop, purchases: Purchases): Validator =
+    new Validator {
+      def apply(player: Player, league: Option[Mode.League], cache: Cache): Either[String, Unit] =
+        purchases.terms(buy.shop, buy.item).map(line => ShopPricing.smallestBundle(line.pricing)) match {
+          case Right(bundle) if buy.quantity % bundle != 0 =>
+            val charged = ((buy.quantity - 1) / bundle + 1).toLong * bundle
+            Left(
+              s"${cache.items(buy.item).fullName} is only sold in lots of ${bundle.withCommas}, " +
+                s"so ${buy.quantity.withCommas} will cost as much as ${charged.withCommas}"
+            )
+          case _ => Right(())
+        }
+    }
+
+  /** The inventory holds what a purchase costs */
+  def affordable(buy: BuyFromShop, purchases: Purchases): Validator =
+    new Validator {
+      def apply(player: Player, league: Option[Mode.League], cache: Cache): Either[String, Unit] = {
+        val short = purchases.shortfall(player, buy)
+        Either.cond(
+          short.isEmpty,
+          right = (),
+          left = {
+            def amount(item: Item.ID, n: Long): String =
+              if (item == BankSpace.coins) s"${n.withCommas} ${if (n == 1) "coin" else "coins"}"
+              else s"${n.withCommas} × ${cache.items(item).fullName}"
+
+            // Coins come first
+            val costs = purchases.itemCosts(buy).toList.sortBy((item, _) => (item != BankSpace.coins, cache.items(item).fullName))
+            val lacking = costs.collect { case (item, _) if short.contains(item) =>
+              (item, Purchases.held(player, item))
+            }
+            val held = lacking.map {
+              case (_, 0L) if costs.size == 1 => "none"
+              case (_, n) if costs.size == 1 => s"only ${n.withCommas}"
+              case (item, 0L) => s"no ${if (item == BankSpace.coins) "coins" else cache.items(item).fullName}"
+              case (item, n) => s"only ${amount(item, n)}"
+            }
+            s"This costs ${listed(costs.map(amount))}, but the inventory has ${listed(held)}"
+          }
+        )
+      }
     }
 
   /** A place holds enough of an item for an exact removal or move */

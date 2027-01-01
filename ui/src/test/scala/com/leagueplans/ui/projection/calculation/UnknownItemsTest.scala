@@ -17,6 +17,8 @@ import com.leagueplans.ui.model.player.skill.{Level, Stats}
 import com.leagueplans.ui.model.player.{Cache, GridStatus, LazyItems, Player}
 import com.leagueplans.ui.projection.calculation.loops.{LoopMessages, LoopTally}
 import com.leagueplans.ui.projection.model.{LoopProblem, LoopRun, StepError}
+import com.leagueplans.ui.model.player.shop.Purchases
+import com.leagueplans.ui.model.player.item.ItemRules
 import io.circe.scalajs.convertJsonToJs
 import io.circe.syntax.EncoderOps
 import org.scalajs.dom.AbortController
@@ -53,7 +55,7 @@ final class UnknownItemsTest extends AsyncFreeSpec with Matchers {
     LazyItems(js.Array(List(sword, shield).map(item => convertJsonToJs(item.asJson).asInstanceOf[js.Dynamic])*), RetiredItems.none),
     Map.empty, Map.empty, Map.empty, Map.empty
   )
-  private val resolver = EffectResolver(List.empty, _ => 0, cache)
+  private val resolver = EffectResolver(List.empty, _ => 0, cache, Purchases.none)
   private val player = Player(Stats(), Map.empty, Set.empty, Set.empty, LeagueStatus(0, Set.empty, Skill.values.toSet), GridStatus(Set.empty))
 
   private val problem = "This plan uses an item that this version of the planner doesn't know"
@@ -136,7 +138,7 @@ final class UnknownItemsTest extends AsyncFreeSpec with Matchers {
         List(add(unknown), equip(unknown, EquipmentSlot.Weapon), equip(unknown, EquipmentSlot.Weapon)),
         List(move(unknown, Kind.Inventory, Kind.Bank), MoveItem(unknown, ItemQuantity.Max, Kind.Inventory, false, Kind.Bank, false))
       ).map(EffectList(_))
-      effects.map(StepEffects.reconcile(_, Some(player), cache.items)) shouldBe effects
+      effects.map(StepEffects.reconcile(_, Some(player), ItemRules(cache.items, Purchases.none))) shouldBe effects
     }
 
     "can be moved in and out of the slot that a move has them in" in {

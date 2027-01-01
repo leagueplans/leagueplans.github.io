@@ -134,7 +134,8 @@ object ItemEffects {
     }
   }
 
-  private def change(player: Player, kind: Depository.Kind, item: Item.ID, noted: Boolean, by: Int): Player = {
+  /** Adds some of an item to a place, or takes some away, down to none */
+  private[player] def change(player: Player, kind: Depository.Kind, item: Item.ID, noted: Boolean, by: Int): Player = {
     val depository = player.get(kind)
     val key = (item, noted)
     // Added as Longs, since two large stacks could pass what an Int holds, which is also the most

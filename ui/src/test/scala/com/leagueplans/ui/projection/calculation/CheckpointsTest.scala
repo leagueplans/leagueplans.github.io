@@ -11,6 +11,7 @@ import com.leagueplans.ui.model.player.mode.MainGame
 import com.leagueplans.ui.model.player.skill.{Exp, Level, Stats}
 import com.leagueplans.ui.model.player.{Cache, GridStatus, Player}
 import com.leagueplans.ui.projection.calculation.StepErrorFinder.Findings
+import com.leagueplans.ui.model.player.shop.Purchases
 import org.scalacheck.Gen
 import org.scalacheck.rng.Seed
 import org.scalajs.dom.AbortController
@@ -39,7 +40,7 @@ final class CheckpointsTest extends AsyncFreeSpec with Matchers {
       infobox = InfoboxKey(1, List.empty)
     )
   private val cache = Cache(Set(feathers), Set.empty, Set.empty, Set.empty, Set.empty)
-  private val resolver = EffectResolver(List.empty, _ => 0, cache)
+  private val resolver = EffectResolver(List.empty, _ => 0, cache, Purchases.none)
   private val player = Player(Stats(), Map.empty, Set.empty, Set.empty, LeagueStatus(0, Set.empty, Skill.values.toSet), GridStatus(Set.empty))
 
   private def newFinder(): StepErrorFinder =

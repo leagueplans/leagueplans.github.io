@@ -3,6 +3,7 @@ package com.leagueplans.ui.projection.calculation
 import com.leagueplans.common.model.{LeagueTask, LeagueTaskTier, Skill}
 import com.leagueplans.ui.model.plan.{Effect, EffectList, ExpMultiplier, ExpTarget, Step}
 import com.leagueplans.ui.model.player.league.LeagueStatus
+import com.leagueplans.ui.model.player.shop.Purchases
 import com.leagueplans.ui.model.player.skill.{Exp, Level, Stats}
 import com.leagueplans.ui.model.player.{Cache, GridStatus, Player}
 import org.scalatest.freespec.AnyFreeSpec
@@ -16,7 +17,8 @@ final class EffectResolverTest extends AnyFreeSpec with Matchers {
     EffectResolver(
       List(ExpMultiplier(Skill.values.toSet, ExpMultiplier.Kind.Multiplicative, multiplier, List.empty)),
       _ => 0,
-      cache
+      cache,
+      Purchases.none
     )
 
   "EffectResolver" - {
@@ -69,7 +71,7 @@ final class EffectResolverTest extends AnyFreeSpec with Matchers {
 
     "completing a league task" - {
       val task = LeagueTask(1, "Task", "Do a task", leagues1Props = Some(LeagueTaskTier.Easy))
-      val scored = EffectResolver(List.empty, _ => 10, cache.copy(leagueTasks = Map(task.id -> task)))
+      val scored = EffectResolver(List.empty, _ => 10, cache.copy(leagueTasks = Map(task.id -> task)), Purchases.none)
 
       "gains its points, but only once" in {
         val once = scored.resolve(player, Effect.CompleteLeagueTask(task.id))

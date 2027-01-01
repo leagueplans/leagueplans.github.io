@@ -1,7 +1,6 @@
 package com.leagueplans.ui.projection.calculation
 
-import com.leagueplans.ui.model.plan.{Effect, Repetitions, Step}
-import com.leagueplans.ui.model.player.item.ItemEffects
+import com.leagueplans.ui.model.plan.{Repetitions, Step}
 import com.leagueplans.ui.model.player.{Cache, Player}
 import com.leagueplans.ui.projection.calculation.loops.{LoopContext, Shortfalls}
 
@@ -23,11 +22,7 @@ private[calculation] object StepLooping {
       def shortfalls(acc: Acc, step: Step, reps: Int): Shortfalls = {
         val effects = List.fill(reps)(step.directEffects.underlying).flatten
         effects.foldLeft((player(acc), Shortfalls.none)) { case ((current, found), effect) =>
-          val missing = effect match {
-            case change: (Effect.AddItem | Effect.MoveItem) => ItemEffects.shortfall(change, current).toMap
-            case _ => Shortfalls.none
-          }
-          (resolver.resolve(current, effect), Shortfalls.combine(found, missing))
+          (resolver.resolve(current, effect), Shortfalls.combine(found, resolver.shortfall(current, effect)))
         }._2
       }
     }

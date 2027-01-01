@@ -124,7 +124,8 @@ object ShopPricing {
     shortened.map((n, times) => (n.toInt, times))
   }
 
-  private def smallestBundle(pricing: Pricing): Int =
+  /** The fewest of an item that can be bought. More are bought in multiples of this. */
+  def smallestBundle(pricing: Pricing): Int =
     pricing match {
       case Pricing.Fixed(offers) => offers.map(_.size).toList.min.max(1)
       case _: Pricing.Rising => 1

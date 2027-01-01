@@ -2,6 +2,7 @@ package com.leagueplans.ui.dom.plans.howitworks
 
 import com.leagueplans.common.model.{Item, Skill}
 import com.leagueplans.ui.model.plan.{Effect, ItemChange, Requirement}
+import com.leagueplans.ui.model.player.shop.Purchases
 import com.leagueplans.ui.model.player.item.Depository
 import com.leagueplans.ui.model.player.league.LeagueStatus
 import com.leagueplans.ui.model.player.skill.{Exp, Stats}
@@ -189,7 +190,7 @@ object HowItWorksStory {
 
   /** The story, worked out by the planner for the game data in `cache` */
   def scenes(cache: Cache): List[Scene] = {
-    val resolver = EffectResolver(expMultipliers = List.empty, leaguePointScoring = _ => 0, cache)
+    val resolver = EffectResolver(expMultipliers = List.empty, leaguePointScoring = _ => 0, cache, Purchases.none)
     beats.scanLeft(Option.empty[Scene])((previous, beat) =>
       Some(toScene(beat, resolver, cache, previous.fold(Vector.fill(inventorySlots)(None))(_.slots)))
     ).flatten

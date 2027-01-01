@@ -1,7 +1,7 @@
 package com.leagueplans.ui.dom.planning.details
 
 import cats.data.NonEmptyList
-import com.leagueplans.common.model.{InfoboxKey, Item, Skill}
+import com.leagueplans.common.model.{InfoboxKey, Item, Shop, Skill}
 import com.leagueplans.ui.dom.planning.details.RowAmounts.{Amount, Tone}
 import com.leagueplans.ui.model.plan.{Effect, ExpTarget, ItemChange, ItemQuantity, Requirement}
 import com.leagueplans.ui.model.player.item.Depository
@@ -38,6 +38,27 @@ final class RowAmountsTest extends AnyFreeSpec with Matchers {
 
   private def withAmount(effect: Effect, text: String): Either[String, Effect] =
     RowAmounts.withAmount(items)(effect, text)
+
+  "RowAmounts for a purchase" - {
+    val buyLogs: Effect.BuyFromShop = Effect.BuyFromShop(Shop.ID(1), logs, 1250, perRefresh = Some(5), arrivalStock = None)
+
+    "shows how many are bought" in {
+      amountOf(buyLogs) shouldBe Some(Amount("+1,250", "1250", Tone.Gain, counted = true))
+    }
+
+    "changes how many, and nothing else" in {
+      withAmount(buyLogs, "2k") shouldBe Right(buyLogs.copy(quantity = 2000))
+    }
+
+    "can't be the most, or none" in {
+      withAmount(buyLogs, "max") shouldBe Left("Type an amount from 1, such as 250 or 1.5k")
+      withAmount(buyLogs, "0") shouldBe Left("Type an amount from 1, such as 250 or 1.5k")
+    }
+
+    "can't have a comma that doesn't mark thousands" in {
+      withAmount(buyLogs, "1,5k") shouldBe Left("Use a point for decimals, as in 17.5")
+    }
+  }
 
   "RowAmounts.of" - {
     "shows exp with its tenth only when there is one" in {

@@ -3,7 +3,7 @@ package com.leagueplans.ui.model.plan
 import com.leagueplans.codec.codecs.CodecSpec
 import com.leagueplans.codec.decoding.Decoder
 import com.leagueplans.codec.encoding.Encoder
-import com.leagueplans.common.model.{Item, Skill}
+import com.leagueplans.common.model.{Item, Shop, Skill}
 import com.leagueplans.ui.model.player.item.Depository
 import com.leagueplans.ui.model.player.skill.{Exp, Level}
 import org.scalatest.Assertion
@@ -160,6 +160,28 @@ final class EffectTest extends CodecSpec {
           0b1100,
           message(0b100, Encoder.encode(Skill.Fishing).getBytes) ++
             message(0b1100, Encoder.encode[ExpTarget](ExpTarget.AtExp(Exp(1000))).getBytes)
+        )
+      )
+
+      "BuyFromShop" in test(
+        Effect.BuyFromShop(Shop.ID(7), itemID, quantity = 12, perRefresh = Some(5), arrivalStock = Some(3)),
+        Array[Byte](0, 0b1100) ++ message(
+          0b1100,
+          Array[Byte](0) ++ Encoder.encode(Shop.ID(7)).getBytes ++
+            Array[Byte](0b1000) ++ itemIDEnc ++
+            Array[Byte](0b10000) ++ Encoder.encode(12).getBytes ++
+            Array[Byte](0b11000) ++ Encoder.encode(5).getBytes ++
+            Array[Byte](0b100000) ++ Encoder.encode(3).getBytes
+        )
+      )
+
+      "BuyFromShop with only what's needed" in test(
+        Effect.BuyFromShop(Shop.ID(7), itemID, quantity = 12, perRefresh = None, arrivalStock = None),
+        Array[Byte](0, 0b1100) ++ message(
+          0b1100,
+          Array[Byte](0) ++ Encoder.encode(Shop.ID(7)).getBytes ++
+            Array[Byte](0b1000) ++ itemIDEnc ++
+            Array[Byte](0b10000) ++ Encoder.encode(12).getBytes
         )
       )
     }

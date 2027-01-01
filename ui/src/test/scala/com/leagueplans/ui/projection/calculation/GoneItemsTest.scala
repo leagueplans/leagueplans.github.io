@@ -15,6 +15,7 @@ import com.leagueplans.ui.model.player.skill.{Level, Stats}
 import com.leagueplans.ui.model.player.{Cache, GridStatus, LazyItems, Player}
 import com.leagueplans.ui.projection.calculation.loops.{LoopMessages, LoopTally}
 import com.leagueplans.ui.projection.model.{LoopProblem, LoopRun, StepError}
+import com.leagueplans.ui.model.player.shop.Purchases
 import io.circe.scalajs.convertJsonToJs
 import io.circe.syntax.EncoderOps
 import org.scalajs.dom.AbortController
@@ -52,7 +53,7 @@ final class GoneItemsTest extends AsyncFreeSpec with Matchers {
     LazyItems(js.Array(convertJsonToJs(sword.asJson).asInstanceOf[js.Dynamic]), retired),
     Map.empty, Map.empty, Map.empty, Map.empty, retired
   )
-  private val resolver = EffectResolver(List.empty, _ => 0, cache)
+  private val resolver = EffectResolver(List.empty, _ => 0, cache, Purchases.none)
   private val player = Player(Stats(), Map.empty, Set.empty, Set.empty, LeagueStatus(0, Set.empty, Skill.values.toSet), GridStatus(Set.empty))
 
   private val problem = "Boat deed is no longer in the game"
