@@ -23,8 +23,8 @@ object ShopsSection {
 
   def apply(ctx: SectionContext): L.Div = {
     val navigation = ShopNavigation()
-    val shops = ctx.settings.map(settings => (settings.shopRefresh, settings.shopModes)).distinct.map((refresh, modes) =>
-      ShopContext(ShopCatalogue(Purchases(ctx.cache.shops, refresh, modes)), refresh, ctx.cache, navigation, ctx.tooltip)
+    val shops = ctx.settings.map(settings => (settings.shopRefresh, settings.shopMode)).distinct.map((refresh, mode) =>
+      ShopContext(ShopCatalogue(Purchases(ctx.cache.shops, refresh, mode)), refresh, ctx.cache, navigation, ctx.tooltip)
     )
     val used = ctx.forester.signal.map(forest =>
       forest.toList.flatMap(forest.nodes.get).flatMap(_.directEffects.underlying).collect {
