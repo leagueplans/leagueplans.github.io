@@ -1,8 +1,10 @@
 package com.leagueplans.appdatabuilder
 
 import com.leagueplans.common.model.AcceptedItems.Retirement
-import com.leagueplans.common.model.{AcceptedItems, ItemChangeset}
+import com.leagueplans.common.model.{AcceptedItems, AcceptedShops, ItemChangeset}
 import com.leagueplans.scrapeapplier.items.{ApplyPreview, IDMap, ItemFiles, LinePerEntryPrinter, OutputResolver, ReviewDecisions}
+import com.leagueplans.scrapeapplier.shops.{ShopChecks, ShopFiles}
+import io.circe.Decoder
 import io.circe.parser.decode
 
 import java.nio.charset.StandardCharsets
@@ -10,10 +12,10 @@ import java.nio.file.{Files, Path}
 import scala.jdk.CollectionConverters.IteratorHasAsScala
 import scala.util.Using
 
-/** Works out the item data that the app loads from a checkout of the game-data repository, which
+/** Works out the items and shops that the app loads from a checkout of the game-data repository, which
   * holds only the accepted data. */
 object AppDataBuilder {
-  final case class AppData(items: String, retiredItems: String)
+  final case class AppData(items: String, retiredItems: String, shops: String)
 
   /** Takes the checkout and the directory to write to. The build runs it: see `gameData` in
     * build.sbt. */
@@ -22,31 +24,46 @@ object AppDataBuilder {
 
     build(checkout) match {
       case Left(problems) =>
-        throw IllegalStateException(problems.mkString(s"The app can't be built from the items in $checkout:\n", "\n", ""))
+        throw IllegalStateException(problems.mkString(s"The app can't be built from the data in $checkout:\n", "\n", ""))
       case Right(data) =>
         Files.createDirectories(output)
         Files.write(output.resolve("items.json"), data.items.getBytes(StandardCharsets.UTF_8))
-        Files.write(output.resolve("retiredItems.json"), data.retiredItems.getBytes(StandardCharsets.UTF_8)): Unit
+        Files.write(output.resolve("retiredItems.json"), data.retiredItems.getBytes(StandardCharsets.UTF_8))
+        Files.write(output.resolve("shops.json"), data.shops.getBytes(StandardCharsets.UTF_8)): Unit
     }
   }
 
   /** @return what's wrong with the accepted data, if it would give the app something broken */
-  def build(checkout: Path): Either[List[String], AppData] = {
-    decode[AcceptedItems](Files.readString(resolve(checkout, ItemFiles.accepted)))
-      .left
-      .map(error => List(s"items.json could not be understood: ${error.getMessage}"))
-      .flatMap { accepted =>
-        val problems = sharedInfoboxes(accepted) ++ check(accepted) ++ missingIcons(accepted, resolve(checkout, ItemFiles.icons))
+  def build(checkout: Path): Either[List[String], AppData] =
+    for {
+      items <- read[AcceptedItems](checkout, ItemFiles.accepted)
+      _ <- checkItems(checkout, items)
+      accepted <- acceptedShops(checkout)
+      shops <- AppShops.from(accepted, items)
+    } yield AppData(
+      items = LinePerEntryPrinter.print(AppItems.items(items)),
+      retiredItems = LinePerEntryPrinter.print(AppItems.retiredItems(items)),
+      shops = LinePerEntryPrinter.print(shops)
+    )
 
-        Either.cond(
-          problems.isEmpty,
-          AppData(
-            items = LinePerEntryPrinter.print(AppItems.items(accepted)),
-            retiredItems = LinePerEntryPrinter.print(AppItems.retiredItems(accepted))
-          ),
-          problems
-        )
+  private def acceptedShops(checkout: Path): Either[List[String], AcceptedShops] =
+    // Older versions of the data have no shops
+    if (Files.exists(resolve(checkout, ShopFiles.accepted)))
+      read[AcceptedShops](checkout, ShopFiles.accepted).flatMap { shops =>
+        val problems = ShopChecks.problems(shops)
+        Either.cond(problems.isEmpty, shops, problems)
       }
+    else
+      Right(AcceptedShops.empty)
+
+  private def read[T : Decoder](checkout: Path, file: List[String]): Either[List[String], T] =
+    decode[T](Files.readString(resolve(checkout, file)))
+      .left
+      .map(error => List(s"${file.last} could not be understood: ${error.getMessage}"))
+
+  private def checkItems(checkout: Path, accepted: AcceptedItems): Either[List[String], Unit] = {
+    val problems = sharedInfoboxes(accepted) ++ check(accepted) ++ missingIcons(accepted, resolve(checkout, ItemFiles.icons))
+    Either.cond(problems.isEmpty, (), problems)
   }
 
   /** Applying a scrape keeps one item for each infobox, so the others would be lost without a word */
