@@ -40,12 +40,12 @@ final class ShopCatalogueTest extends AnyFreeSpec with Matchers {
 
     "leaves out what isn't sold in the game mode" in {
       catalogue.items should not contain skull.id
-      val deadman = ShopCatalogue(Purchases(shops, ShopRefresh.Reopen, Set(ShopMode.Deadman)))
+      val deadman = ShopCatalogue(Purchases(shops, ShopRefresh.Reopen, Some(ShopMode.Deadman)))
       deadman.sellers(skull.id) shouldBe Vector(Seller(deadman.pages.head, List(shop), shop.lines.find(_.item == skull.id).get))
     }
 
     "has an item once where a game mode has terms of its own" in {
-      val gridMaster = ShopCatalogue(Purchases(shops, ShopRefresh.Click, Set(ShopMode.GridMaster)))
+      val gridMaster = ShopCatalogue(Purchases(shops, ShopRefresh.Click, Some(ShopMode.GridMaster)))
       gridMaster.stock(shop).filter(_.item == rope.id) shouldBe shop.lines.filter(_.modes(ShopMode.GridMaster))
       catalogue.stock(shop).filter(_.item == rope.id) shouldBe shop.lines.filter(line => line.item == rope.id && line.modes.isEmpty)
     }
