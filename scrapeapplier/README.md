@@ -21,7 +21,7 @@ A workflow in `game-data` does the first two steps each week, opens the pull req
 Run this from the repository's root, with a checkout of `game-data` beside this repository. It applies the changeset in the checkout's `tmp`:
 
 ```bash
-sbt "scrapeapplierJVM/run ../game-data"
+sbt "scrapeapplierJVM/runMain com.leagueplans.scrapeapplier.items.Main ../game-data"
 ```
 
 In the checkout, it reads `items/`, and `tmp/dump/`, which holds the changeset and the new icons. It writes:
