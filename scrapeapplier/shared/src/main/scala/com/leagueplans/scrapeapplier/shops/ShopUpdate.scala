@@ -45,8 +45,8 @@ object ShopUpdate {
 
   /** Works out what accepting a scrape would change.
     *
-    * A shop is known by its page and its label. Labels are often reworded without meaning anything
-    * by it, so their case and punctuation are ignored.
+    * A shop is known by its page and its label. The label's case and punctuation are ignored, as
+    * editors sometimes change only those, such as from "Ring of charos" to "Ring of Charos".
     */
   def from(accepted: AcceptedShops, scraped: Vector[ScrapedShop]): ShopUpdate = {
     val existing = accepted.shops.map(shop => key(shop.pageID, shop.label) -> shop).toMap
