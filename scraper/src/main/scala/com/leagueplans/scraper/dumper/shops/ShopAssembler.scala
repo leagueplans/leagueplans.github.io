@@ -149,13 +149,15 @@ private final class ShopAssembler(details: ShopAssembler.Details, items: ItemMat
     )
 
     val prices = rows.filter(row => row.price.exists(_ > 0))
+    val recognised = rows.flatMap(row => items.find(row.item))
     ShopKinds.of(
       page,
       details.pages.get(page),
       details.gardeners.contains(page),
       ShopKinds.Stock(
         rows.map(_.displayName),
-        rows.flatMap(row => items.find(row.item)).flatMap(found => details.equipment.get(found.infobox)),
+        recognised.size,
+        recognised.flatMap(found => details.equipment.get(found.infobox)),
         takesCoins = prices.exists(_.currency.equalsIgnoreCase(coins)),
         takesAnything = prices.nonEmpty
       )

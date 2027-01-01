@@ -39,8 +39,17 @@ private[shops] object ShopKinds {
         )
   }
 
-  /** What a shop sells, as far as its kind goes */
-  final case class Stock(displayNames: List[String], equipment: List[Equipment], takesCoins: Boolean, takesAnything: Boolean)
+  /** What a shop sells, as far as its kind goes
+    *
+    * @param recognised how many of the things it sells are known items, whether or not they're equipment
+    */
+  final case class Stock(
+    displayNames: List[String],
+    recognised: Int,
+    equipment: List[Equipment],
+    takesCoins: Boolean,
+    takesAnything: Boolean
+  )
 
   private val melee = "Melee weapons"
   private val archery = "Archery"
@@ -99,11 +108,6 @@ private[shops] object ShopKinds {
   /** Shops that can't be told from their icon or stock, or whose icon misleads */
   private val byPage: Map[String, String] =
     List(
-      magic -> List(
-        "Baba Yaga's Magic Shop.",
-        "Battle Runes",
-        "Lundail's Arena-side Rune Shop."
-      ),
       archery -> List("Ava's Odds and Ends", "Hirko"),
       "Mining" -> List("Ore store", "Ore seller."),
       "Fishing" -> List("Tiadeche's Karambwan Stall"),
@@ -122,7 +126,7 @@ private[shops] object ShopKinds {
         "Neitiznot supplies.",
         "Legends Guild General Store."
       ),
-      "Farming" -> List("Gardener Gunnhild"),
+      "Farming" -> List("Gardener Gunnhild", "Malignius Mortifer"),
       "Crafting" -> List("Miltog's Lamps", "Darkmeyer Lantern Shop"),
       "Building" -> List("Seb's Shipyard Supplies"),
       clothes -> List("Trader Sven's Black-market Goods.", "Silk trader", "Contraband yak produce."),
@@ -140,12 +144,13 @@ private[shops] object ShopKinds {
         "Port Roberts Fish Stall",
         "Tiadeche's Karambwan Stall",
         "Two Feet Charley's Fish Shop"
-      )
+      ),
+      clothes -> List("Malignius Mortifer")
     ).flatMap((kind, pages) => pages.map(_ -> kind)).toMap
 
   /** Shops that sell mostly weapons or armour, but not for fighting with */
   private val notForCombat =
-    Set("Diango", "Flower Girl", "Lost Property shop", "Malignius Mortifer")
+    Set("Diango", "Flower Girl")
 
   /** Shops where what's worn is clothing rather than armour */
   private val sellsClothes = Set("Ali's Discount Wares.")
@@ -158,6 +163,7 @@ private[shops] object ShopKinds {
         .orElse(details.flatMap(_.icon).flatMap(icon => byIcon.get(icon.toLowerCase)))
         .orElse(Option.when(isGardener)("Farming"))
         .orElse(capes(stock))
+        .orElse(Option.when(isMostlyRunes(stock))(magic))
         .orElse(Option.when(!stock.takesCoins && stock.takesAnything && extra.isEmpty)("Rewards"))
 
     val known = extra.toList ++ main
@@ -185,8 +191,11 @@ private[shops] object ShopKinds {
       None
   }
 
+  private def isMostlyRunes(stock: Stock): Boolean =
+    stock.displayNames.count(_.toLowerCase.matches(".* rune( pack)?")) * 2 > stock.displayNames.size
+
   private def isMostlyEquipment(stock: Stock): Boolean =
-    stock.equipment.count(sortsOf(_).nonEmpty) * 2 > stock.displayNames.size
+    stock.equipment.count(sortsOf(_).nonEmpty) * 2 > stock.recognised
 
   private def sortsOf(stock: Stock): List[String] =
     combat.filter(stock.equipment.flatMap(sortsOf).contains)
@@ -194,6 +203,8 @@ private[shops] object ShopKinds {
   private def sortsOf(equipment: Equipment): List[String] = {
     val style = equipment.combatStyle.getOrElse("")
     equipment.slot match {
+      // For knocking people out, to pick their pockets
+      case _ if equipment.item.toLowerCase.contains("blackjack") => List.empty
       case "ammo" => List(archery)
       case "weapon" | "2h" =>
         if (Set("bow", "crossbow", "thrown", "chinchompas").contains(style)) List(archery)
