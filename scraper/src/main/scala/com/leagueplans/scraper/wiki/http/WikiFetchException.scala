@@ -15,6 +15,10 @@ object WikiFetchException {
     s"${failure.error.code}: ${failure.error.info}"
   )
 
+  final case class BucketError(error: String) extends WikiFetchException(
+    s"Bucket query failed: $error"
+  )
+
   final case class NoFileInfo(file: PageDescriptor.Name.File) extends WikiFetchException(
     s"The wiki reported no SHA-1 for [${file.wikiName}]"
   )

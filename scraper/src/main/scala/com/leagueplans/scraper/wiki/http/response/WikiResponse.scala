@@ -18,12 +18,14 @@ private[http] enum WikiResponse[+P] {
 
   /** @param normalised the titles the wiki respelled, from the spelling asked for to its own
     * @param redirects the titles that redirect elsewhere, to the title they redirect to
+    * @param redirectFragments the titles that redirect to a section of a page, to that section
     */
   case Success(
     continueParams: Option[QueryParams],
     warnings: Map[String, List[String]],
     normalised: Map[String, String],
     redirects: Map[String, String],
+    redirectFragments: Map[String, String],
     pages: List[P]
   )
 }
@@ -61,7 +63,7 @@ private[http] object WikiResponse {
       }
     }
 
-    private final case class TitleMapping(from: String, to: String)
+    private final case class TitleMapping(from: String, to: String, tofragment: Option[String])
     private given Decoder[TitleMapping] = deriveDecoder
 
     def decoder[P : Decoder]: Decoder[Success[P]] =
@@ -75,14 +77,20 @@ private[http] object WikiResponse {
               query <- json.decodeField[JsonObject]("query", c.history)
               normalised <- decodeTitleMappings(query, "normalized")
               redirects <- decodeTitleMappings(query, "redirects")
+              redirectFragments <- decodeRedirectFragments(query)
               pages <- query.decodeField[List[P]]("pages", c.history :+ CursorOp.Field("query"))
-            } yield Success(continueParams, warnings, normalised, redirects, pages)
+            } yield Success(continueParams, warnings, normalised, redirects, redirectFragments, pages)
           )
 
     private def decodeTitleMappings(query: JsonObject, key: String): Decoder.Result[Map[String, String]] =
       query
         .decodeOptField[List[TitleMapping]](key)
         .map(_.toList.flatten.map(mapping => mapping.from -> mapping.to).toMap)
+
+    private def decodeRedirectFragments(query: JsonObject): Decoder.Result[Map[String, String]] =
+      query
+        .decodeOptField[List[TitleMapping]]("redirects")
+        .map(_.toList.flatten.flatMap(mapping => mapping.tofragment.map(mapping.from -> _)).toMap)
 
     private def decodeContinueParams(json: JsonObject): Decoder.Result[Option[QueryParams]] =
       json

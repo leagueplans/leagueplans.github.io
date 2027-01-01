@@ -57,6 +57,13 @@ private[http] object QueryParamsGenerator {
         )
     }).addQueryParam("prop", contentType.prop)
 
+  // https://oldschool.runescape.wiki/api.php?action=help&modules=query
+  def titles(titles: Iterable[String]): QueryParams =
+    QueryParams(
+      "titles" -> titles.mkString("|"),
+      "redirects" -> "1"
+    )
+
   // https://oldschool.runescape.wiki/api.php?action=help&modules=query%2Bimageinfo
   def fileInfo(files: Iterable[PageDescriptor.Name.File]): QueryParams =
     QueryParams(

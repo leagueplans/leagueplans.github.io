@@ -1,11 +1,11 @@
 package com.leagueplans.scraper.wiki.http
 
 import cats.data.NonEmptyList
-import com.leagueplans.common.utils.circe.JsonObjectOps.{decodeNestedField, decodeOptField}
+import com.leagueplans.common.utils.circe.JsonObjectOps.{decodeField, decodeNestedField, decodeOptField}
 import com.leagueplans.scraper.http.HTTPClient
 import com.leagueplans.scraper.telemetry.{WithAnnotation, WithStreamAnnotation}
-import com.leagueplans.scraper.wiki.http.response.{FilePage, WikiResponse}
-import com.leagueplans.scraper.wiki.model.{FileInfo, PageDescriptor}
+import com.leagueplans.scraper.wiki.http.response.{FilePage, TitlePage, WikiResponse}
+import com.leagueplans.scraper.wiki.model.{FileInfo, PageDescriptor, ResolvedTitle}
 import com.leagueplans.scraper.wiki.streaming.*
 import io.circe.{CursorOp, Decoder, JsonObject, parser}
 import zio.http.*
@@ -30,6 +30,8 @@ private object WikiClient {
     )
     
   private val streamFanOut = 4
+  /** The most rows that a Bucket query can return at once */
+  private val bucketLimit = 5000
 }
 
 final class WikiClient(
@@ -115,6 +117,77 @@ final class WikiClient(
             .map(sha1 => file -> FileInfo(sha1))
         ))
     }
+
+  /** Where each title leads, following redirects. A title the wiki reports nothing for is
+    * left out.
+    */
+  def resolveTitles(titles: Iterable[String])(using Trace): Task[Map[String, ResolvedTitle]] =
+    ZIO
+      .foreach(titles.toVector.distinct.grouped(pageLimit).toVector)(batch =>
+        fetchResponses(QueryParamsGenerator.titles(batch), Decoder[TitlePage], kindLabel = "titles")
+          .runCollect
+          .flatMap(results => ZIO.fromEither(toResolvedTitles(batch, results)))
+      )
+      .map(_.flatten.toMap)
+
+  private def toResolvedTitles(
+    titles: Vector[String],
+    results: Chunk[Either[PageStream.Error, WikiResponse.Success[TitlePage]]]
+  ): Either[Throwable, Vector[(String, ResolvedTitle)]] =
+    results.collectFirst { case Left((_, error)) => error } match {
+      case Some(error) =>
+        Left(error)
+
+      case None =>
+        val responses = results.collect { case Right(response) => response }
+        val pages = responses.flatMap(_.pages).map(page => page.title -> page.pageID).toMap
+
+        Right(titles.flatMap(title =>
+          responses.iterator.flatMap { response =>
+            val normalised = response.normalised.getOrElse(title, title)
+            val resolved = response.resolve(title)
+            pages.get(resolved).map(pageID =>
+              title -> ResolvedTitle(resolved, pageID, response.redirectFragments.get(normalised))
+            )
+          }.nextOption()
+        ))
+    }
+
+  /** Every row that a query against the wiki's Bucket tables selects.
+    *
+    * https://meta.weirdgloop.org/w/Extension:Bucket/Usage
+    *
+    * @param query a query without its `limit`, `offset` or `run`, such as
+    *              `bucket('storeline').select('sold_item')`
+    */
+  def fetchBucketRows(query: String)(using Trace): Task[List[JsonObject]] =
+    ZStream
+      .paginateChunkZIO(0)(offset =>
+        fetchBucketRows(query, offset).map(rows =>
+          (Chunk.fromIterable(rows), Option.when(rows.sizeIs >= WikiClient.bucketLimit)(offset + WikiClient.bucketLimit))
+        )
+      )
+      .runCollect
+      .map(_.toList)
+
+  private def fetchBucketRows(query: String, offset: Int)(using Trace): Task[List[JsonObject]] =
+    execute(
+      buildRequest(apiURL) ++ QueryParams(
+        "action" -> "bucket",
+        "format" -> "json",
+        "query" -> s"$query.limit(${WikiClient.bucketLimit}).offset($offset).run()"
+      ),
+      kindLabel = "bucket"
+    ).flatMap(response => ZIO.fromEither(
+      parser
+        .decode[JsonObject](String(response, StandardCharsets.UTF_8))
+        .flatMap(json =>
+          json("error") match {
+            case Some(error) => Left(WikiFetchException.BucketError(error.noSpaces))
+            case None => json.decodeField[List[JsonObject]]("bucket", List.empty)
+          }
+        )
+    ))
 
   private def lookupImageURL(pathFileName: String)(using Trace): Task[URL] =
     execute(
