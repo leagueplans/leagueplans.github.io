@@ -28,6 +28,7 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
+      actions: read # For the files saved by earlier runs
     env:
       GAME_DATA_DIR: game-data
     outputs:
@@ -140,6 +141,34 @@ jobs:
       id: bundle-js
       if: steps.decide.outputs.build == 'true'
       run: npm run build
+
+    # Cloudflare keeps the main page for 10 minutes, and a tab can stay open for days, so for a while
+    # after a deploy there are pages that still need the last one's files. Each deploy's are saved, and
+    # the last few are deployed again with the new ones. The site works without them, so a problem here
+    # doesn't stop the deploy.
+    #
+    # These are all the files directly in assets, which leaves out the items' icons: their names don't
+    # change.
+    - name: Save the built files for later deploys
+      if: (github.ref == 'refs/heads/main') && (steps.bundle-js.outcome == 'success')
+      continue-on-error: true
+      timeout-minutes: 5
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: built-files
+        path: ui/target/vite/assets/*.*
+        if-no-files-found: error
+        overwrite: true
+        retention-days: 90
+
+    - name: Add the files from earlier deploys
+      if: (github.ref == 'refs/heads/main') && (steps.bundle-js.outcome == 'success')
+      continue-on-error: true
+      timeout-minutes: 5
+      env:
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
+      run: .github/scripts/add_earlier_files.sh ui/target/vite/assets
 
     - name: Upload the bundle
       if: (github.ref == 'refs/heads/main') && (steps.bundle-js.outcome == 'success')
