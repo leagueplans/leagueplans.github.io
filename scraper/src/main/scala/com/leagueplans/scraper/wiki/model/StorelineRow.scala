@@ -20,6 +20,8 @@ object StorelineRow {
   * @param markup the price in tenths of a percent of the item's value
   * @param rise how much each sale adds to the price, in tenths of a percent of the item's value
   * @param places where the shop is, as wikitext, with the regions that each is in
+  * @param shopVersions which versions of the page's infobox sell the item, such as a shopkeeper after a
+  *                     quest. It's empty if the page doesn't say, as most don't.
   */
 final case class StorelineRow(
   page: String,
@@ -32,5 +34,6 @@ final case class StorelineRow(
   rise: Int,
   stock: StorelineRow.Stock,
   restockTicks: Option[Int],
-  places: List[(String, String)]
+  places: List[(String, String)],
+  shopVersions: List[String]
 )

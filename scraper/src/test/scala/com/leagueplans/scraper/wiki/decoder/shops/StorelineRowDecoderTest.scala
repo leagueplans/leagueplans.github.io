@@ -51,7 +51,8 @@ final class StorelineRowDecoderTest extends AnyFreeSpec with Matchers with Eithe
         rise = 30,
         stock = Stock.Limited(5),
         restockTicks = Some(100),
-        places = List(("[[Lumbridge]]", "Misthalin"))
+        places = List(("[[Lumbridge]]", "Misthalin")),
+        shopVersions = List.empty
       )
     }
 
@@ -89,6 +90,13 @@ final class StorelineRowDecoderTest extends AnyFreeSpec with Matchers with Eithe
         "LeagueRegion" -> Json.arr(Json.fromString("Asgarnia"), Json.fromString("Misthalin"))
       )
       decoded(row(extra)).places shouldBe List(("[[Burthorpe]]", "Asgarnia"), ("[[Edgeville]]", "Misthalin"))
+    }
+
+    "reads which versions of the infobox sell the item" in {
+      def shopVersions(json: Json): List[String] = decoded(row(Json.obj("Shop version" -> json))).shopVersions
+
+      shopVersions(Json.fromString("(After quest)")) shouldBe List("(After quest)")
+      shopVersions(Json.arr(Json.fromString("(1)"), Json.fromString("(2)"))) shouldBe List("(1)", "(2)")
     }
 
     "refuses a price that isn't a number" in {

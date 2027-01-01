@@ -66,7 +66,11 @@ object Term {
     val anonParams: List[List[Term]]
   ) extends Structured {
     lazy val objects: Set[Template.Object] =
-      versions.map { v =>
+      objectsInOrder.toSet
+
+    /** An object for each version, in order of their numbers */
+    lazy val objectsInOrder: Vector[Template.Object] =
+      versions.toVector.sortBy(_.raw).map { v =>
         val defaultParams = namedParams.getOrElse(Template.Parameter.Version.Default, Map.empty)
         val definedParams = namedParams.getOrElse(v, Map.empty)
         Template.Object(defaultParams ++ definedParams, anonParams)

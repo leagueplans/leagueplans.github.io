@@ -44,6 +44,7 @@ object StorelineRowDecoder {
         displayName <- text(extra.hcursor, "Display name")
         places <- strings(extra, "Location")
         regions <- strings(extra, "LeagueRegion")
+        shopVersions <- strings(extra, "Shop version")
       } yield StorelineRow(
         page,
         item,
@@ -55,7 +56,8 @@ object StorelineRowDecoder {
         rise,
         toStock(stock),
         restock.toIntOption.filter(_ > 0),
-        places.zipAll(regions, "", "")
+        places.zipAll(regions, "", ""),
+        shopVersions
       )
 
   private def toStock(raw: String): Stock =

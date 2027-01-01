@@ -5,7 +5,7 @@ import com.leagueplans.common.model.ShopLine.{Cost, Offer, Pricing}
 import com.leagueplans.common.model.ShopScrape.Finding
 import com.leagueplans.common.model.{ScrapedShop, Shop, ShopCurrency, ShopLine, ShopMode, ShopPricing, ShopScrape}
 import com.leagueplans.scraper.wiki.decoder.shops.PlaceNameDecoder
-import com.leagueplans.scraper.wiki.model.StorelineRow
+import com.leagueplans.scraper.wiki.model.{ShopPage, StorelineRow}
 import com.leagueplans.scraper.wiki.model.StorelineRow.Stock
 
 import scala.collection.mutable
@@ -17,9 +17,26 @@ object ShopAssembler {
   private val bundleAfterName = """.*\(x([\d,]+)\)""".r
   private val bundleBeforeName = """([\d,]+) × .*""".r
 
-  /** @param pageIDs the ID of each shop's page, by its title */
-  def assemble(rows: List[StorelineRow], pageIDs: Map[String, Int], items: ItemMatcher): ShopScrape =
-    new ShopAssembler(pageIDs, items, spellings(rows.map(_.currency))).assemble(rows)
+  /** The currency that marks out an ordinary shop */
+  private val coins = "Coins"
+
+  /** The game map whose points the wiki gives in coordinates of its own, rather than the world's */
+  private val mageArena = 26
+
+  /** What's known about the shops besides their stock, by the titles of their pages
+    *
+    * @param gardeners the pages of the gardeners who look after crops
+    * @param equipment what can be worn, by the [[ItemMatcher.Infobox.fullName]] of its infobox
+    */
+  final case class Details(
+    pageIDs: Map[String, Int],
+    pages: Map[String, ShopPage],
+    gardeners: Set[String],
+    equipment: Map[String, ShopKinds.Equipment]
+  )
+
+  def assemble(rows: List[StorelineRow], details: Details, items: ItemMatcher): ShopScrape =
+    new ShopAssembler(details, items, spellings(rows.map(_.currency))).assemble(rows)
 
   /** The commonest way that each name is capitalised, by the name in lower case */
   private def spellings(names: List[String]): Map[String, String] =
@@ -48,7 +65,7 @@ object ShopAssembler {
   *
   * Trades that aren't sales, such as what a shop buys, are left out.
   */
-private final class ShopAssembler(pageIDs: Map[String, Int], items: ItemMatcher, currencies: Map[String, String]) {
+private final class ShopAssembler(details: ShopAssembler.Details, items: ItemMatcher, currencies: Map[String, String]) {
   import ShopAssembler.*
 
   private val findings = mutable.LinkedHashMap.empty[String, mutable.LinkedHashSet[String]]
@@ -72,7 +89,7 @@ private final class ShopAssembler(pageIDs: Map[String, Int], items: ItemMatcher,
     row.price.nonEmpty && row.stock != Stock.Limited(0)
 
   private def onPage(page: String, rows: List[StorelineRow]): List[ScrapedShop] =
-    pageIDs.get(page) match {
+    details.pageIDs.get(page) match {
       case None =>
         note("Shops without a page, which were left out", page)
         List.empty
@@ -115,7 +132,7 @@ private final class ShopAssembler(pageIDs: Map[String, Int], items: ItemMatcher,
               pageID,
               page,
               label,
-              kinds = List.empty,
+              kinds(page, rows),
               locations(page, rows),
               omittedTrades = 0,
               lines.sortBy(line => (line.item: Int, line.modes.map(_.wikiLabel).toList.sorted.mkString))
@@ -126,11 +143,33 @@ private final class ShopAssembler(pageIDs: Map[String, Int], items: ItemMatcher,
   private def sharedBetweenModes(lines: List[ShopLine]): List[ShopLine] =
     lines.groupMapReduce(_.copy(modes = Set.empty))(_.modes)(_ ++ _).toList.map((line, modes) => line.copy(modes = modes))
 
-  private def locations(page: String, rows: List[StorelineRow]): List[Shop.Location] =
-    rows
-      .flatMap(_.places)
-      .distinct
-      .flatMap((wikitext, region) =>
+  private def kinds(page: String, rows: List[StorelineRow]): List[String] = {
+    details.pages.get(page).flatMap(_.icon).filter(ShopKinds.isUnknown).foreach(icon =>
+      note("Map icons that don't say what kind of shop they're for. Add them to ShopKinds.", s"$icon ($page)")
+    )
+
+    val prices = rows.filter(row => row.price.exists(_ > 0))
+    val recognised = rows.flatMap(row => items.find(row.item))
+    ShopKinds.of(
+      page,
+      details.pages.get(page),
+      details.gardeners.contains(page),
+      ShopKinds.Stock(
+        rows.map(_.displayName),
+        recognised.size,
+        recognised.flatMap(found => details.equipment.get(found.infobox)),
+        takesCoins = prices.exists(_.currency.equalsIgnoreCase(coins)),
+        takesAnything = prices.nonEmpty
+      )
+    )
+  }
+
+  private def locations(page: String, rows: List[StorelineRow]): List[Shop.Location] = {
+    val places = rows.flatMap(_.places).distinct
+
+    places
+      .zip(points(page, places.size, rows.flatMap(_.shopVersions).distinct))
+      .flatMap { case ((wikitext, region), point) =>
         PlaceNameDecoder.decode(wikitext).map { name =>
           if (PlaceNameDecoder.hasFormatting(name))
             note("Places that still have formatting in them", s"$page: $name")
@@ -139,15 +178,56 @@ private final class ShopAssembler(pageIDs: Map[String, Int], items: ItemMatcher,
           if (found.isEmpty)
             note("Places without a region", s"$name ($page)")
 
-          Shop.Location(name, found, point = None)
+          Shop.Location(name, found, point)
         }
-      )
+      }
       .distinctBy(_.name)
+  }
+
+  /** Where each of a shop's places is. The wiki lists places and maps separately, so they can only be
+    * paired if there are as many of each. */
+  private def points(page: String, places: Int, shopVersions: List[String]): List[Option[Shop.Point]] = {
+    val points =
+      pins(page, places, shopVersions).map(_.map).map(map =>
+        Option.when(!map.mapID.contains(mageArena))(Shop.Point(map.x, map.y, map.plane))
+      )
+
+    if (points.flatten.isEmpty)
+      note("Shops that aren't on the map", page)
+
+    if (points.size == places)
+      points
+    else {
+      if (points.sizeIs > 1)
+        note("Shops with a different number of places and maps, of which only the first were paired", s"$page: $places and ${points.size}")
+      points.headOption.flatten :: List.fill(places - 1)(None)
+    }
+  }
+
+  /** The maps to use for a shop. A shopkeeper who moves, such as after a quest, has one for each version
+    * of their infobox, and only some of the versions may sell the shop's stock. */
+  private def pins(page: String, places: Int, shopVersions: List[String]): List[ShopPage.Pin] = {
+    val onPage = details.pages.get(page).toList.flatMap(_.pins)
+    val selling = shopVersions.flatMap(version => onPage.filter(_.shopVersion.contains(version)))
+    val candidates = if (selling.nonEmpty) selling else onPage
+
+    if (places != 1)
+      candidates
+    else {
+      val different = candidates.distinctBy(_.map)
+      if (different.sizeIs > 1)
+        note(
+          "Shops in one place whose page has several maps, of which the first was used. The wiki's shopversion can say which version sells the stock.",
+          s"$page: ${different.size} maps"
+        )
+      different.take(1)
+    }
+  }
 
   private def toLines(rows: List[StorelineRow]): Vector[ShopLine] = {
     // Something sold in several places can be listed once for each
     val matched =
-      rows.distinctBy(_.copy(places = List.empty)).flatMap { row =>
+      rows.distinctBy(_.copy(places = List.empty, shopVersions = List.empty)).flatMap { row =>
         val found = items.find(row.item)
         if (found.isEmpty)
           note("Things for sale that aren't one of our items, which were left out", s"${row.displayName} (${row.page})")

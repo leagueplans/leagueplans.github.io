@@ -34,7 +34,7 @@ private[shops] object Regions {
         "Auchrie",
         "Shipyard"
       ),
-      "Misthalin" -> List("Grand Exchange", "Varrock"),
+      "Misthalin" -> List("Grand Exchange", "Lumbridge", "Varrock"),
       "Asgarnia" -> List("Port Sarim"),
       "Fremennik" -> List("Keldagrim"),
       "Kandarin" -> List("Yanille"),

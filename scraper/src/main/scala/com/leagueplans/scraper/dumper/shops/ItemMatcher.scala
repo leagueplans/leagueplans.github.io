@@ -7,18 +7,22 @@ import io.circe.{Decoder, HCursor}
 object ItemMatcher {
   /** A row of `Bucket:Infobox_item`, which is one version of an item's infobox.
     *
+    * @param fullName the page, with what Bucket calls the version after a `#`
     * @param anchor the version's name, which our items' [[com.leagueplans.common.model.InfoboxKey]]s hold
-    * @param shortName what the version is called after a `#` in Bucket, which can be worded differently
     * @param isDefault whether the page shows this version first
     */
   final case class Infobox(
     page: String,
+    fullName: String,
     anchor: Option[String],
-    shortName: Option[String],
     isDefault: Boolean,
     value: Option[Int],
     gameIDs: Set[Int]
-  )
+  ) {
+    /** What Bucket calls the version, which can be worded differently from the [[anchor]] */
+    def shortName: Option[String] =
+      fullName.split("#", 2).lift(1)
+  }
 
   object Infobox {
     /** The columns that a query has to select */
@@ -35,8 +39,8 @@ object ItemMatcher {
           gameIDs <- c.get[Option[List[String]]]("item_id")
         } yield Infobox(
           page,
+          fullName.getOrElse(page),
           anchor.filter(_.nonEmpty),
-          fullName.flatMap(_.split("#", 2).lift(1)),
           // Bucket leaves out a boolean that's false, and gives an empty string for one that's true
           c.downField("default_version").succeeded,
           value,
@@ -44,7 +48,8 @@ object ItemMatcher {
         )
   }
 
-  final case class Match(item: Item.ID, value: Int)
+  /** @param infobox the [[Infobox.fullName]] of the infobox that the item was matched through */
+  final case class Match(item: Item.ID, value: Int, infobox: String)
 
   def apply(
     resolved: Map[String, ResolvedTitle],
@@ -88,7 +93,7 @@ final class ItemMatcher private (
       pageID <- target.pageID
       infobox <- choose(infoboxes.getOrElse(target.title, List.empty), ownFragment.orElse(target.fragment))
       item <- candidate(accepted.getOrElse(pageID, Vector.empty), infobox)
-    } yield Match(item, infobox.value.getOrElse(0))
+    } yield Match(item, infobox.value.getOrElse(0), infobox.fullName)
   }
 
   private def choose(versions: List[Infobox], fragment: Option[String]): Option[Infobox] = {

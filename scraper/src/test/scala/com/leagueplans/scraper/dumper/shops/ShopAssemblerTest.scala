@@ -5,7 +5,8 @@ import com.leagueplans.common.model.ShopLine.{Cost, Offer, Pricing}
 import com.leagueplans.common.model.{AcceptedItems, InfoboxKey, Item, ItemData, ScrapedShop, Shop, ShopCurrency, ShopLine, ShopMode, ShopScrape}
 import com.leagueplans.scraper.dumper.shops.ItemMatcher.Infobox
 import com.leagueplans.scraper.wiki.model.StorelineRow.Stock
-import com.leagueplans.scraper.wiki.model.{ResolvedTitle, StorelineRow}
+import com.leagueplans.scraper.wiki.model.{MapPin, ResolvedTitle, ShopPage, StorelineRow}
+import org.scalatest.Assertion
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -34,13 +35,13 @@ final class ShopAssemblerTest extends AnyFreeSpec with Matchers {
       pages.map(title => title -> ResolvedTitle(title, Some(title.hashCode), None)).toMap +
         ("Prayer potion(3)" -> ResolvedTitle("Prayer potion", Some("Prayer potion".hashCode), Some("3 dose"))),
       List(
-        Infobox("Coins", None, None, isDefault = true, Some(1), Set(100)),
-        Infobox("Knife", None, None, isDefault = true, Some(6), Set(200)),
-        Infobox("Prayer potion", Some("3 dose"), Some("(3)"), isDefault = false, Some(114), Set(300)),
-        Infobox("Prayer potion", Some("4 dose"), Some("(4)"), isDefault = true, Some(152), Set(400)),
-        Infobox("Prayer potion", Some("Beta"), None, isDefault = false, Some(1), Set(999)),
-        Infobox("Bark", None, None, isDefault = true, Some(1), Set(500)),
-        Infobox("Rod", None, None, isDefault = true, Some(10), Set(600))
+        Infobox("Coins", "Coins", None, isDefault = true, Some(1), Set(100)),
+        Infobox("Knife", "Knife", None, isDefault = true, Some(6), Set(200)),
+        Infobox("Prayer potion", "Prayer potion#(3)", Some("3 dose"), isDefault = false, Some(114), Set(300)),
+        Infobox("Prayer potion", "Prayer potion#(4)", Some("4 dose"), isDefault = true, Some(152), Set(400)),
+        Infobox("Prayer potion", "Prayer potion", Some("Beta"), isDefault = false, Some(1), Set(999)),
+        Infobox("Bark", "Bark", None, isDefault = true, Some(1), Set(500)),
+        Infobox("Rod", "Rod", None, isDefault = true, Some(10), Set(600))
       ),
       AcceptedItems(
         nextID = 7,
@@ -69,13 +70,28 @@ final class ShopAssemblerTest extends AnyFreeSpec with Matchers {
       rise = 30,
       Stock.Limited(5),
       restockTicks = Some(100),
-      places = List(("[[Lumbridge]]", "Misthalin"))
+      places = List(("[[Lumbridge]]", "Misthalin")),
+      shopVersions = List.empty
     )
 
   private val rod = knife.copy(item = "Rod", displayName = "Rod", price = Some(13))
 
+  private val details =
+    ShopAssembler.Details(
+      pageIDs = Map("General Store" -> 10),
+      pages = Map("General Store" -> ShopPage(Some("General store"), Vector(pin(3214, 3246)))),
+      gardeners = Set.empty,
+      equipment = Map.empty
+    )
+
+  private def pin(x: Int, y: Int, mapID: Option[Int] = None, shopVersion: Option[String] = None): ShopPage.Pin =
+    ShopPage.Pin(MapPin(x, y, plane = 0, zoom = None, mapID), shopVersion)
+
   private def assemble(rows: StorelineRow*): ShopScrape =
-    ShopAssembler.assemble(rows.toList, Map("General Store" -> 10), matcher)
+    assembleWith(details, rows*)
+
+  private def assembleWith(details: ShopAssembler.Details, rows: StorelineRow*): ShopScrape =
+    ShopAssembler.assemble(rows.toList, details, matcher)
 
   private def fixed(offers: (Int, List[Cost])*): Pricing =
     Pricing.Fixed(NonEmptyList.fromListUnsafe(offers.toList.map(Offer(_, _))))
@@ -93,8 +109,8 @@ final class ShopAssemblerTest extends AnyFreeSpec with Matchers {
           pageID = 10,
           name = "General Store",
           label = None,
-          kinds = List.empty,
-          List(Shop.Location("Lumbridge", Some("Misthalin"), point = None)),
+          List("General stores"),
+          List(Shop.Location("Lumbridge", Some("Misthalin"), Some(Shop.Point(3214, 3246, 0)))),
           omittedTrades = 0,
           Vector(ShopLine(
             Item.ID(2),
@@ -181,7 +197,8 @@ final class ShopAssemblerTest extends AnyFreeSpec with Matchers {
     }
 
     "lists an item once if it's sold in several places" in {
-      val shop = assemble(knife, knife.copy(places = List(("[[Varrock]]", "Misthalin")))).shops.head
+      val inVarrock = knife.copy(places = List(("[[Varrock]]", "Misthalin")), shopVersions = List("(2)"))
+      val shop = assemble(knife.copy(shopVersions = List("(1)")), inVarrock).shops.head
       shop.lines should have size 1
       shop.locations.map(_.name) shouldBe List("Lumbridge", "Varrock")
     }
@@ -221,6 +238,55 @@ final class ShopAssemblerTest extends AnyFreeSpec with Matchers {
           (Some(50), Set(ShopMode.DemonicPactsLeague, ShopMode.RagingEchoesLeague))
         )
       }
+    }
+
+    "map points" - {
+      val twoPlaces = knife.copy(places = List(("[[Lumbridge]]", "Misthalin"), ("[[Falador]]", "Asgarnia")))
+
+      def test(row: StorelineRow, pins: ShopPage.Pin*)(points: Option[Shop.Point]*)(findings: String*): Assertion = {
+        val pages = Map("General Store" -> ShopPage(Some("General store"), pins.toVector))
+        val scrape = assembleWith(details.copy(pages = pages), row)
+        scrape.shops.flatMap(_.locations).map(_.point) shouldBe points.toVector
+        scrape.findings.flatMap(_.entries) shouldBe findings.toList
+      }
+
+      "are paired with places in order" in
+        test(twoPlaces, pin(1, 2), pin(3, 4))(Some(Shop.Point(1, 2, 0)), Some(Shop.Point(3, 4, 0)))()
+
+      "are only given to the first place if there are more places than maps" in
+        test(twoPlaces, pin(1, 2))(Some(Shop.Point(1, 2, 0)), None)()
+
+      "are reported if there's a different number of places" in
+        test(twoPlaces, pin(1, 2), pin(3, 4), pin(5, 6))(Some(Shop.Point(1, 2, 0)), None)("General Store: 2 and 3")
+
+      "aren't reported if every version of the shopkeeper has the same map" in
+        test(knife, pin(1, 2), pin(1, 2))(Some(Shop.Point(1, 2, 0)))()
+
+      "are reported if the shopkeeper moves, and the stock doesn't say which version sells it" in
+        test(knife, pin(1, 2, shopVersion = Some("(Before)")), pin(3, 4, shopVersion = Some("(After)")))(
+          Some(Shop.Point(1, 2, 0))
+        )("General Store: 2 maps")
+
+      "are of the version that sells the stock, whatever their order" in {
+        val before = pin(1, 2, shopVersion = Some("(Before)"))
+        val after = pin(3, 4, shopVersion = Some("(After)"))
+        val row = knife.copy(shopVersions = List("(After)"))
+        test(row, before, after)(Some(Shop.Point(3, 4, 0)))()
+        test(row, after, before)(Some(Shop.Point(3, 4, 0)))()
+      }
+
+      "are paired with places in the order that the stock names their versions" in
+        test(
+          twoPlaces.copy(shopVersions = List("(2)", "(1)")),
+          pin(1, 2, shopVersion = Some("(1)")),
+          pin(3, 4, shopVersion = Some("(2)"))
+        )(Some(Shop.Point(3, 4, 0)), Some(Shop.Point(1, 2, 0)))()
+
+      "are the page's first if it has none for the version that sells the stock" in
+        test(knife.copy(shopVersions = List("(After)")), pin(1, 2))(Some(Shop.Point(1, 2, 0)))()
+
+      "are left out if the wiki's aren't the game's own" in
+        test(knife, pin(1, 2, mapID = Some(26)))(None)("General Store")
     }
 
     "takes the first region that something is in" in {
