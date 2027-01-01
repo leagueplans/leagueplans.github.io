@@ -107,7 +107,8 @@ final class ItemMatcher private (
     val byVersion = items.filter(item => infobox.anchor.exists(anchor => item.version == List(anchor)))
     val byGameID = items.filter(_.gameID.exists(infobox.gameIDs.contains))
 
-    // A version that we have no item for isn't the page's other one
+    // If the page has several versions, and we only have an item for another one, that's not what the
+    // shop sells. So only fall back to the page's one item if the page doesn't have versions.
     val onPage = if (infobox.anchor.isEmpty) items else Vector.empty
 
     List(byVersion, byGameID, onPage).collectFirst { case Vector(only) => only.id }

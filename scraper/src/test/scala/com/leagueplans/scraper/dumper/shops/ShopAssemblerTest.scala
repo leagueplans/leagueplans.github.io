@@ -29,7 +29,7 @@ final class ShopAssemblerTest extends AnyFreeSpec with Matchers {
   private val coins = ShopCurrency.OfItem(Item.ID(1))
 
   private val matcher = {
-    val pages = List("Coins", "Knife", "Prayer potion", "Bark", "Rod")
+    val pages = List("Coins", "Knife", "Prayer potion", "Bark", "Rod", "Lantern")
     ItemMatcher(
       pages.map(title => title -> ResolvedTitle(title, Some(title.hashCode), None)).toMap +
         ("Prayer potion(3)" -> ResolvedTitle("Prayer potion", Some("Prayer potion".hashCode), Some("3 dose"))),
@@ -40,17 +40,20 @@ final class ShopAssemblerTest extends AnyFreeSpec with Matchers {
         Infobox("Prayer potion", Some("4 dose"), Some("(4)"), isDefault = true, Some(152), Set(400)),
         Infobox("Prayer potion", Some("Beta"), None, isDefault = false, Some(1), Set(999)),
         Infobox("Bark", None, None, isDefault = true, Some(1), Set(500)),
-        Infobox("Rod", None, None, isDefault = true, Some(10), Set(600))
+        Infobox("Rod", None, None, isDefault = true, Some(10), Set(600)),
+        Infobox("Lantern", Some("Unlit"), None, isDefault = true, Some(20), Set(700)),
+        Infobox("Lantern", Some("Lit"), None, isDefault = false, Some(20), Set(998))
       ),
       AcceptedItems(
-        nextID = 7,
+        nextID = 8,
         Vector(
           item(1, "Coins"),
           item(2, "Knife"),
           item(3, "Prayer potion", "3 dose"),
           item(4, "Prayer potion", "4 dose"),
           item(5, "Bark"),
-          item(6, "Rod")
+          item(6, "Rod"),
+          item(7, "Lantern", "Unlit")
         ),
         retired = Map.empty
       )
@@ -134,6 +137,11 @@ final class ShopAssemblerTest extends AnyFreeSpec with Matchers {
         val scrape = assemble(knife.copy(item = "Prayer potion#Beta"))
         scrape.shops shouldBe empty
         scrape.findings.flatMap(_.entries) shouldBe List("Knife (General Store)")
+      }
+
+      "doesn't take another version instead, even if it's the page's only one among our items" in {
+        itemFor("Lantern#Unlit") shouldBe Item.ID(7)
+        assemble(knife.copy(item = "Lantern#Lit")).shops shouldBe empty
       }
     }
 
