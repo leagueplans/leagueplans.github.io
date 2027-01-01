@@ -122,11 +122,9 @@ final case class PurchaseDraft(
   private def fits(player: Player, purchases: Purchases, items: Item.ID => Item): Boolean = {
     val inventory = Depository.Kind.Inventory
     val paid = extraCosts(purchases).foldLeft(player) { case (player, (item, cost)) =>
-      ItemEffects.change(player, inventory, item, noted = false, -cost.min(held(player, item)).max(-Int.MaxValue).toInt)
+      if (cost >= 0) Purchases.pay(player, item, cost)
+      else ItemEffects.change(player, inventory, item, noted = false, (-cost).min(Int.MaxValue).toInt)
     }
     ItemEffects.room(items(line.item), noted = false, inventory, paid, items).forall(_ >= amount)
   }
-
-  private def held(player: Player, item: Item.ID): Long =
-    player.get(Depository.Kind.Inventory).count(item, noted = false)
 }

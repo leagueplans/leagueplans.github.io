@@ -87,6 +87,17 @@ final class PurchaseDraftTest extends AnyFreeSpec with Matchers {
       "counts the slot that's freed by spending the last of a currency" in {
         draft(knife, 1).room(holding(coins -> 7, logs -> 27), purchases, byID) shouldBe None
       }
+
+      "counts the slot that's freed by spending the last of a currency's notes" in {
+        def room(notes: Int) = {
+          val contents = Map((logs.id, true) -> notes, (rope.id, false) -> 27)
+          val player = holding().copy(depositories = Map(inventory -> Depository(contents, inventory)))
+          PurchaseDraft(shop.id, purchasesForLogs.terms(shop.id, knife.id).toOption.get, ShopRefresh.World, amount = 1, None, None, None)
+            .room(player, purchasesForLogs, byID)
+        }
+        room(notes = 300) shouldBe None
+        room(notes = 301) shouldBe Some(0)
+      }
     }
 
     "shelf" - {
