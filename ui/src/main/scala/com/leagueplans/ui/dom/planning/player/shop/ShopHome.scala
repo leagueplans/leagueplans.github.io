@@ -189,18 +189,19 @@ object ShopHome {
     "Food and cooking" -> Item.ID(1839), // Bread
     "Rewards" -> Item.ID(111), // Abyssal pearls
     "Melee weapons" -> Item.ID(9907), // Steel scimitar
-    "Mining, gems, and silver" -> Item.ID(10800), // Uncut ruby
+    "Mining" -> Item.ID(5665), // Iron pickaxe
     "Clothes, silk, and fur" -> Item.ID(9186), // Silk
     "Armour" -> Item.ID(9898), // Steel platebody
     "Skill capes" -> Item.ID(846), // Attack cape
     "Magic" -> Item.ID(4267), // Fire rune
     "Archery" -> Item.ID(9029), // Shortbow
     "Fishing" -> Item.ID(4312), // Fishing rod
-    "Crafting and building" -> Item.ID(6951), // Needle
+    "Crafting" -> Item.ID(6951), // Needle
     "Team capes" -> Item.ID(10256), // Team-1 cape
     "Herblore" -> Item.ID(10999), // Vial of water
     "Hunter" -> Item.ID(1214), // Bird snare
     "Slayer" -> Item.ID(4015), // Enchanted gem
-    "Woodcutting" -> Item.ID(8386) // Rune axe
+    "Woodcutting" -> Item.ID(8386), // Rune axe
+    "Building" -> Item.ID(8733) // Saw
   )
 }
