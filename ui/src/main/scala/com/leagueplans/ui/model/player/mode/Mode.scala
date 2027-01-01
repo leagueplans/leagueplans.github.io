@@ -2,7 +2,7 @@ package com.leagueplans.ui.model.player.mode
 
 import com.leagueplans.codec.decoding.{Decoder, DecodingFailure}
 import com.leagueplans.codec.encoding.Encoder
-import com.leagueplans.common.model.{LeagueTask, LeagueTaskArea, LeagueTaskTier}
+import com.leagueplans.common.model.{LeagueTask, LeagueTaskArea, LeagueTaskTier, ShopMode, ShopRefresh}
 import com.leagueplans.ui.model.plan.Plan
 
 trait Mode {
@@ -12,6 +12,10 @@ trait Mode {
   def key: String
 
   def settings: Plan.Settings.Explicit
+  /** What fills a shop's stock again */
+  def shopRefresh: ShopRefresh
+  /** What the mode is called where a shop's stock is limited to it */
+  def shopMode: Option[ShopMode]
 }
 
 object Mode {
@@ -32,7 +36,12 @@ object Mode {
     given Decoder[League] = decoder("league", all)
   }
 
-  trait Deadman extends Mode
+  /** Only some shops restocked when they were opened again, but which ones isn't documented, so all
+    * are taken to */
+  trait Deadman extends Mode {
+    val shopRefresh: ShopRefresh = ShopRefresh.Reopen
+    val shopMode: Option[ShopMode] = Some(ShopMode.Deadman)
+  }
 
   object Deadman {
     val all: List[Deadman] =

@@ -1,7 +1,7 @@
 package com.leagueplans.ui.model.player.mode
 
 import com.leagueplans.common.model.Skill.{Herblore, Hitpoints, Runecraft}
-import com.leagueplans.common.model.{Item, LeagueTask, LeagueTaskArea, LeagueTaskTier, Skill}
+import com.leagueplans.common.model.{Item, LeagueTask, LeagueTaskArea, LeagueTaskTier, ShopMode, ShopRefresh, Skill}
 import com.leagueplans.ui.model.plan.{ExpMultiplier, LeaguePointScoring, Plan}
 import com.leagueplans.ui.model.player.item.Depository
 import com.leagueplans.ui.model.player.league.LeagueStatus
@@ -10,6 +10,8 @@ import com.leagueplans.ui.model.player.skill.{Level, Stats}
 object LeaguesV extends Mode.League {
   val name: String = "Leagues V: Raging Echoes"
   val key: String = "leagues-5"
+  val shopRefresh: ShopRefresh = ShopRefresh.Click
+  val shopMode: Option[ShopMode] = Some(ShopMode.RagingEchoesLeague)
 
   def tierOf(task: LeagueTask): Option[LeagueTaskTier] =
     task.leagues5Props.map(_.tier)

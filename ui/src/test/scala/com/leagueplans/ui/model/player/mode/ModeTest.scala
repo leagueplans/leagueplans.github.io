@@ -4,10 +4,26 @@ import com.leagueplans.codec.CharacterEncodings as CE
 import com.leagueplans.codec.CharacterEncodings.*
 import com.leagueplans.codec.codecs.CodecSpec
 import com.leagueplans.codec.decoding.{Decoder, DecodingFailure}
+import com.leagueplans.common.model.{ShopMode, ShopRefresh}
 import org.scalatest.Assertion
 
 final class ModeTest extends CodecSpec {
   "Mode" - {
+    "has a shop label of its own, apart from the main game, and the Deadman events, which share one" in {
+      val labels = (Mode.League.all :+ GridMaster).map(_.shopMode)
+      labels.foreach(_ shouldBe defined)
+      labels.distinct should have size labels.size
+      MainGame.shopMode shouldBe None
+      Mode.Deadman.all.map(_.shopMode).distinct shouldBe List(Some(ShopMode.Deadman))
+    }
+
+    "has shops that restock on each click from Leagues IV on" in {
+      val byClick = Mode.League.all.toSet[Mode] + GridMaster -- Set(LeaguesI, LeaguesII, LeaguesIII)
+      (Mode.League.all ++ Mode.Deadman.all ++ List(MainGame, GridMaster)).filter(_.shopRefresh == ShopRefresh.Click).toSet shouldBe byClick
+      Mode.Deadman.all.map(_.shopRefresh).distinct shouldBe List(ShopRefresh.Reopen)
+      MainGame.shopRefresh shouldBe ShopRefresh.World
+    }
+
     "encoding values to and decoding values from an expected encoding" - {
       def test(mode: Mode, expectedEncoding: Array[Byte]): Assertion =
         testRoundTripSerialisation(mode, Decoder.decodeLen, expectedEncoding)

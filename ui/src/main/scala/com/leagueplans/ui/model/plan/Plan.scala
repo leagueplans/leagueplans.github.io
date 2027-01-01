@@ -2,6 +2,7 @@ package com.leagueplans.ui.model.plan
 
 import com.leagueplans.codec.decoding.Decoder
 import com.leagueplans.codec.encoding.Encoder
+import com.leagueplans.common.model.{ShopMode, ShopRefresh}
 import com.leagueplans.ui.model.common.forest.Forest
 import com.leagueplans.ui.model.player.Player
 import com.leagueplans.ui.model.player.mode.Mode
@@ -14,6 +15,9 @@ object Plan {
     def initialPlayer: Player
     def expMultipliers: List[ExpMultiplier]
     def maybeLeaguePointScoring: Option[LeaguePointScoring]
+    def shopRefresh: ShopRefresh
+    /** What the game mode is called where a shop's stock is limited to it */
+    def shopMode: Option[ShopMode]
   }
   
   object Settings {
@@ -26,13 +30,23 @@ object Plan {
         
       val maybeLeaguePointScoring: Option[LeaguePointScoring] = 
         mode.settings.maybeLeaguePointScoring
+
+      val shopRefresh: ShopRefresh =
+        mode.shopRefresh
+
+      val shopMode: Option[ShopMode] =
+        mode.shopMode
     }
     
     final case class Explicit(
       initialPlayer: Player,
       expMultipliers: List[ExpMultiplier],
       maybeLeaguePointScoring: Option[LeaguePointScoring]
-    ) extends Settings
+    ) extends Settings {
+      // These aren't saved, as plans with settings of their own don't have a game mode to follow
+      def shopRefresh: ShopRefresh = ShopRefresh.World
+      def shopMode: Option[ShopMode] = None
+    }
     
     given Encoder[Settings] = Encoder.derived
     given Decoder[Settings] = Decoder.derived

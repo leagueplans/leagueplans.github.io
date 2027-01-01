@@ -1,7 +1,7 @@
 package com.leagueplans.ui.model.player.mode
 
 import com.leagueplans.common.model.Skill.{Herblore, Hitpoints}
-import com.leagueplans.common.model.{Item, Skill}
+import com.leagueplans.common.model.{Item, ShopMode, ShopRefresh, Skill}
 import com.leagueplans.ui.model.plan.{ExpMultiplier, Plan}
 import com.leagueplans.ui.model.player.item.Depository
 import com.leagueplans.ui.model.player.skill.{Level, Stats}
@@ -9,6 +9,8 @@ import com.leagueplans.ui.model.player.skill.{Level, Stats}
 object GridMaster extends Mode {
   val name: String = "Grid Master"
   val key: String = "grid-master"
+  val shopRefresh: ShopRefresh = ShopRefresh.Click
+  val shopMode: Option[ShopMode] = Some(ShopMode.GridMaster)
 
   val settings: Plan.Settings.Explicit =
     Plan.Settings.Explicit(

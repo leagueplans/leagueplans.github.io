@@ -3,6 +3,7 @@ package com.leagueplans.ui.model.player
 import com.leagueplans.common.model.{GridTile, Item, LeagueTask, RetiredItem}
 import com.leagueplans.ui.model.player.diary.DiaryTask
 import com.leagueplans.ui.model.player.item.{Depository, ItemStack, RetiredItems, StackRun, UnknownItem}
+import com.leagueplans.ui.model.player.shop.Shops
 import io.circe.Decoder
 import io.circe.scalajs.decodeJs
 import org.scalajs.dom
@@ -41,7 +42,8 @@ object Cache {
         DataUrls.quests,
         DataUrls.diaryTasks,
         DataUrls.leagueTasks,
-        DataUrls.gridTiles
+        DataUrls.gridTiles,
+        DataUrls.shops
       )
     ).toFuture
       .flatMap(load)
@@ -57,6 +59,7 @@ object Cache {
     val diaryTasks = fetchJson("diary tasks", urls.diaryTasks)
     val leagueTasks = fetchJson("league tasks", urls.leagueTasks)
     val gridTiles = fetchJson("grid tiles", urls.gridTiles)
+    val shops = fetchJson("shops", urls.shops)
 
     (for {
       itemsJson <- items
@@ -65,6 +68,7 @@ object Cache {
       diaryTasksJson <- diaryTasks
       leagueTasksJson <- leagueTasks
       gridTilesJson <- gridTiles
+      shopsJson <- shops
     } yield for {
       itemsJson <- itemsJson
       retiredItems <- retiredItemsJson.flatMap(decode[List[RetiredItem]]("retired items", _)).map(RetiredItems(_))
@@ -72,13 +76,15 @@ object Cache {
       diaryTasks <- diaryTasksJson.flatMap(decode[Set[DiaryTask]]("diary tasks", _))
       leagueTasksJson <- leagueTasksJson
       gridTiles <- gridTilesJson.flatMap(decode[Set[GridTile]]("grid tiles", _))
+      shops <- shopsJson.flatMap(Shops.fromJson(_).left.map(("shops", _)))
     } yield Cache(
       LazyItems(itemsJson.asInstanceOf[js.Array[js.Dynamic]], retiredItems),
       quests.map(quest => quest.id -> quest).toMap.withDefault(UnknownTask.quest),
       diaryTasks.map(task => task.id -> task).toMap.withDefault(UnknownTask.diaryTask),
       LazyData(leagueTasksJson.asInstanceOf[js.Array[js.Dynamic]], UnknownTask.leagueTask),
       gridTiles.map(tile => tile.id -> tile).toMap.withDefault(UnknownTask.gridTile),
-      retiredItems
+      retiredItems,
+      shops
     ))
   }
 
@@ -101,7 +107,8 @@ object Cache {
     quests: String,
     diaryTasks: String,
     leagueTasks: String,
-    gridTiles: String
+    gridTiles: String,
+    shops: String
   )
 
   private object DataUrls {
@@ -122,6 +129,9 @@ object Cache {
 
     @js.native @JSImport("/data/gridMaster.json?url", JSImport.Default)
     def gridTiles: String = js.native
+
+    @js.native @JSImport("@gameData/shops.json?url", JSImport.Default)
+    def shops: String = js.native
   }
 }
 
@@ -133,7 +143,8 @@ final case class Cache(
   diaryTasks: Map[Int, DiaryTask],
   leagueTasks: Map[Int, LeagueTask],
   gridTiles: Map[Int, GridTile],
-  retiredItems: RetiredItems = RetiredItems.none
+  retiredItems: RetiredItems = RetiredItems.none,
+  shops: Shops = Shops.none
 ) {
   /** What's wrong with a part of a plan that uses an item, if the item isn't in the game */
   def problemWith(id: Item.ID): Option[String] =
