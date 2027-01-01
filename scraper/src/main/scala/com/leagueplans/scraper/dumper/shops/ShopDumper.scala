@@ -2,6 +2,7 @@ package com.leagueplans.scraper.dumper.shops
 
 import com.leagueplans.common.model.{AcceptedItems, ShopOverrides, ShopScrape}
 import com.leagueplans.scraper.dumper.JsonDumper
+import com.leagueplans.scraper.maps.MapSheets
 import com.leagueplans.scraper.wiki.decoder.shops.{ShopOwnerDecoder, ShopPageDecoder, ShopTradeDecoder, StorelineRowDecoder}
 import com.leagueplans.scraper.wiki.http.{WikiClient, WikiContentType, WikiSelector}
 import com.leagueplans.scraper.wiki.model.{Page, PageDescriptor, ShopOwner, ShopPage, ShopTrade, StorelineRow}
@@ -18,6 +19,7 @@ object ShopDumper {
     client: WikiClient,
     accepted: AcceptedItems,
     overrides: ShopOverrides,
+    sheets: MapSheets,
     targetDirectory: Path
   ): Task[ShopDumper] =
     ZIO.fromTry(
@@ -25,7 +27,7 @@ object ShopDumper {
         target <- Try(targetDirectory.resolve("dump/data/shops.json"))
         _ <- Try(Files.createDirectories(target.getParent))
         dumper <- JsonDumper.make[ShopScrape](target)
-      } yield ShopDumper(client, accepted, overrides, dumper)
+      } yield ShopDumper(client, accepted, overrides, sheets, dumper)
     )
 }
 
@@ -35,6 +37,7 @@ final class ShopDumper(
   client: WikiClient,
   accepted: AcceptedItems,
   overrides: ShopOverrides,
+  sheets: MapSheets,
   dumper: JsonDumper[ShopScrape]
 ) {
   def dump(using Trace): Task[Chunk[PageStream.Error]] =
@@ -60,7 +63,7 @@ final class ShopDumper(
         equipment.map(equipment => equipment.item -> equipment).toMap,
         trades
       )
-      scrape = ShopAssembler.assemble(rows, details, ItemMatcher(resolved, infoboxes, accepted), overrides)
+      scrape = ShopAssembler.assemble(rows, details, ItemMatcher(resolved, infoboxes, accepted), overrides, sheets)
       _ <- ZIO.logInfo(s"Found ${scrape.shops.size} shops, selling ${scrape.shops.map(_.lines.size).sum} things")
       errors = gardenerErrors ++ pageErrors
       // Shops whose pages are missing would look as if they had left the map

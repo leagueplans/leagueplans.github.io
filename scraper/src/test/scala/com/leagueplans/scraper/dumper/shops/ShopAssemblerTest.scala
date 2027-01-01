@@ -3,8 +3,9 @@ package com.leagueplans.scraper.dumper.shops
 import cats.data.NonEmptyList
 import com.leagueplans.common.model.ShopLine.{Cost, Offer, Pricing}
 import com.leagueplans.common.model.ShopOverrides.{OnPage, PlaceRegion}
-import com.leagueplans.common.model.{AcceptedItems, InfoboxKey, Item, ItemData, ScrapedShop, Shop, ShopCurrency, ShopLine, ShopMode, ShopOverrides, ShopScrape}
+import com.leagueplans.common.model.{AcceptedItems, GameMap, InfoboxKey, Item, ItemData, ScrapedShop, Shop, ShopCurrency, ShopLine, ShopMode, ShopOverrides, ShopScrape}
 import com.leagueplans.scraper.dumper.shops.ItemMatcher.Infobox
+import com.leagueplans.scraper.maps.MapSheets
 import com.leagueplans.scraper.wiki.model.StorelineRow.Stock
 import com.leagueplans.scraper.wiki.model.{MapPin, ResolvedTitle, ShopPage, ShopTrade, StorelineRow}
 import org.scalatest.Assertion
@@ -95,11 +96,21 @@ final class ShopAssemblerTest extends AnyFreeSpec with Matchers {
   ): ShopPage.Pin =
     ShopPage.Pin(MapPin(x, y, plane = 0, zoom = None, mapID), shopVersion, place)
 
+  private val sheets =
+    MapSheets(List(GameMap(
+      26,
+      "Wilderness Dungeons",
+      surface = false,
+      GameMap.Point(26, 0, 0, 0),
+      squares = List(GameMap.Piece(2496, 4672, 0, 1, 3072, 10304)),
+      zones = List.empty
+    )))
+
   private def assemble(rows: StorelineRow*): ShopScrape =
     assembleWith(details, rows*)
 
   private def assembleWith(details: ShopAssembler.Details, rows: StorelineRow*): ShopScrape =
-    ShopAssembler.assemble(rows.toList, details, matcher, ShopOverrides.empty)
+    ShopAssembler.assemble(rows.toList, details, matcher, ShopOverrides.empty, sheets)
 
   private def fixed(offers: (Int, List[Cost])*): Pricing =
     Pricing.Fixed(NonEmptyList.fromListUnsafe(offers.toList.map(Offer(_, _))))
@@ -334,8 +345,11 @@ final class ShopAssemblerTest extends AnyFreeSpec with Matchers {
       "are the page's first if it has none for the version that sells the stock" in
         test(knife.copy(shopVersions = List("(After)")), pin(1, 2))(Some(Shop.Point(1, 2, 0)))()
 
-      "are left out if the wiki's aren't the game's own" in
-        test(knife, pin(1, 2, mapID = Some(26)))(None)("General Store")
+      "are where the shop is in the world, if the wiki's are on one of the game's sheets" in
+        test(knife, pin(3084, 10336, mapID = Some(26)))(Some(Shop.Point(2508, 4704, 0)))()
+
+      "are left out and reported if the sheet shows nothing there" in
+        test(knife, pin(1, 2, mapID = Some(26)))(None)("General Store: 1, 2 on map 26", "General Store")
     }
 
     "a place with several regions" - {
@@ -362,7 +376,7 @@ final class ShopAssemblerTest extends AnyFreeSpec with Matchers {
         "Overrides, with what they replaced. One is only new here if it was added, or if the wiki has changed what's under it."
 
       def assembleOver(regions: PlaceRegion*)(shops: OnPage*)(rows: StorelineRow*): ShopScrape =
-        ShopAssembler.assemble(rows.toList, details, matcher, ShopOverrides(regions.toList, shops.toList))
+        ShopAssembler.assemble(rows.toList, details, matcher, ShopOverrides(regions.toList, shops.toList), sheets)
 
       val store = OnPage("General Store", why = "")
 

@@ -4,6 +4,7 @@ import cats.data.NonEmptyList
 import com.leagueplans.common.model.ShopLine.{Cost, Offer, Pricing}
 import com.leagueplans.common.model.ShopScrape.Finding
 import com.leagueplans.common.model.{ScrapedShop, Shop, ShopCurrency, ShopLine, ShopMode, ShopOverrides, ShopPricing, ShopScrape}
+import com.leagueplans.scraper.maps.MapSheets
 import com.leagueplans.scraper.wiki.decoder.shops.PlaceNameDecoder
 import com.leagueplans.scraper.wiki.model.{ShopPage, ShopTrade, StorelineRow}
 import com.leagueplans.scraper.wiki.model.StorelineRow.Stock
@@ -20,9 +21,6 @@ object ShopAssembler {
   /** The currency that marks out an ordinary shop */
   private val coins = "Coins"
 
-  /** The game map whose points the wiki gives in coordinates of its own, rather than the world's */
-  private val mageArena = 26
-
   /** What's known about the shops besides their stock, by the titles of their pages
     *
     * @param gardeners the pages of the gardeners who look after crops
@@ -37,8 +35,14 @@ object ShopAssembler {
     trades: Map[String, List[ShopTrade]]
   )
 
-  def assemble(rows: List[StorelineRow], details: Details, items: ItemMatcher, overrides: ShopOverrides): ShopScrape =
-    new ShopAssembler(details, items, ShopOverrider(overrides), spellings(rows.map(_.currency))).assemble(rows)
+  def assemble(
+    rows: List[StorelineRow],
+    details: Details,
+    items: ItemMatcher,
+    overrides: ShopOverrides,
+    sheets: MapSheets
+  ): ShopScrape =
+    new ShopAssembler(details, items, ShopOverrider(overrides), sheets, spellings(rows.map(_.currency))).assemble(rows)
 
   /** The commonest way that each name is capitalised, by the name in lower case */
   private def spellings(names: List[String]): Map[String, String] =
@@ -71,6 +75,7 @@ private final class ShopAssembler(
   details: ShopAssembler.Details,
   items: ItemMatcher,
   overrides: ShopOverrider,
+  sheets: MapSheets,
   currencies: Map[String, String]
 ) {
   import ShopAssembler.*
@@ -212,9 +217,15 @@ private final class ShopAssembler(
     * named, they can only be paired if there are as many of each. */
   private def points(page: String, places: List[String], shopVersions: List[String]): List[Option[Shop.Point]] = {
     val points =
-      pins(page, places, shopVersions).map(_.map).map(map =>
-        Option.when(!map.mapID.contains(mageArena))(Shop.Point(map.x, map.y, map.plane))
-      )
+      pins(page, places, shopVersions).map { pin =>
+        val inWorld = sheets.toWorld(pin.map)
+        if (inWorld.isEmpty)
+          note(
+            "Maps that show nothing at the shop's point, which was left out",
+            s"$page: ${pin.map.x}, ${pin.map.y} on map ${pin.map.mapID.mkString}"
+          )
+        inWorld.map(map => Shop.Point(map.x, map.y, map.plane))
+      }
 
     if (points.size == places.size)
       points
