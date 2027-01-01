@@ -8,10 +8,10 @@ import com.leagueplans.ui.model.player.{Cache, Player}
 
 object Purchases {
   /** For when there are no shops to buy from */
-  val none: Purchases = Purchases(Shops.none, ShopRefresh.World, modes = Set.empty)
+  val none: Purchases = Purchases(Shops.none, ShopRefresh.World, mode = None)
 
   def apply(settings: Plan.Settings, cache: Cache): Purchases =
-    Purchases(cache.shops, settings.shopRefresh, settings.shopModes)
+    Purchases(cache.shops, settings.shopRefresh, settings.shopMode)
 
   /** Why a shop has no terms for an item */
   enum Unavailable {
@@ -25,9 +25,9 @@ object Purchases {
 /** What buying from shops costs, and does to a player, in a plan's game mode
   *
   * @param refresh what fills a shop's stock again
-  * @param modes what the plan's game mode is called where stock is limited to it
+  * @param mode what the plan's game mode is called where stock is limited to it
   */
-final case class Purchases(shops: Shops, refresh: ShopRefresh, modes: Set[ShopMode]) {
+final case class Purchases(shops: Shops, refresh: ShopRefresh, mode: Option[ShopMode]) {
   import Purchases.Unavailable
 
   /** The terms that a shop sells an item on. Those for the plan's game mode go ahead of the usual ones. */
@@ -35,7 +35,7 @@ final case class Purchases(shops: Shops, refresh: ShopRefresh, modes: Set[ShopMo
     shops.get(shopID).toRight(Unavailable.NoSuchShop).flatMap { shop =>
       val lines = shop.lines.filter(_.item == item)
       lines
-        .find(_.modes.exists(modes.contains))
+        .find(_.modes.exists(mode.contains))
         .orElse(lines.find(_.modes.isEmpty))
         .toRight(if (lines.isEmpty) Unavailable.NotSold(shop) else Unavailable.OtherModes(shop))
     }

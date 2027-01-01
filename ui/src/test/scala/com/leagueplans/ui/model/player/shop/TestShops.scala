@@ -74,7 +74,7 @@ object TestShops {
 
   val shops: Shops = Shops(List(shop), Map(replaced -> shop.id))
 
-  val purchases: Purchases = Purchases(shops, ShopRefresh.World, modes = Set.empty)
+  val purchases: Purchases = Purchases(shops, ShopRefresh.World, mode = None)
 
   def buy(item: Item, quantity: Int): BuyFromShop =
     BuyFromShop(shop.id, item.id, quantity, perRefresh = None, arrivalStock = None)

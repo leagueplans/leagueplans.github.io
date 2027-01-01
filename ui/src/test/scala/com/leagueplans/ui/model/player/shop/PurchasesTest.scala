@@ -93,7 +93,7 @@ final class PurchasesTest extends AnyFreeSpec with Matchers {
     }
 
     "puts the game mode's own terms ahead of the usual ones" in {
-      val gridMaster = Purchases(shops, ShopRefresh.Click, Set(ShopMode.GridMaster))
+      val gridMaster = Purchases(shops, ShopRefresh.Click, Some(ShopMode.GridMaster))
       after(holding(coins -> 3), buy(rope, 1)) shouldBe Map(rope.id -> 1)
       after(holding(coins -> 3), buy(rope, 1), gridMaster) shouldBe Map(coins.id -> 2, rope.id -> 1)
       // It sells everything else as usual
