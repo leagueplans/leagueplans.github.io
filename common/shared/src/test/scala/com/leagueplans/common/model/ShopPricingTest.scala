@@ -170,6 +170,14 @@ final class ShopPricingTest extends AnyFreeSpec with Matchers with ScalaCheckPro
         buy(steelAxe, 3, arrivalStock = Some(2)).batches shouldBe inCoins((2, 412, 1), (1, 204, 1))
       }
 
+      // A shop can hold more than usual if players sell to it, which lowers its prices. We don't
+      // support that, as it would make buying more complicated for players.
+      //
+      // At the moment, buying as much as a full shop holds can only mean "a full shop". It's saved
+      // that way, without a number, so the purchase keeps up if the shop's usual stock changes. If
+      // shops could be overstocked, players would have to say whether they meant a full shop or
+      // that exact number. A saved number above the usual stock would be unclear too: the shop
+      // could be overstocked, or its usual stock could have been lowered since.
       "is no more than a full shop" in {
         buy(steelAxe, 5, arrivalStock = Some(50)) shouldBe buy(steelAxe, 5)
       }
