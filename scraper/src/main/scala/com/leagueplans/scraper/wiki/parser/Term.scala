@@ -7,6 +7,57 @@ import scala.util.chaining.scalaUtilChainingOps
 sealed trait Term
 
 object Term {
+  // {{^}} redirects to {{Void}}
+  private val voidNames = Set("void", "^")
+
+  /** Removes what the page doesn't show, then joins the text on either side and trims the ends.
+    *
+    * Parameters' values have to be tidied before the template that they belong to is made, as
+    * that ignores any that are blank.
+    */
+  private[parser] def tidy(terms: List[Term]): List[Term] =
+    joinText(terms.map(term => Option.when(!isHidden(term))(term)))
+
+  /** Editors use the wiki's void template like a comment: `|id = beta31659{{^|alpha=31071}}` */
+  private def isHidden(term: Term): Boolean =
+    term match {
+      case template: Template => voidNames.contains(template.name.toLowerCase)
+      case _ => false
+    }
+
+  /** Makes each run of text a single term, and trims the ends of the list.
+    *
+    * @param terms what's in order on the page, with `None` for anything that isn't to be shown. If
+    *              that had whitespace on both sides, only what came before it is kept, or it would
+    *              leave two spaces in a row.
+    */
+  def joinText(terms: List[Option[Term]]): List[Term] = {
+    val (reversed, _) = terms.foldLeft((List.empty[Term], false)) {
+      case ((acc, _), None) =>
+        (acc, true)
+      case ((Unstructured(start) :: acc, afterHidden), Some(Unstructured(end))) =>
+        val isSpaced = afterHidden && start.lastOption.exists(_.isWhitespace)
+        (Unstructured(start + (if (isSpaced) end.stripLeading else end)) :: acc, false)
+      case ((acc, _), Some(term)) =>
+        (term :: acc, false)
+    }
+    trimEnd(trimStart(reversed.reverse))
+  }
+
+  private def trimStart(terms: List[Term]): List[Term] =
+    terms match {
+      case Unstructured(raw) :: tail if raw.isBlank => tail
+      case Unstructured(raw) :: tail => Unstructured(raw.stripLeading) :: tail
+      case _ => terms
+    }
+
+  private def trimEnd(terms: List[Term]): List[Term] =
+    terms match {
+      case init :+ Unstructured(raw) if raw.isBlank => init
+      case init :+ Unstructured(raw) => init :+ Unstructured(raw.stripTrailing)
+      case _ => terms
+    }
+
   final case class Unstructured(raw: String) extends Term
 
   sealed trait Structured extends Term

@@ -36,17 +36,18 @@ object TermParser {
 }
 
 final class TermParser(val input: ParserInput) extends Parser with ControlCharacters {
+  /** Text keeps its whitespace exactly as the page has it, other than at either end of the whole list. */
   def parseRoot: Rule1[List[Term]] =
     rule(
       zeroOrMore(function | header | link | template | runSubParser(UnstructuredParser(_).parseRoot)) ~
         EOI ~>
-        ((terms: Seq[Term]) => terms.toList)
+        ((terms: Seq[Term]) => Term.tidy(terms.toList))
     )
 
   def parseNested: Rule1[List[Term]] =
     rule(
       zeroOrMore(function | link | template | runSubParser(UnstructuredParser(_).parseNested)) ~>
-        ((terms: Seq[Term]) => terms.toList)
+        ((terms: Seq[Term]) => Term.tidy(terms.toList))
     )
 
   private def function: Rule1[Term.Function] =
