@@ -35,7 +35,8 @@ object ShopAssembler {
       case _ => None
     }).filter(_ > 0).getOrElse(1)
 
-  /** Shop labels are often reworded in ways that don't matter */
+  /** Ignores case and punctuation in a shop's label, as editors sometimes change only those, such as
+    * from "Ring of charos" to "Ring of Charos" */
   private def simplified(label: String): String =
     label.toLowerCase.filter(_.isLetterOrDigit)
 
