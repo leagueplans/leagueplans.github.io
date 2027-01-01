@@ -12,12 +12,15 @@ private[shops] object ShopKinds {
   /** A row of `Bucket:Infobox_bonuses`, which is one version of something that can be worn
     *
     * @param item the item's page, with its version after a `#`
+    * @param rangedBonus how much it adds to ranged accuracy, which can be negative
+    * @param magicBonus how much it adds to magic accuracy, which can be negative
     */
-  final case class Equipment(item: String, slot: String, combatStyle: Option[String])
+  final case class Equipment(item: String, slot: String, combatStyle: Option[String], rangedBonus: Int, magicBonus: Int)
 
   object Equipment {
     /** The columns that a query has to select */
-    val columns: List[String] = List("page_name_sub", "equipment_slot", "combat_style")
+    val columns: List[String] = 
+      List("page_name_sub", "equipment_slot", "combat_style", "range_attack_bonus", "magic_attack_bonus")
 
     given Decoder[Equipment] =
       (c: HCursor) =>
@@ -25,7 +28,15 @@ private[shops] object ShopKinds {
           item <- c.get[String]("page_name_sub")
           slot <- c.get[Option[String]]("equipment_slot")
           style <- c.get[Option[String]]("combat_style")
-        } yield Equipment(item, slot.getOrElse("").toLowerCase, style.map(_.toLowerCase))
+          ranged <- c.get[Option[Int]]("range_attack_bonus")
+          magic <- c.get[Option[Int]]("magic_attack_bonus")
+        } yield Equipment(
+          item,
+          slot.getOrElse("").toLowerCase,
+          style.map(_.toLowerCase),
+          ranged.getOrElse(0),
+          magic.getOrElse(0)
+        )
   }
 
   /** What a shop sells, as far as its kind goes */
@@ -34,6 +45,7 @@ private[shops] object ShopKinds {
   private val melee = "Melee weapons"
   private val archery = "Archery"
   private val armour = "Armour"
+  private val magic = "Magic"
 
   private val byIcon: Map[String, String] =
     List(
@@ -44,7 +56,7 @@ private[shops] object ShopKinds {
       "Fishing" -> List("Fishing shop"),
       melee -> List("Sword shop", "Axe shop", "Scimitar shop", "Mace shop"),
       archery -> List("Archery shop"),
-      "Magic" -> List("Magic shop", "Staff shop"),
+      magic -> List("Magic shop", "Staff shop"),
       armour ->
         List("Platebody shop", "Shield shop", "Helmet shop", "Platelegs shop", "Chainbody shop", "Plateskirt shop"),
       "Clothes, silk, and fur" -> List("Clothes shop", "Fur trader", "Silk trader", "Dye trader"),
@@ -66,6 +78,10 @@ private[shops] object ShopKinds {
       )
     ).flatMap((kind, icons) => icons.map(_.toLowerCase -> kind)).toMap
 
+  /** Shops of these kinds go under each of them that something they sell is for, as an icon of a sword
+    * can be for a shop that sells bows too */
+  private val combat = List(melee, archery, magic, armour)
+
   /** Icons that say nothing about what's sold, or whose shops don't belong with any others */
   private val unhelpfulIcons =
     Set(
@@ -82,7 +98,7 @@ private[shops] object ShopKinds {
   /** Shops whose icon is missing or misleads */
   private val byPage: Map[String, String] =
     List(
-      "Magic" -> List(
+      magic -> List(
         "Baba Yaga's Magic Shop.",
         "Battle Runes",
         "Lundail's Arena-side Rune Shop.",
@@ -143,7 +159,7 @@ private[shops] object ShopKinds {
         .orElse(capes(stock))
         .orElse(Option.when(!stock.takesCoins && stock.takesAnything && extra.isEmpty)("Rewards"))
 
-    val equipment = main.toList.filter(Set(melee, archery, armour).contains).flatMap(_ => bySales(stock))
+    val equipment = if (main.exists(combat.contains)) combat.filter(stock.equipment.flatMap(sortsOf).contains) else List.empty
     (extra.toList ++ main ++ equipment).distinct
   }
 
@@ -163,23 +179,21 @@ private[shops] object ShopKinds {
       None
   }
 
-  /** Each sort of equipment that's at least a fifth of what the shop sells, as an icon of a sword can
-    * be for a shop that sells as many bows */
-  private def bySales(stock: Stock): List[String] = {
-    val sorts = stock.equipment.flatMap(sortOf)
-    List(melee, archery, armour).filter(sort => sorts.count(_ == sort) * 5 >= stock.displayNames.size.max(1))
-  }
-
-  private def sortOf(equipment: Equipment): Option[String] = {
+  private def sortsOf(equipment: Equipment): List[String] = {
     val style = equipment.combatStyle.getOrElse("")
     equipment.slot match {
-      case "ammo" => Some(archery)
+      case "ammo" => List(archery)
       case "weapon" | "2h" =>
-        if (Set("bow", "crossbow", "thrown", "chinchompas").contains(style)) Some(archery)
-        else if (style.contains("staff") || style.contains("wand")) None
-        else Some(melee)
-      case "head" | "body" | "legs" | "shield" | "hands" | "feet" => Some(armour)
-      case _ => None
+        if (Set("bow", "crossbow", "thrown", "chinchompas").contains(style)) List(archery)
+        else if (style.contains("staff") || style.contains("wand")) List(magic)
+        // Something that's held, but not to fight with, such as a talisman
+        else if (style.isEmpty || style == "unarmed") List.empty
+        else List(melee)
+      case "head" | "body" | "legs" | "shield" | "hands" | "feet" =>
+        armour ::
+          Option.when(equipment.rangedBonus > 0)(archery).toList :::
+          Option.when(equipment.magicBonus > 0)(magic).toList
+      case _ => List.empty
     }
   }
 }

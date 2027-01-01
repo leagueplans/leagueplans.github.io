@@ -18,17 +18,20 @@ final class ShopKindsTest extends AnyFreeSpec with Matchers with EitherValues {
   ): List[String] =
     ShopKinds.of(page, Some(ShopPage(icon, Vector.empty)), isGardener, stock)
 
-  private def weapon(style: String): Equipment = Equipment("", "weapon", Some(style))
-  private def worn(slot: String): Equipment = Equipment("", slot, None)
+  private def weapon(style: String): Equipment = Equipment("", "weapon", Some(style), rangedBonus = 0, magicBonus = 0)
+  private def worn(slot: String): Equipment = Equipment("", slot, None, rangedBonus = 0, magicBonus = 0)
 
   "ShopKinds" - {
     "reads equipment" in {
       Json.obj(
         "page_name_sub" -> Json.fromString("Rune thrownaxe"),
         "equipment_slot" -> Json.fromString("weapon"),
-        "combat_style" -> Json.fromString("Thrown")
-      ).as[Equipment].value shouldBe Equipment("Rune thrownaxe", "weapon", Some("thrown"))
-      Json.obj("page_name_sub" -> Json.fromString("Cape")).as[Equipment].value shouldBe Equipment("Cape", "", None)
+        "combat_style" -> Json.fromString("Thrown"),
+        "range_attack_bonus" -> Json.fromInt(36),
+        "magic_attack_bonus" -> Json.fromInt(-1)
+      ).as[Equipment].value shouldBe Equipment("Rune thrownaxe", "weapon", Some("thrown"), rangedBonus = 36, magicBonus = -1)
+      Json.obj("page_name_sub" -> Json.fromString("Cape")).as[Equipment].value shouldBe
+        Equipment("Cape", "", None, rangedBonus = 0, magicBonus = 0)
     }
 
     "goes by the map's icon, whatever its case" in {
@@ -69,16 +72,27 @@ final class ShopKindsTest extends AnyFreeSpec with Matchers with EitherValues {
       kinds("TzHaar-Hur-Lek's Ore and Gem Store.", icon = Some("Gem shop")) shouldBe List("Mining", "Crafting")
     }
 
-    "puts a shop under each sort of equipment that's a fifth of what it sells" in {
-      def forEquipment(equipment: Equipment*): List[String] =
+    "puts a shop under each sort of equipment that it sells" in {
+      def forEquipment(icon: String, equipment: Equipment*): List[String] =
         kinds(
-          icon = Some("Sword shop"),
+          icon = Some(icon),
           stock = ordinary.copy(List.fill(10)("Something"), equipment = equipment.toList)
         )
 
-      forEquipment(worn("ammo"), weapon("bow")) shouldBe List("Melee weapons", "Archery")
-      forEquipment(worn("body"), worn("shield"), weapon("bow")) shouldBe List("Melee weapons", "Armour")
-      forEquipment(weapon("staff"), weapon("powered wand"), worn("neck")) shouldBe List("Melee weapons")
+      forEquipment("Sword shop", weapon("bow")) shouldBe List("Melee weapons", "Archery")
+      forEquipment("Sword shop", worn("ammo"), worn("body")) shouldBe List("Melee weapons", "Archery", "Armour")
+      forEquipment("Sword shop", weapon("staff")) shouldBe List("Melee weapons", "Magic")
+      forEquipment("Sword shop", worn("neck"), weapon("unarmed"), worn("weapon")) shouldBe List("Melee weapons")
+      forEquipment("Magic shop", worn("head")) shouldBe List("Magic", "Armour")
+    }
+
+    "puts armour that helps with ranged or magic under those too" in {
+      def forArmour(equipment: Equipment): List[String] =
+        kinds(icon = Some("Platebody shop"), stock = ordinary.copy(equipment = List(equipment)))
+
+      forArmour(worn("legs").copy(rangedBonus = 8, magicBonus = -10)) shouldBe List("Armour", "Archery")
+      forArmour(worn("body").copy(rangedBonus = -10, magicBonus = 20)) shouldBe List("Armour", "Magic")
+      forArmour(worn("shield")) shouldBe List("Armour")
     }
 
     "only looks at equipment in a shop for weapons or armour" in {
