@@ -77,7 +77,7 @@ object TermOps {
           Some(Unstructured(header.raw))
         case link: Link =>
           Some(Unstructured(link.text))
-        case _: Function =>
+        case _: Function | _: Comment =>
           None
       }
   }

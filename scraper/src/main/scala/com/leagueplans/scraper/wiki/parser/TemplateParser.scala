@@ -13,10 +13,10 @@ final class TemplateParser(val input: ParserInput) extends Parser with ControlCh
     )
 
   private def name: Rule1[String] =
-    rule(capture(oneOrMore(nonTemplateNameEndChar) ~ whiteSpace))
+    rule(capture(oneOrMore(nonTemplateNameEndChar)) ~ skipped)
 
   private def nonTemplateNameEndChar: Rule0 =
-    rule(!(templateSeparator | templateEnd) ~ ANY)
+    rule(!(commentStart | templateSeparator | templateEnd) ~ ANY)
 
   private def parameters: Rule1[List[Template.Parameter]] =
     rule(
@@ -43,13 +43,13 @@ final class TemplateParser(val input: ParserInput) extends Parser with ControlCh
     rule(
       capture(oneOrMore(CharPredicate.Alpha)) ~
         capture(oneOrMore(CharPredicate.Digit)) ~
-        whiteSpace ~>
+        skipped ~>
         ((name: String, version: String) => (name, Template.Parameter.Version.Number(version.toInt)))
     )
 
   private def unversionedParameterName: Rule1[(String, Template.Parameter.Version.Default.type)] =
     rule(
-      capture(oneOrMore(CharPredicate.Alpha)) ~ whiteSpace ~>
+      capture(oneOrMore(CharPredicate.Alpha)) ~ skipped ~>
         ((name: String) => (name, Template.Parameter.Version.Default))
     )
 

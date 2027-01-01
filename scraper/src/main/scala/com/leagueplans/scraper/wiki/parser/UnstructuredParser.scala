@@ -14,7 +14,7 @@ final class UnstructuredParser(val input: ParserInput) extends Parser with Contr
     )
 
   private def rootControlChar: Rule0 =
-    rule(functionStart | headerStart | linkStart | templateStart)
+    rule(commentStart | functionStart | headerStart | linkStart | templateStart)
 
   private def nestedControlChar: Rule0 =
     rule(rootControlChar | functionArgSeparator | functionEnd | templateSeparator | templateEnd)

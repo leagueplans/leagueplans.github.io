@@ -21,6 +21,7 @@ object Term {
   /** Editors use the wiki's void template like a comment: `|id = beta31659{{^|alpha=31071}}` */
   private def isHidden(term: Term): Boolean =
     term match {
+      case _: Comment => true
       case template: Template => voidNames.contains(template.name.toLowerCase)
       case _ => false
     }
@@ -61,6 +62,10 @@ object Term {
   final case class Unstructured(raw: String) extends Term
 
   sealed trait Structured extends Term
+
+  /** A note for editors, which the page doesn't show. Parsed pages don't have any, as they're removed
+    * along with anything else that's hidden. */
+  final case class Comment(raw: String) extends Structured
 
   final case class Header(raw: String, level: Int) extends Structured
 

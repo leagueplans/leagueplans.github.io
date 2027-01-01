@@ -10,7 +10,7 @@ final class HeaderParser(val input: ParserInput) extends Parser with ControlChar
 
   private def level(i: Int): Rule1[Term.Header] =
     rule(
-      control(i - 2) ~ whiteSpace ~ capture(oneOrMore(!control(i) ~ ANY)) ~ control(i) ~> (
+      control(i - 2) ~ whiteSpace ~ !control(i) ~ textUntil(() => control(i)) ~ control(i) ~> (
         (text: String) => Term.Header(text.trim, level = i)
       )
     )
