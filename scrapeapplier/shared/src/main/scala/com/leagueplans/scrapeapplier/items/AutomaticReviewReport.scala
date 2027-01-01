@@ -1,20 +1,10 @@
 package com.leagueplans.scrapeapplier.items
 
 import com.leagueplans.common.model.{InfoboxKey, Item, ItemChangeset, ItemData}
-
-import java.nio.charset.StandardCharsets
+import com.leagueplans.scrapeapplier.ReportMarkdown.{code, section, wikiLink}
 
 /** Describes an automatic review in Markdown, for whoever decides whether to accept it. */
 object AutomaticReviewReport {
-  /** Keeps the report within the size GitHub allows a pull request's description, however much
-    * a scrape changed. */
-  private val listLimit = 100
-
-  private val textLimit = 200
-
-  private val markdownCharacters = "\\`*_{}[]<>&#|~".toSet
-  private val urlCharacters = (('a' to 'z') ++ ('A' to 'Z') ++ ('0' to '9') ++ "-_.~',:!").toSet
-
   def format(review: AutomaticReview, preview: ApplyPreview): String =
     List(
       Some(summary(review, preview)),
@@ -67,16 +57,6 @@ object AutomaticReviewReport {
 
   private def leftForPerson(review: AutomaticReview): Int =
     review.kept.size + review.heldBackAdditions.size + review.heldBackModifications.size
-
-  private def section(title: String, explanation: String, lines: List[String]): Option[String] =
-    Option.when(lines.nonEmpty) {
-      val listed = lines.take(listLimit).map(line => s"- $line")
-      val unlisted = Option.when(lines.size > listLimit)(s"- and ${lines.size - listLimit} more")
-
-      (List(s"### $title (${lines.size})", explanation).filter(_.nonEmpty).mkString("\n") ::
-        (listed ++ unlisted).mkString("\n") ::
-        Nil).mkString("\n\n")
-    }
 
   private def heldBackAdditions(review: AutomaticReview): List[String] = {
     val reused = review.heldBackModifications.map(change => change.key -> change.original)
@@ -144,36 +124,7 @@ object AutomaticReviewReport {
   private def named(keys: List[InfoboxKey], missing: Map[InfoboxKey, ItemData]): String =
     keys.flatMap(key => missing.get(key).map(link(key, _))).mkString(" or ")
 
-  private def link(key: InfoboxKey, item: ItemData): String = {
+  private def link(key: InfoboxKey, item: ItemData): String =
     // Where a page has several versions of an infobox, the wiki shows the one that's named here
-    val anchor = key.version.lastOption.fold("")(version => s"#${encode(version)}")
-    s"[${escape(shorten(item.fullName(key)))}](https://oldschool.runescape.wiki/w/${encode(item.name)}$anchor)"
-  }
-
-  // Anyone can edit the wiki, so its text mustn't be able to mention people, or add links or
-  // formatting of its own. GitHub ignores mentions in links and in code, which is where all of it
-  // goes.
-
-  private def escape(text: String): String =
-    text.flatMap(char => if (markdownCharacters.contains(char)) s"\\$char" else char.toString)
-
-  private def code(text: String): String = {
-    val line = shorten(text)
-    if (line.isEmpty) "(empty)" else s"`${line.replace('`', '\'')}`"
-  }
-
-  private def shorten(text: String): String = {
-    val line = text.replaceAll("\\s+", " ").trim
-    if (line.length > textLimit) s"${line.take(textLimit)}…" else line
-  }
-
-  /** The wiki's own links have underscores for spaces. Everything else that could end the link, or
-    * change where it leads, is percent-encoded. */
-  private def encode(text: String): String =
-    text
-      .trim
-      .replace(' ', '_')
-      .getBytes(StandardCharsets.UTF_8)
-      .map(byte => if (urlCharacters.contains(byte.toChar)) byte.toChar.toString else f"%%${byte & 0xff}%02X")
-      .mkString
+    wikiLink(item.fullName(key), item.name, key.version.lastOption)
 }

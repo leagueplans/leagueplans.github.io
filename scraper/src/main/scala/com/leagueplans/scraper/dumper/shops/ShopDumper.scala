@@ -24,7 +24,8 @@ object ShopDumper {
     )
 }
 
-/** Reads every shop on the wiki, and writes them to a file. Their items are given by our own IDs. */
+/** Reads every shop on the wiki, and writes them to a file, unless any of it failed. Their items are
+  * given by our own IDs. */
 final class ShopDumper(client: WikiClient, accepted: AcceptedItems, dumper: JsonDumper[ShopScrape]) {
   def dump(using Trace): Task[Chunk[PageStream.Error]] =
     for {
@@ -50,8 +51,10 @@ final class ShopDumper(client: WikiClient, accepted: AcceptedItems, dumper: Json
       )
       scrape = ShopAssembler.assemble(rows, details, ItemMatcher(resolved, infoboxes, accepted))
       _ <- ZIO.logInfo(s"Found ${scrape.shops.size} shops, selling ${scrape.shops.map(_.lines.size).sum} things")
-      _ <- ZIO.fromTry(dumper.dump(scrape))
-    } yield gardenerErrors ++ pageErrors
+      errors = gardenerErrors ++ pageErrors
+      // Shops whose pages are missing would look as if they had left the map
+      _ <- ZIO.when(errors.isEmpty)(ZIO.fromTry(dumper.dump(scrape)))
+    } yield errors
 
   private def fetchPages(titles: List[String])(using Trace): UIO[(Chunk[PageStream.Error], Chunk[Page[ShopPage]])] =
     client
