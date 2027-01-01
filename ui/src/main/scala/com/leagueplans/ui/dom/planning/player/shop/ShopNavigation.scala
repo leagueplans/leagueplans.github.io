@@ -1,0 +1,94 @@
+package com.leagueplans.ui.dom.planning.player.shop
+
+import com.leagueplans.common.model.{Item, Shop}
+import com.leagueplans.ui.model.player.shop.{ShopPage, ShopSearch}
+import com.raquo.airstream.core.Signal
+import com.raquo.airstream.state.Var
+
+object ShopNavigation {
+  enum View {
+    /** The front page, or the results if anything has been typed in the search box */
+    case Home
+    case OfKind(kind: String)
+    case InRegion(region: String)
+    case OfShop(page: Int)
+    case SellersOf(item: Item.ID)
+  }
+
+  enum HomeTab {
+    case InPlan, Kind, Location
+  }
+
+  /** A page that was opened, and how it was left, for going back to it */
+  final class Visit(val view: View) {
+    var scrolledTo: Double = 0
+    /** How many of an item to compare its sellers for */
+    val amount: Var[String] = Var("1")
+    val cheapestFirst: Var[Boolean] = Var(true)
+    val showAll: Var[Boolean] = Var(false)
+  }
+
+  /** Whether the text is a different search, rather than the same one being typed or corrected */
+  private[shop] def isNewSearch(before: String, after: String): Boolean = {
+    val (from, to) = (before.trim.toLowerCase, after.trim.toLowerCase)
+    to.isEmpty || !(from.startsWith(to) || to.startsWith(from))
+  }
+}
+
+/** Which of the section's pages is open, and what's been chosen on them. None of it depends on the
+  * focused step, so all of it is kept when the focus changes. */
+final class ShopNavigation {
+  import ShopNavigation.*
+
+  /** From the newest. The last is always the front page. */
+  private val visits = Var(List(Visit(View.Home)))
+  private val queryState = Var("")
+  private val stockChoices = Var(Map.empty[Int, Shop.ID])
+  private val locationChoices = Var(Map.empty[Int, Int])
+
+  val current: Signal[Visit] = visits.signal.map(_.head).distinct
+  val previous: Signal[Option[Visit]] = visits.signal.map(_.drop(1).headOption).distinct
+  val query: Signal[String] = queryState.signal
+
+  val homeTab: Var[Option[HomeTab]] = Var(None)
+  /** The results tab that was picked, if one was. Otherwise, the closest match decides. */
+  val resultTab: Var[Option[ShopSearch.Tab]] = Var(None)
+
+  def search(text: String): Unit = {
+    if (isNewSearch(queryState.now(), text)) resultTab.set(None)
+    locationChoices.set(Map.empty)
+    queryState.set(text)
+    visits.set(List(Visit(View.Home)))
+  }
+
+  def home(): Unit = search("")
+
+  def open(view: View): Unit =
+    visits.update(visits => if (visits.head.view == view) visits else Visit(view) :: visits)
+
+  def back(): Unit =
+    visits.update(visits => if (visits.sizeIs > 1) visits.tail else visits)
+
+  /** The stock table to show for a shop, if one has been picked or it has a usual one */
+  def stockOf(page: ShopPage): Signal[Option[Shop]] =
+    stockChoices.signal.map(choices =>
+      choices.get(page.id).flatMap(id => page.tables.find(_.id == id)).orElse(page.usual)
+    ).distinct
+
+  def chooseStock(page: ShopPage, table: Shop.ID): Unit =
+    stockChoices.update(_.updated(page.id, table))
+
+  /** Which of a shop's locations to show, by its index. It starts on the one that was searched for. */
+  def locationOf(page: ShopPage): Signal[Int] =
+    Signal.combine(locationChoices.signal, queryState.signal).map((choices, query) =>
+      choices.getOrElse(page.id,
+        page.locations.zipWithIndex
+          .flatMap((location, index) => ShopSearch.matching(location.name, query).map(_ -> index))
+          .minOption
+          .fold(0)(_._2)
+      )
+    ).distinct
+
+  def chooseLocation(page: ShopPage, index: Int): Unit =
+    locationChoices.update(_.updated(page.id, index))
+}

@@ -1,0 +1,22 @@
+/* Each fits its box without being stretched. */
+.fullPicture, .smallPicture, .inlinePicture {
+  flex: none;
+  object-fit: none;
+}
+
+.fullPicture {
+  width: 36px;
+  height: 32px;
+}
+
+.smallPicture {
+  width: 27px;
+  height: 24px;
+  object-fit: scale-down;
+}
+
+.inlinePicture {
+  width: 18px;
+  height: 16px;
+  object-fit: scale-down;
+}

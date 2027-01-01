@@ -1,0 +1,184 @@
+/* What the parts of the Shops section share */
+/* A page's own parts stay put, and its list scrolls */
+.page {
+  min-height: 0;
+
+  display: flex;
+  flex-direction: column;
+}
+
+.scroller {
+  min-height: 0;
+  margin-top: 6px;
+  padding: 1px 2px;
+
+  overflow-y: auto;
+  scrollbar-color: #61553e #252019;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+}
+
+.empty {
+  padding: 8px 10px;
+  color: var(--text-muted);
+}
+
+.detail {
+  color: var(--text-muted);
+  font-size: 0.72rem;
+}
+
+.listHeader {
+  flex: none;
+  min-height: 24px;
+  margin-top: 8px;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.listHeader > h5 {
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+/* Tiles, for items and for groups of shops */
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--tile-width, 9.5rem), 1fr));
+  gap: 3px;
+}
+
+.tile {
+  min-width: 0;
+  padding: 2px 6px 2px 2px;
+  box-sizing: border-box;
+
+  display: flex;
+  align-items: center;
+  gap: 4px;
+
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background-color: rgba(0, 0, 0, 0.13);
+  color: var(--text-bright);
+  font-family: inherit;
+  text-align: left;
+}
+
+button.tile {
+  cursor: pointer;
+}
+
+button.tile:hover, button.tile:focus-visible {
+  border-color: #5d5243;
+  background-color: rgba(255, 255, 255, 0.06);
+}
+
+button.tile:focus-visible {
+  outline-offset: -2px;
+}
+
+.tileText {
+  flex: 1;
+  min-width: 0;
+
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.tileText > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tileName, .wrappingName {
+  font-size: 0.78rem;
+  font-weight: 500;
+}
+
+.tileText > .wrappingName {
+  white-space: normal;
+}
+
+/* Rows of shops */
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.row {
+  position: relative;
+  min-width: 0;
+  padding: 5px 6px;
+
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background-color: rgba(0, 0, 0, 0.13);
+}
+
+.row:hover, .row:has(> .rowName:focus-visible) {
+  border-color: #5d5243;
+  background-color: rgba(255, 255, 255, 0.06);
+}
+
+.rowName {
+  padding: 0;
+
+  border: 0;
+  background: none;
+  color: inherit;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* The whole row opens the shop, apart from what's drawn over this */
+.rowName::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 4px;
+}
+
+.rowName:focus-visible {
+  outline: none;
+}
+
+.rowName:focus-visible::after {
+  outline: var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.segments {
+  display: inline-flex;
+  border: 1px solid #1d1813;
+  border-radius: 5px;
+}
+
+.segments > .segment {
+  height: 22px;
+  padding: 1px 8px;
+
+  background-color: #3b3229;
+  color: var(--text-bright);
+}
+
+.segments > .segment + .segment {
+  border-left-color: #1d1813;
+}
+
+.segments > .segment:hover, .segments > .segment:focus-visible {
+  background-color: #4a3f33;
+}
+
+.segments > .segment[aria-pressed="true"] {
+  background-color: #2f4679;
+}

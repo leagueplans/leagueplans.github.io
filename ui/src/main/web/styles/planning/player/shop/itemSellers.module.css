@@ -1,0 +1,48 @@
+.itemHeader {
+  flex: none;
+  margin-top: 4px;
+
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.amount {
+  margin-left: auto;
+
+  display: flex;
+  align-items: center;
+  gap: 6px;
+
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.amount > .number {
+  border-color: #1d1813;
+  background-color: #2f2820;
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.offer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+/* Its only button is the shop's name */
+.offer:has(button:focus-visible) {
+  border-color: #5d5243;
+}
+
+.offerNote {
+  color: var(--text-soft);
+  font-size: 0.72rem;
+}
+
+.total {
+  flex: none;
+  text-align: right;
+}

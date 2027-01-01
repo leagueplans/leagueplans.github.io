@@ -1,6 +1,6 @@
 package com.leagueplans.ui.model.player.shop
 
-import com.leagueplans.common.model.Shop
+import com.leagueplans.common.model.{Item, Shop}
 import com.leagueplans.ui.model.player.shop.ShopSearch.{Match, Tab}
 import com.leagueplans.ui.model.player.shop.TestShops.*
 import org.scalatest.freespec.AnyFreeSpec
@@ -58,6 +58,16 @@ final class ShopSearchTest extends AnyFreeSpec with Matchers {
         search("knife").items shouldBe Vector(knife)
         search("logs").items shouldBe empty
         search("log").items shouldBe Vector(basket)
+      }
+
+      "puts items that more shops sell first, among equal matches" in {
+        val rareKnife = knife.copy(id = Item.ID(990), name = "Odd knife")
+        val oftenKnife = knife.copy(id = Item.ID(991), name = "Very common knife")
+        def selling(shop: Shop, items: Item*) =
+          shop.copy(lines = items.toVector.map(item => shop.lines.head.copy(item = item.id)))
+        val knives = ShopCatalogue(purchases.copy(shops = Shops(List(selling(catherby, oftenKnife), selling(pub, rareKnife, oftenKnife)))))
+        ShopSearch(knives, List(rareKnife, oftenKnife).map(item => item.id -> item).toMap)("knife").items shouldBe
+          Vector(oftenKnife, rareKnife)
       }
 
       "opens on the closest match, or the first tab of several" in {
