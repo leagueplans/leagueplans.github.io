@@ -88,9 +88,9 @@ object Validator {
       def apply(player: Player, league: Option[Mode.League], cache: Cache): Either[String, Unit] = {
         val item = cache.items(buy.item).fullName
         purchases.terms(buy.shop, buy.item).map(_ => ()).left.map {
-          case Unavailable.NoSuchShop => s"The shop that this buys $item from is no longer in the game, so nothing is paid"
-          case Unavailable.NotSold(shop) => s"${shop.name} doesn't sell $item, so nothing is paid"
-          case Unavailable.OtherModes(shop) => s"${shop.name} doesn't sell $item in your configured game mode, so nothing is paid"
+          case Unavailable.NoSuchShop => "This shop is no longer in the game, so the purchase is counted as free"
+          case Unavailable.NotSold(shop) => s"${shop.name} doesn't sell $item, so the purchase is counted as free"
+          case Unavailable.OtherModes(shop) => s"${shop.name} only sells $item in other game modes, so the purchase is counted as free"
         }
       }
     }
@@ -101,9 +101,10 @@ object Validator {
       def apply(player: Player, league: Option[Mode.League], cache: Cache): Either[String, Unit] =
         purchases.terms(buy.shop, buy.item).map(line => ShopPricing.smallestBundle(line.pricing)) match {
           case Right(bundle) if buy.quantity % bundle != 0 =>
+            val charged = ((buy.quantity - 1) / bundle + 1).toLong * bundle
             Left(
               s"${cache.items(buy.item).fullName} is only sold in lots of ${bundle.withCommas}, " +
-                s"so ${buy.quantity.withCommas} can't be bought. The cost is for the next amount up that can be."
+                s"so ${buy.quantity.withCommas} will cost as much as ${charged.withCommas}"
             )
           case _ => Right(())
         }
@@ -118,12 +119,22 @@ object Validator {
           short.isEmpty,
           right = (),
           left = {
-            val costs = purchases.itemCosts(buy)
-            val parts = short.keys.toList.sortBy(cache.items(_).fullName).map { item =>
-              val held = player.get(Depository.Kind.Inventory).count(item, noted = false)
-              s"${costs(item).withCommas} × ${cache.items(item).fullName}, but the inventory has ${if (held == 0) "none" else held.withCommas}"
+            def amount(item: Item.ID, n: Long): String =
+              if (item == BankSpace.coins) s"${n.withCommas} ${if (n == 1) "coin" else "coins"}"
+              else s"${n.withCommas} × ${cache.items(item).fullName}"
+
+            // Coins come first
+            val costs = purchases.itemCosts(buy).toList.sortBy((item, _) => (item != BankSpace.coins, cache.items(item).fullName))
+            val lacking = costs.collect { case (item, _) if short.contains(item) =>
+              (item, player.get(Depository.Kind.Inventory).count(item, noted = false))
             }
-            s"This costs ${parts.mkString("; and ")}"
+            val held = lacking.map {
+              case (_, 0) if costs.size == 1 => "none"
+              case (_, n) if costs.size == 1 => s"only ${n.withCommas}"
+              case (item, 0) => s"no ${if (item == BankSpace.coins) "coins" else cache.items(item).fullName}"
+              case (item, n) => s"only ${amount(item, n)}"
+            }
+            s"This costs ${listed(costs.map(amount))}, but the inventory has ${listed(held)}"
           }
         )
       }

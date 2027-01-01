@@ -79,28 +79,31 @@ final class EffectValidatorTest extends AnyFreeSpec with Matchers {
 
       "needs the inventory to hold what it costs" in {
         problems(buy(knife, 12), holding(coins -> 90)) shouldBe empty
-        problems(buy(knife, 12), holding(coins -> 89)) shouldBe List("This costs 90 × Coins, but the inventory has 89")
-        problems(buy(knife, 12), player((Kind.Bank, coins) -> 90)) shouldBe List("This costs 90 × Coins, but the inventory has none")
+        problems(buy(knife, 12), holding(coins -> 89)) shouldBe List("This costs 90 coins, but the inventory has only 89")
+        problems(buy(knife, 12), player((Kind.Bank, coins) -> 90)) shouldBe List("This costs 90 coins, but the inventory has none")
         problems(buy(basket, 1), holding(bark -> 1)) shouldBe
-          List("This costs 2 × Bark, but the inventory has 1; and 10 × Coins, but the inventory has none")
+          List("This costs 10 coins and 2 × Bark, but the inventory has no coins and only 1 × Bark")
+        problems(buy(basket, 1), holding(coins -> 10)) shouldBe
+          List("This costs 10 coins and 2 × Bark, but the inventory has no Bark")
       }
 
       "says a cost of more than a stack holds" in {
-        problems(buy(rope, 1000000000), holding(coins -> 5)).head shouldBe "This costs 3,000,000,000 × Coins, but the inventory has 5"
+        problems(buy(rope, 1000000000), holding(coins -> 5)).head shouldBe "This costs 3,000,000,000 coins, but the inventory has only 5"
       }
 
       "needs a shop that sells the item in the game mode" in {
         problems(buy(knife, 1).copy(shop = gone), holding(coins -> 9)) shouldBe
-          List("The shop that this buys Knife from is no longer in the game, so nothing is paid")
-        problems(buy(TestShops.logs, 1), holding(coins -> 9)) shouldBe List("Bob's Bits doesn't sell Logs, so nothing is paid")
+          List("This shop is no longer in the game, so the purchase is counted as free")
+        problems(buy(TestShops.logs, 1), holding(coins -> 9)) shouldBe
+          List("Bob's Bits doesn't sell Logs, so the purchase is counted as free")
         problems(buy(skull, 1), holding(coins -> 9)) shouldBe
-          List("Bob's Bits doesn't sell Skull in your configured game mode, so nothing is paid")
+          List("Bob's Bits only sells Skull in other game modes, so the purchase is counted as free")
       }
 
       "needs a whole number of bundles" in {
         problems(buy(feather, 200), holding(coins -> 10)) shouldBe empty
         problems(buy(feather, 150), holding(coins -> 10)) shouldBe
-          List("Feather is only sold in lots of 100, so 150 can't be bought. The cost is for the next amount up that can be.")
+          List("Feather is only sold in lots of 100, so 150 will cost as much as 200")
       }
 
       "needs space in the inventory" in {
