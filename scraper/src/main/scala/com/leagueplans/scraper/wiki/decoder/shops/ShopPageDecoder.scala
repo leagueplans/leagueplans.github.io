@@ -17,11 +17,16 @@ object ShopPageDecoder {
     ShopPage(
       infoboxes.flatMap(_.objectsInOrder).flatMap(_.namedParams.get("icon")).flatMap(icon).headOption,
       infoboxes
-        .map(_.objectsInOrder.flatMap(_.namedParams.get("map")).flatMap(MapPinDecoder.decode))
+        .map(_.objectsInOrder.flatMap(pin))
         .find(_.nonEmpty)
         .getOrElse(Vector.empty)
     )
   }
+
+  private def pin(version: Template.Object): Option[ShopPage.Pin] =
+    version.namedParams.get("map").flatMap(MapPinDecoder.decode).map(
+      ShopPage.Pin(_, version.namedParams.get("version").flatMap(MapPinDecoder.plainText))
+    )
 
   private def icon(value: List[Term]): Option[String] =
     value.collectFirst { case Link(PageDescriptor.Name.File(name, _), _) =>

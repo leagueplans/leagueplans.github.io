@@ -185,8 +185,9 @@ private final class ShopAssembler(details: ShopAssembler.Details, items: ItemMat
   /** Where each of a shop's places is. The wiki lists places and maps separately, so they can only be
     * paired if there are as many of each. */
   private def points(page: String, places: Int): List[Option[Shop.Point]] = {
-    val pins = details.pages.get(page).toList.flatMap(_.pins)
-    val points = pins.map(pin => Option.when(!pin.mapID.contains(mageArena))(Shop.Point(pin.x, pin.y, pin.plane)))
+    val allPins = details.pages.get(page).toList.flatMap(_.pins)
+    val pins = if (places == 1) onlyPin(page, allPins).toList else allPins
+    val points = pins.map(_.map).map(pin => Option.when(!pin.mapID.contains(mageArena))(Shop.Point(pin.x, pin.y, pin.plane)))
 
     if (points.flatten.isEmpty)
       note("Shops that aren't on the map", page)
@@ -198,6 +199,24 @@ private final class ShopAssembler(details: ShopAssembler.Details, items: ItemMat
         note("Shops with a different number of places and maps, of which only the first were paired", s"$page: $places and ${points.size}")
       points.headOption.flatten :: List.fill(places - 1)(None)
     }
+  }
+
+  /** The map of a shop that's in one place. Its page can have several, one for each version of the
+    * shopkeeper's infobox. */
+  private def onlyPin(page: String, pins: List[ShopPage.Pin]): Option[ShopPage.Pin] = {
+    val version = ShopMaps.versions.get(page)
+    val named = pins.filter(pin => version.exists(name => pin.version.exists(_.equalsIgnoreCase(name))))
+    val candidates = if (named.nonEmpty) named else pins
+
+    version.filter(_ => named.isEmpty).foreach(name =>
+      note("Versions named in ShopMaps that the shopkeeper's page doesn't have", s"$page: $name")
+    )
+    if (candidates.distinctBy(_.map).sizeIs > 1)
+      note(
+        "Shops in one place whose page has several maps, of which the first was used. Add the version to use to ShopMaps.",
+        s"$page: ${candidates.map(_.version.getOrElse("unnamed")).mkString(", ")}"
+      )
+    candidates.headOption
   }
 
   private def toLines(rows: List[StorelineRow]): Vector[ShopLine] = {

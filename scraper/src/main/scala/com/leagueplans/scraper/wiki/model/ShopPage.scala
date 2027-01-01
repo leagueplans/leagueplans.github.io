@@ -1,8 +1,14 @@
 package com.leagueplans.scraper.wiki.model
 
+object ShopPage {
+  /** @param version the name of the infobox's version that the map is for, if it has several */
+  final case class Pin(map: MapPin, version: Option[String])
+}
+
 /** What a shop's own page says that isn't in `Bucket:Storeline`
   *
   * @param icon the icon that the game's map shows for the shop, such as "General store"
-  * @param pins where the shop is on the map, in the order of its locations
+  * @param pins where the shop is on the map, in the order of its locations. A map that several versions of
+  *             the infobox share is here once for each.
   */
-final case class ShopPage(icon: Option[String], pins: Vector[MapPin])
+final case class ShopPage(icon: Option[String], pins: Vector[ShopPage.Pin])

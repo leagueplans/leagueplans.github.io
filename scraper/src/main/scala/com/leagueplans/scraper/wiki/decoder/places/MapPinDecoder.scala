@@ -32,7 +32,7 @@ object MapPinDecoder {
     centre.map((x, y) => MapPin(x, y, number("plane").getOrElse(0), number("zoom"), number("mapID")))
   }
 
-  private[places] def plainText(value: List[Term]): Option[String] =
+  private[decoder] def plainText(value: List[Term]): Option[String] =
     Option.when(value.forall(_.isInstanceOf[Term.Unstructured]))(
       value.collect { case Term.Unstructured(raw) => raw }.mkString.trim
     ).filter(_.nonEmpty)

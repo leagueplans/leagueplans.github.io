@@ -83,8 +83,8 @@ final class ShopAssemblerTest extends AnyFreeSpec with Matchers {
       equipment = Map.empty
     )
 
-  private def pin(x: Int, y: Int, mapID: Option[Int] = None): MapPin =
-    MapPin(x, y, plane = 0, zoom = None, mapID)
+  private def pin(x: Int, y: Int, mapID: Option[Int] = None, version: Option[String] = None): ShopPage.Pin =
+    ShopPage.Pin(MapPin(x, y, plane = 0, zoom = None, mapID), version)
 
   private def assemble(rows: StorelineRow*): ShopScrape =
     assembleWith(details, rows*)
@@ -241,7 +241,7 @@ final class ShopAssemblerTest extends AnyFreeSpec with Matchers {
     "map points" - {
       val twoPlaces = knife.copy(places = List(("[[Lumbridge]]", "Misthalin"), ("[[Falador]]", "Asgarnia")))
 
-      def test(row: StorelineRow, pins: MapPin*)(points: Option[Shop.Point]*)(findings: String*): Assertion = {
+      def test(row: StorelineRow, pins: ShopPage.Pin*)(points: Option[Shop.Point]*)(findings: String*): Assertion = {
         val pages = Map("General Store" -> ShopPage(Some("General store"), pins.toVector))
         val scrape = assembleWith(details.copy(pages = pages), row)
         scrape.shops.flatMap(_.locations).map(_.point) shouldBe points.toVector
@@ -255,7 +255,38 @@ final class ShopAssemblerTest extends AnyFreeSpec with Matchers {
         test(twoPlaces, pin(1, 2))(Some(Shop.Point(1, 2, 0)), None)()
 
       "are reported if there's a different number of places" in
-        test(knife, pin(1, 2), pin(3, 4))(Some(Shop.Point(1, 2, 0)))("General Store: 1 and 2")
+        test(twoPlaces, pin(1, 2), pin(3, 4), pin(5, 6))(Some(Shop.Point(1, 2, 0)), None)("General Store: 2 and 3")
+
+      "aren't reported if every version of the shopkeeper has the same map" in
+        test(knife, pin(1, 2, version = Some("Brown")), pin(1, 2, version = Some("Black")))(Some(Shop.Point(1, 2, 0)))()
+
+      "are reported if the shopkeeper moves, and nothing says which version to use" in
+        test(knife, pin(1, 2, version = Some("Before")), pin(3, 4, version = Some("After")))(Some(Shop.Point(1, 2, 0)))(
+          "General Store: Before, After"
+        )
+
+      "for a shopkeeper who moves" - {
+        def testHudson(pins: ShopPage.Pin*)(point: Shop.Point)(findings: String*): Assertion = {
+          val page = "Sergeant Hudson"
+          val scrape = assembleWith(
+            details.copy(pageIDs = Map(page -> 11), pages = Map(page -> ShopPage(Some("General store"), pins.toVector))),
+            knife.copy(page = page)
+          )
+          scrape.shops.flatMap(_.locations).flatMap(_.point) shouldBe Vector(point)
+          scrape.findings.flatMap(_.entries) shouldBe findings.toList
+        }
+
+        val before = pin(1, 2, version = Some("Pre Quest"))
+        val after = pin(3, 4, version = Some("Post Quest"))
+
+        "are of the version that ShopMaps names, whatever the order" in {
+          testHudson(before, after)(Shop.Point(3, 4, 0))()
+          testHudson(after, before)(Shop.Point(3, 4, 0))()
+        }
+
+        "are reported if the page no longer has that version" in
+          testHudson(before)(Shop.Point(1, 2, 0))("Sergeant Hudson: Post Quest")
+      }
 
       "are left out if the wiki's aren't the game's own" in
         test(knife, pin(1, 2, mapID = Some(26)))(None)("General Store")
