@@ -1,0 +1,33 @@
+.stockPicture {
+  position: relative;
+  flex: none;
+  padding-top: 4px;
+  line-height: 0;
+}
+
+.stock {
+  position: absolute;
+  left: 1px;
+  top: 0;
+
+  color: #ff0;
+  font-size: 0.7rem;
+  line-height: 1;
+  text-shadow: 1px 1px black;
+}
+
+.unlimited {
+  top: -1px;
+  font-size: 1.15rem;
+  line-height: 0.75;
+}
+
+.tooltip {
+  max-width: 18rem;
+  pointer-events: none;
+}
+
+.tooltipName {
+  color: var(--text-bright);
+  font-weight: 600;
+}

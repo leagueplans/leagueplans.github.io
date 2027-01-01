@@ -5,11 +5,12 @@ import com.raquo.airstream.core.{Observer, Signal}
 import com.raquo.laminar.api.{L, eventPropToProcessor, seqToModifier, textToTextNode}
 import org.scalajs.dom.{HTMLElement, KeyboardEvent}
 
+import scala.scalajs.js
+import scala.scalajs.js.annotation.JSImport
+
 /** The tabs at the top of the front page and of search results: one on its own, then the ways to
   * list shops */
 object ShopTabs {
-  import ShopStyles.Styles
-
   /** @param count how many things the tab has, if it says. A tab with none can't be opened. It's
     *              still shown, so that the others don't move. */
   final case class Tab[T](value: T, label: String, count: Signal[Option[Int]])
@@ -54,5 +55,13 @@ object ShopTabs {
         tabs((now + step + tabs.length) % tabs.length).asInstanceOf[HTMLElement].focus()
       }
     }
+  }
+
+  @js.native @JSImport("/styles/planning/player/shop/shopTabs.module.css", JSImport.Default)
+  private object Styles extends js.Object {
+    val tabs: String = js.native
+    val tabsHeading: String = js.native
+    val tab: String = js.native
+    val tabCount: String = js.native
   }
 }

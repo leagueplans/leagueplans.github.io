@@ -12,6 +12,9 @@ import com.leagueplans.uicommon.wrappers.floatingui.FloatingConfig
 import com.raquo.airstream.core.Signal
 import com.raquo.laminar.api.{L, StringSeqValueMapper, eventPropToProcessor, textToTextNode}
 
+import scala.scalajs.js
+import scala.scalajs.js.annotation.JSImport
+
 /** Every shop in the game: finding one by its kind, its location, or what it sells, and what it
   * charges. The inventory sits beside it, and goes beneath it in a narrow section.
   *
@@ -19,8 +22,6 @@ import com.raquo.laminar.api.{L, StringSeqValueMapper, eventPropToProcessor, tex
   * step, so they're kept when the focus changes.
   */
 object ShopsSection {
-  import ShopStyles.Styles
-
   def apply(ctx: SectionContext): L.Div = {
     val navigation = ShopNavigation()
     val shops = ctx.settings.map(settings => (settings.shopRefresh, settings.shopMode)).distinct.map((refresh, mode) =>
@@ -37,7 +38,7 @@ object ShopsSection {
       L.div(
         L.cls(Styles.layout),
         L.div(
-          L.cls(ShopStyles.PanelStyles.panel, Styles.shops),
+          L.cls(PanelStyles.panel, Styles.shops),
           searchBox(navigation, ctx),
           L.child.maybe <-- Signal.combine(navigation.previous, navigation.query).map((previous, query) =>
             previous.map(visit => backLink(visit, query, navigation, ctx))
@@ -59,26 +60,26 @@ object ShopsSection {
       case View.SellersOf(item) => ItemSellers(item, visit, ctx.playerAtInsertion, shops)
       case View.OfShop(id) =>
         shops.catalogue.pages.find(_.id == id).fold(
-          L.div(L.p(L.cls(Styles.empty), "This shop is no longer in the game."))
+          L.div(L.p(L.cls(ShopStyles.empty), "This shop is no longer in the game."))
         )(ShopElement(_, shops))
     }
 
   private def group(name: String, pages: Vector[ShopPage], visit: Visit, shops: ShopContext): L.Div =
     L.div(
-      L.cls(Styles.page),
-      L.div(L.cls(Styles.listHeader), L.h4(name), L.span(L.cls(Styles.detail), s"${pages.size} ${if (pages.size == 1) "shop" else "shops"}")),
-      L.div(L.cls(Styles.scroller), ShopRow.list(pages.toList, shops, visit.showAll))
+      L.cls(ShopStyles.page),
+      L.div(L.cls(ShopStyles.listHeader), L.h4(name), L.span(L.cls(ShopStyles.detail), s"${pages.size} ${if (pages.size == 1) "shop" else "shops"}")),
+      L.div(L.cls(ShopStyles.scroller), ShopRow.list(pages.toList, shops, visit.showAll))
     )
 
   /** Leaves a page's list where it was when it's come back to */
   private def keepScroll(visit: Visit): L.Modifier[L.Div] =
     L.onMountUnmountCallback[L.Div](
       mount = page => {
-        val scroller = page.thisNode.ref.querySelector(s".${Styles.scroller}")
+        val scroller = page.thisNode.ref.querySelector(s".${ShopStyles.scroller}")
         if (scroller != null) scroller.scrollTop = visit.scrolledTo
       },
       unmount = page => {
-        val scroller = page.ref.querySelector(s".${Styles.scroller}")
+        val scroller = page.ref.querySelector(s".${ShopStyles.scroller}")
         if (scroller != null) visit.scrolledTo = scroller.scrollTop
       }
     )
@@ -124,5 +125,22 @@ object ShopsSection {
       s"‹ $name",
       L.onClick --> (_ => navigation.back())
     )
+  }
+
+  @js.native @JSImport("/styles/planning/section/shopsSection.module.css", JSImport.Default)
+  private object Styles extends js.Object {
+    val section: String = js.native
+    val layout: String = js.native
+    val shops: String = js.native
+    val inventory: String = js.native
+    val search: String = js.native
+    val home: String = js.native
+    val searchInput: String = js.native
+    val back: String = js.native
+  }
+
+  @js.native @JSImport("/styles/planning/shared/player/panel.module.css", JSImport.Default)
+  private object PanelStyles extends js.Object {
+    val panel: String = js.native
   }
 }

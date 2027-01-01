@@ -9,15 +9,16 @@ import com.leagueplans.uicommon.wrappers.floatingui.FloatingConfig
 import com.raquo.airstream.core.Signal
 import com.raquo.laminar.api.{L, StringSeqValueMapper, textToTextNode}
 
+import scala.scalajs.js
+import scala.scalajs.js.annotation.JSImport
+
 /** One of the things that a shop sells: its picture, with how many the shop has over it as in the
   * game, its name, and its price */
 object StockTile {
-  import ShopStyles.Styles
-
   def apply(line: ShopLine, ctx: ShopContext): L.Div = {
     val item = ctx.item(line.item)
     L.div(
-      L.cls(Styles.tile),
+      L.cls(ShopStyles.tile),
       L.div(
         L.cls(Styles.stockPicture),
         ItemPicture.full(item),
@@ -28,9 +29,9 @@ object StockTile {
         }
       ),
       L.div(
-        L.cls(Styles.tileText),
-        L.span(L.cls(Styles.tileName), item.fullName),
-        L.span(L.cls(Styles.detail), bundle(line), PriceElement(firstTotal(line), ctx.cache))
+        L.cls(ShopStyles.tileText),
+        L.span(L.cls(ShopStyles.tileName), item.fullName),
+        L.span(L.cls(ShopStyles.detail), bundle(line), PriceElement(firstTotal(line), ctx.cache))
       ),
       ctx.tooltip.register(
         tooltip(item, Signal.fromValue(facts(line, ctx))),
@@ -74,4 +75,13 @@ object StockTile {
       L.div(L.cls(Styles.tooltipName), item.fullName),
       L.children <-- facts.map(_.map(fact => L.div(fact)))
     )
+
+  @js.native @JSImport("/styles/planning/player/shop/stockTile.module.css", JSImport.Default)
+  private object Styles extends js.Object {
+    val stockPicture: String = js.native
+    val stock: String = js.native
+    val unlimited: String = js.native
+    val tooltip: String = js.native
+    val tooltipName: String = js.native
+  }
 }

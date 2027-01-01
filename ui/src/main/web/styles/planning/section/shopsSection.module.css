@@ -1,0 +1,144 @@
+/* The shop, with the inventory beside it. Laid out by the section's width, as Items is. */
+.section {
+  container-type: inline-size;
+  --focus-ring: var(--focus-ring-brown);
+}
+
+.layout {
+  height: 100%;
+  min-height: 24rem;
+  box-sizing: border-box;
+
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.shops {
+  flex: 1;
+  min-width: 0;
+  max-height: 100%;
+  box-sizing: border-box;
+
+  display: flex;
+  flex-direction: column;
+
+  color: var(--text-bright);
+  font-family: var(--font-ui);
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+
+/* These outweigh the panel's own. Its border takes the colour of its text, which is bright here. */
+.layout > .shops {
+  padding: 0.5rem 0.4rem;
+  border-color: black;
+}
+
+/* These give way to any other rule, such as the margins of a page's own headings */
+:where(.shops) :where(h4, h5, dl, dd) {
+  margin: 0;
+}
+
+:where(.shops) h4 {
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.inventory {
+  flex: none;
+}
+
+/* Too narrow for both, so the inventory goes beneath. The shop gives up height first. */
+@container (width < 33.5rem) {
+  .layout {
+    flex-direction: column;
+    align-items: stretch;
+    height: auto;
+    max-height: 100%;
+    min-height: 0;
+  }
+
+  .shops {
+    flex: 0 1 auto;
+    min-height: 18rem;
+  }
+
+  .inventory {
+    align-self: center;
+  }
+}
+
+.search {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.searchInput {
+  composes: search from "/styles/common/form/search.module.css";
+  --search-clear: #a8977a;
+  --search-clear-hover: #e4d6bc;
+  flex: 1;
+  min-width: 0;
+  padding: 0.25rem 0.45rem;
+
+  border: 1px solid #1d1813;
+  border-radius: 4px;
+  background-color: #2f2820;
+  color: var(--text-bright);
+  font-family: var(--font-ui);
+  font-size: 0.85rem;
+}
+
+.searchInput::placeholder {
+  color: var(--text-muted);
+}
+
+.home {
+  flex: none;
+  width: 30px;
+  height: 28px;
+  padding: 0;
+
+  display: grid;
+  place-items: center;
+
+  border: 1px solid #1d1813;
+  border-radius: 4px;
+  background-color: #3b3229;
+  color: var(--text-bright);
+}
+
+.home:enabled {
+  cursor: pointer;
+}
+
+.home:enabled:hover, .home:enabled:focus-visible {
+  background-color: #4a3f33;
+}
+
+.home:disabled {
+  opacity: 0.4;
+}
+
+.back {
+  flex: none;
+  align-self: flex-start;
+  margin-top: 4px;
+  padding: 4px 4px 4px 0;
+
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.back:hover, .back:focus-visible {
+  color: var(--text-bright);
+}

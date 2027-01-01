@@ -10,11 +10,12 @@ import com.leagueplans.uicommon.wrappers.floatingui.FloatingConfig
 import com.raquo.airstream.core.Signal
 import com.raquo.laminar.api.{L, StringSeqValueMapper}
 
+import scala.scalajs.js
+import scala.scalajs.js.annotation.JSImport
+
 /** The inventory beside a shop, showing what there is to spend and the space left. Nothing in it can
   * be clicked: the Items section is for changing it. */
 object ShopInventory {
-  import ShopStyles.{DepositoryStyles, PanelStyles}
-
   def apply(ctx: SectionContext): L.Div = {
     val inventory = ctx.displayedPlayer.map(_.get(Depository.Kind.Inventory))
     val stacks = inventory.map(ctx.cache.stackRuns)
@@ -29,5 +30,15 @@ object ShopInventory {
       L.child.maybe <-- DepositoryStacks.beyond(stacks, capacity, renderLimit = 80, layout = Layout.Columns(4), toElement = toElement),
       InventoryFooter(inventory, ctx.cache, ctx.focusID, ctx.toasts, ctx.tooltip)
     )
+  }
+
+  @js.native @JSImport("/styles/planning/shared/player/item/depositoryElement.module.css", JSImport.Default)
+  private object DepositoryStyles extends js.Object {
+    val depository: String = js.native
+  }
+
+  @js.native @JSImport("/styles/planning/shared/player/panel.module.css", JSImport.Default)
+  private object PanelStyles extends js.Object {
+    val panel: String = js.native
   }
 }

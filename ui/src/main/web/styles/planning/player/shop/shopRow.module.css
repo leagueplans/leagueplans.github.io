@@ -1,0 +1,73 @@
+/* Text whose tooltip has the rest. This and the pictures go over the row's clickable area. */
+.hoverable {
+  position: relative;
+  z-index: 1;
+
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+/* ShopRow works out how many of these fit from their widths: 30px each, with the gap */
+.pictures {
+  height: 28px;
+  margin-top: 2px;
+
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  overflow: hidden;
+}
+
+.pictureButton {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  width: 29px;
+  height: 26px;
+  padding: 0;
+  box-sizing: border-box;
+
+  display: grid;
+  place-items: center;
+
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: none;
+  cursor: pointer;
+}
+
+.pictureButton:hover, .pictureButton:focus-visible {
+  border-color: #8a7a60;
+  background-color: rgba(255, 255, 255, 0.1);
+}
+
+.pictureButton:focus-visible {
+  outline-offset: -2px;
+}
+
+.more {
+  flex: none;
+  margin-left: 4px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.showAll {
+  width: 100%;
+  margin-top: 5px;
+  padding: 6px;
+
+  border: 1px solid #1d1813;
+  border-radius: 4px;
+  background-color: #3b3229;
+  color: var(--text-bright);
+  font-family: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.showAll:hover, .showAll:focus-visible {
+  background-color: #4a3f33;
+}

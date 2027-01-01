@@ -1,0 +1,12 @@
+.choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Under the choice, beside its heading */
+.explanation {
+  grid-column: 2;
+  color: var(--text-muted);
+}

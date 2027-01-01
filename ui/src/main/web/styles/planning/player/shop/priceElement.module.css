@@ -1,0 +1,10 @@
+.price, .priceAmount {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.priceAmount {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}

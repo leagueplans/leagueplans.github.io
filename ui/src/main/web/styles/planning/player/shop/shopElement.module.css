@@ -1,0 +1,123 @@
+.header {
+  flex: none;
+  margin-top: 2px;
+
+  display: flex;
+  gap: 10px;
+}
+
+.summaryColumn {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 62%;
+}
+
+.summaryColumn:last-child {
+  max-width: none;
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.wikiLink {
+  flex: none;
+  padding: 1px 7px 1px 3px;
+
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+
+  border: 1px solid #1d1813;
+  border-radius: 4px;
+  background-color: #3b3229;
+  color: var(--text-soft);
+  font-size: 0.75rem;
+  text-decoration: none;
+}
+
+.wikiLink img {
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+}
+
+.wikiLink:hover, .wikiLink:focus-visible {
+  background-color: #4a3f33;
+  color: var(--text-bright);
+}
+
+.facts {
+  margin: 6px 0 4px;
+
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: baseline;
+  gap: 4px 10px;
+
+  font-size: 0.75rem;
+
+  --select-height: 24px;
+  --select-font-size: 0.75rem;
+  --select-background: #2f2820;
+  --select-border: #1d1813;
+  --select-text: var(--text-bright);
+}
+
+.facts dt {
+  color: var(--text-muted);
+}
+
+.locations {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* As wide in every shop */
+.locationMenu {
+  flex: 0 1 11rem;
+  width: 11rem;
+  min-width: 7rem;
+}
+
+.locationCount {
+  flex: none;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+/* Fills the space beside the facts, and is as tall as them. The step details' small map sets its
+ * own size, which these outweigh. */
+.header > .map {
+  flex: 1 1 180px;
+  min-width: 110px;
+  height: auto;
+  min-height: 105px;
+  max-height: 150px;
+  margin: 0;
+  border-color: #1d1813;
+}
+
+.groupHeading {
+  margin: 8px 0 4px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.omitted {
+  margin-top: 8px;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.omitted a {
+  color: var(--text-bright);
+}
+
+/* For prices of several items */
+.wideTiles {
+  --tile-width: 13rem;
+}

@@ -12,11 +12,12 @@ import com.raquo.airstream.state.Var
 import com.raquo.laminar.api.{L, eventPropToProcessor, seqToModifier, textToTextNode}
 import org.scalajs.dom.{ResizeObserverBoxOption, ResizeObserverOptions}
 
+import scala.scalajs.js
+import scala.scalajs.js.annotation.JSImport
+
 /** Lists of shops, each a row with its name, its location, and pictures of as many of its items as
   * fit. Clicking a row opens the shop. */
 object ShopRow {
-  import ShopStyles.Styles
-
   private val pageSize = 30
   /** The most pictures in a row, however wide it is */
   private val mostPictures = 24
@@ -38,7 +39,7 @@ object ShopRow {
   ): L.Div = {
     val width = Var(0.0)
     L.div(
-      L.cls(Styles.rows),
+      L.cls(ShopStyles.rows),
       L.withResizeObserver(new ResizeObserverOptions { box = ResizeObserverBoxOption.`content-box` })(entry =>
         width.set(entry.contentRect.width)
       ),
@@ -82,16 +83,16 @@ object ShopRow {
     // Sorting keeps the shop's order for the rest
     val items = ctx.catalogue.itemsOf(page).sortBy(!first(_)).map(ctx.item)
     L.div(
-      L.cls(Styles.row),
+      L.cls(ShopStyles.row),
       // Its clickable area is the whole row, under the pictures
       L.button(
-        L.cls(Styles.rowName),
+        L.cls(ShopStyles.rowName),
         L.tpe("button"),
         page.name,
         L.onClick --> (_ => ctx.navigation.open(View.OfShop(page.id)))
       ),
       L.div(
-        L.cls(Styles.detail),
+        L.cls(ShopStyles.detail),
         note(page).map(note => s"$note · ").getOrElse(""),
         locations(page, ctx, query)
       ),
@@ -155,4 +156,13 @@ object ShopRow {
   /** The kind of shop that a search matched */
   def matchedKind(query: String)(page: ShopPage): Option[String] =
     page.kinds.find(ShopSearch.matching(_, query).nonEmpty)
+
+  @js.native @JSImport("/styles/planning/player/shop/shopRow.module.css", JSImport.Default)
+  private object Styles extends js.Object {
+    val showAll: String = js.native
+    val pictures: String = js.native
+    val more: String = js.native
+    val pictureButton: String = js.native
+    val hoverable: String = js.native
+  }
 }

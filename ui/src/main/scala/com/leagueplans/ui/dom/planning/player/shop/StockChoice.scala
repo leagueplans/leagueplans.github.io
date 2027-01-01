@@ -8,11 +8,12 @@ import com.raquo.airstream.core.{Observer, Signal}
 import com.raquo.airstream.state.Var
 import com.raquo.laminar.api.{L, StringSeqValueMapper, eventPropToProcessor, seqToModifier, textToTextNode}
 
+import scala.scalajs.js
+import scala.scalajs.js.annotation.JSImport
+
 /** Chooses which of a shop's stock tables to show, as rows of the shop's facts. The app can't tell
   * which one the player has, so they always choose. */
 object StockChoice {
-  import ShopStyles.Styles
-
   /** One that depends on two things: which goods to see, and the player's progress */
   final case class Tier(goods: String, progress: String, table: Shop.ID)
 
@@ -54,7 +55,7 @@ object StockChoice {
     val goodsRow = L.div(
       L.cls(Styles.choice),
       L.span(
-        L.cls(Styles.segments),
+        L.cls(ShopStyles.segments),
         L.role("group"),
         L.aria.label("Stock"),
         goods.map(option =>
@@ -81,7 +82,7 @@ object StockChoice {
 
   private def buttons(options: List[(Shop.ID, String)], chosen: Signal[Option[Shop.ID]], choose: Shop.ID => Unit, name: String): L.Span =
     L.span(
-      L.cls(Styles.segments),
+      L.cls(ShopStyles.segments),
       L.role("group"),
       L.aria.label(name),
       options.map((id, label) =>
@@ -90,7 +91,7 @@ object StockChoice {
     )
 
   private def segment(label: String, pressed: Signal[Boolean]): L.Button =
-    L.button(L.cls(Card.Styles.segment, Styles.segment), L.tpe("button"), label, L.aria.pressed <-- pressed.map(_.toString))
+    L.button(L.cls(Card.Styles.segment, ShopStyles.segment), L.tpe("button"), label, L.aria.pressed <-- pressed.map(_.toString))
 
   private def menu(options: List[(Shop.ID, String)], chosen: Signal[Option[Shop.ID]], choose: Shop.ID => Unit, name: String): L.Div = {
     val all = options.map((id, label) => Select.Opt(Option(id), label))
@@ -128,4 +129,10 @@ object StockChoice {
 
   private def goodsOf(food: String): String =
     if (food == null) "Equipment" else "Food"
+
+  @js.native @JSImport("/styles/planning/player/shop/stockChoice.module.css", JSImport.Default)
+  private object Styles extends js.Object {
+    val explanation: String = js.native
+    val choice: String = js.native
+  }
 }

@@ -9,20 +9,21 @@ import com.leagueplans.uicommon.dom.form.Select
 import com.raquo.airstream.core.{Observer, Signal}
 import com.raquo.laminar.api.{L, seqToModifier, textToTextNode}
 
+import scala.scalajs.js
+import scala.scalajs.js.annotation.JSImport
+
 /** A shop: where it is, how its prices and stock work, and what it sells */
 object ShopElement {
-  import ShopStyles.Styles
-
   def apply(page: ShopPage, ctx: ShopContext): L.Div = {
     val stock = ctx.navigation.stockOf(page)
     L.div(
-      L.cls(Styles.page),
+      L.cls(ShopStyles.page),
       header(page, stock, ctx),
       L.div(
-        L.cls(Styles.scroller),
+        L.cls(ShopStyles.scroller),
         L.children <-- stock.map {
           case Some(table) => contents(table, page, ctx)
-          case None => List(L.p(L.cls(Styles.empty), "Choose your progress to see what's in stock."))
+          case None => List(L.p(L.cls(ShopStyles.empty), "Choose your progress to see what's in stock."))
         }
       )
     )
@@ -106,7 +107,7 @@ object ShopElement {
     val heading = limited.headOption.flatMap(_.modes.headOption).fold("")(mode => s"Only in ${mode.wikiLabel}")
     group(Option.when(limited.nonEmpty)(heading), limited, ctx) ++
       group(Option.when(limited.nonEmpty)("Usual stock"), usual, ctx) ++
-      Option.when(limited.isEmpty && usual.isEmpty)(L.p(L.cls(Styles.empty), "This shop sells nothing in this game mode.")) ++
+      Option.when(limited.isEmpty && usual.isEmpty)(L.p(L.cls(ShopStyles.empty), "This shop sells nothing in this game mode.")) ++
       Option.when(table.omittedTrades > 0)(
         L.p(
           L.cls(Styles.omitted),
@@ -121,8 +122,24 @@ object ShopElement {
     else
       heading.map(L.h5(L.cls(Styles.groupHeading), _)).toList :+
         L.div(
-          L.cls(Styles.tiles),
+          L.cls(ShopStyles.tiles),
           L.cls(Styles.wideTiles) := lines.exists(StockTile.firstTotal(_).sizeIs > 1),
           lines.map(StockTile(_, ctx)).toList
         )
+
+  @js.native @JSImport("/styles/planning/player/shop/shopElement.module.css", JSImport.Default)
+  private object Styles extends js.Object {
+    val header: String = js.native
+    val summaryColumn: String = js.native
+    val title: String = js.native
+    val facts: String = js.native
+    val map: String = js.native
+    val locations: String = js.native
+    val locationMenu: String = js.native
+    val locationCount: String = js.native
+    val wikiLink: String = js.native
+    val omitted: String = js.native
+    val groupHeading: String = js.native
+    val wideTiles: String = js.native
+  }
 }

@@ -13,10 +13,11 @@ import com.leagueplans.uicommon.utils.scala.IntOps.withCommas
 import com.raquo.airstream.core.Signal
 import com.raquo.laminar.api.{L, StringSeqValueMapper, eventPropToProcessor, nodeOptionToModifier, seqToModifier, textToTextNode}
 
+import scala.scalajs.js
+import scala.scalajs.js.annotation.JSImport
+
 /** Where to buy an item: the shops that sell it, and what each charges for the amount that's wanted */
 object ItemSellers {
-  import ShopStyles.Styles
-
   /** @param table which of the shop's stock tables the offer is from
     * @param note which stock it is, for a shop with several */
   final case class Offer(seller: Seller, table: Shop, note: Option[String], quote: ShopPricing.Quote)
@@ -34,13 +35,13 @@ object ItemSellers {
     val sorted = Signal.combine(offers, visit.cheapestFirst.signal).map(sort)
 
     L.div(
-      L.cls(Styles.page),
+      L.cls(ShopStyles.page),
       L.div(
         L.cls(Styles.itemHeader),
         ItemPicture.full(item),
         L.div(
           L.h4(item.fullName),
-          L.span(L.cls(Styles.detail), L.text <-- player.map(held(itemID, _)).distinct.map(have))
+          L.span(L.cls(ShopStyles.detail), L.text <-- player.map(held(itemID, _)).distinct.map(have))
         ),
         L.label(
           L.cls(Styles.amount),
@@ -56,14 +57,14 @@ object ItemSellers {
         )
       ),
       L.div(
-        L.cls(Styles.listHeader),
+        L.cls(ShopStyles.listHeader),
         L.h5(s"Sold by ${ShopText.count(ctx.catalogue.shopsSelling(itemID), "shop")}"),
         L.child.maybe <-- offers.map(_.map(_.quote.times).distinct.sizeIs > 1).distinct.map(Option.when(_)(order(visit, ctx)))
       ),
       L.div(
-        L.cls(Styles.scroller),
+        L.cls(ShopStyles.scroller),
         L.div(
-          L.cls(Styles.rows),
+          L.cls(ShopStyles.rows),
           L.children <-- Signal.combine(sorted, visit.showAll.signal).map((offers, all) =>
             (if (all) offers else offers.take(shown)).map(row(_, ctx))
           )
@@ -112,12 +113,12 @@ object ItemSellers {
 
   private def order(visit: Visit, ctx: ShopContext): L.Span =
     L.span(
-      L.cls(Styles.segments),
+      L.cls(ShopStyles.segments),
       L.role("group"),
       L.aria.label("Order"),
       List(true -> "Cheapest", false -> ShopText.fewestTimes(ctx.refresh)).map((cheapest, label) =>
         L.button(
-          L.cls(Card.Styles.segment, Styles.segment),
+          L.cls(Card.Styles.segment, ShopStyles.segment),
           L.tpe("button"),
           label,
           L.aria.pressed <-- visit.cheapestFirst.signal.map(_ == cheapest).map(_.toString),
@@ -129,10 +130,10 @@ object ItemSellers {
   private def row(offer: Offer, ctx: ShopContext): L.Div = {
     val page = offer.seller.page
     L.div(
-      L.cls(Styles.row, Styles.offer),
+      L.cls(ShopStyles.row, Styles.offer),
       L.div(
         L.button(
-          L.cls(Styles.rowName),
+          L.cls(ShopStyles.rowName),
           L.tpe("button"),
           page.name,
           L.onClick --> { _ =>
@@ -140,13 +141,13 @@ object ItemSellers {
             ctx.navigation.open(View.OfShop(page.id))
           }
         ),
-        L.div(L.cls(Styles.detail), ShopRow.locations(page, ctx), s" · ${ShopText.stock(offer.seller.line).toLowerCase}"),
+        L.div(L.cls(ShopStyles.detail), ShopRow.locations(page, ctx), s" · ${ShopText.stock(offer.seller.line).toLowerCase}"),
         offer.note.map(note => L.div(L.cls(Styles.offerNote), note))
       ),
       L.div(
         L.cls(Styles.total),
         PriceElement(offer.quote.total, ctx.cache),
-        L.div(L.cls(Styles.detail), ShopText.times(offer.quote.times, ctx.refresh))
+        L.div(L.cls(ShopStyles.detail), ShopText.times(offer.quote.times, ctx.refresh))
       )
     )
   }
@@ -158,4 +159,14 @@ object ItemSellers {
 
   private def have(n: Int): String =
     if (n <= 0) "You have none" else s"You have ${n.withCommas}"
+
+  @js.native @JSImport("/styles/planning/player/shop/itemSellers.module.css", JSImport.Default)
+  private object Styles extends js.Object {
+    val itemHeader: String = js.native
+    val amount: String = js.native
+    val number: String = js.native
+    val offer: String = js.native
+    val offerNote: String = js.native
+    val total: String = js.native
+  }
 }

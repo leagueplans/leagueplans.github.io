@@ -7,16 +7,17 @@ import com.leagueplans.uicommon.utils.scala.IntOps.withCommas
 import com.raquo.airstream.core.Signal
 import com.raquo.laminar.api.{L, eventPropToProcessor, nodeOptionToModifier, seqToModifier, textToTextNode}
 
+import scala.scalajs.js
+import scala.scalajs.js.annotation.JSImport
+
 /** The front page, for browsing shops, and the results of a search, which take its place */
 object ShopHome {
-  import ShopStyles.Styles
-
   private val itemsShown = 30
 
   /** @param used the shops that the plan buys from */
   def apply(visit: Visit, used: Signal[List[Shop.ID]], ctx: ShopContext): L.Div =
     L.div(
-      L.cls(Styles.page),
+      L.cls(ShopStyles.page),
       L.child <-- ctx.navigation.query.map(_.trim).distinct.map(query =>
         if (query.isEmpty) browse(visit, used, ctx) else results(query, visit, ctx)
       )
@@ -31,7 +32,7 @@ object ShopHome {
     }.distinct
 
     L.div(
-      L.cls(Styles.page),
+      L.cls(ShopStyles.page),
       ShopTabs(
         ctx.navigation.homeTab.writer.contramap[HomeTab](Some(_)),
         tab,
@@ -42,7 +43,7 @@ object ShopHome {
         )
       ),
       L.div(
-        L.cls(Styles.scroller),
+        L.cls(ShopStyles.scroller),
         L.child <-- tab.flatMapSwitch {
           case HomeTab.InPlan => inPlan.map(ShopRow.list(_, ctx, visit.showAll))
           case HomeTab.Kind => Signal.fromValue(kinds(ctx))
@@ -78,18 +79,18 @@ object ShopHome {
     ctx: ShopContext
   ): L.Div =
     L.div(
-      L.cls(Styles.tiles),
+      L.cls(ShopStyles.tiles),
       names.groupMapReduce(identity)(_ => 1)(_ + _).toList
         .sortBy((name, count) => (name == last, -count, name))
         .map((name, count) =>
           L.button(
-            L.cls(Styles.tile),
+            L.cls(ShopStyles.tile),
             L.tpe("button"),
             pictureOf(name).map(ItemPicture.small),
             L.div(
-              L.cls(Styles.tileText),
-              L.span(L.cls(Styles.wrappingName), name),
-              L.span(L.cls(Styles.detail), ShopText.count(count, "shop"))
+              L.cls(ShopStyles.tileText),
+              L.span(L.cls(ShopStyles.wrappingName), name),
+              L.span(L.cls(ShopStyles.detail), ShopText.count(count, "shop"))
             ),
             L.onClick --> (_ => ctx.navigation.open(toView(name)))
           )
@@ -102,10 +103,10 @@ object ShopHome {
     def countOf(tab: ShopSearch.Tab): Signal[Option[Int]] = Signal.fromValue(Some(found.count(tab)))
 
     if (found.isEmpty)
-      L.div(L.p(L.cls(Styles.empty), s"No shop or item matches “$query”."))
+      L.div(L.p(L.cls(ShopStyles.empty), s"No shop or item matches “$query”."))
     else
       L.div(
-        L.cls(Styles.page),
+        L.cls(ShopStyles.page),
         ShopTabs(
           ctx.navigation.resultTab.writer.contramap[ShopSearch.Tab](Some(_)),
           tab,
@@ -114,14 +115,14 @@ object ShopHome {
             .map(tab => ShopTabs.Tab(tab, tab.toString, countOf(tab)))
         ),
         L.child <-- tab.map {
-          case ShopSearch.Tab.Items => L.div(L.cls(Styles.scroller), itemTiles(found.items, visit, ctx))
+          case ShopSearch.Tab.Items => L.div(L.cls(ShopStyles.scroller), itemTiles(found.items, visit, ctx))
           case tab =>
             val shops = found.shops(tab)
             L.div(
-              L.cls(Styles.page),
+              L.cls(ShopStyles.page),
               L.p(L.cls(Styles.summary), s"${ShopText.count(shops.size, "shop")} ${reason(tab)}"),
               L.div(
-                L.cls(Styles.scroller),
+                L.cls(ShopStyles.scroller),
                 ShopRow.list(
                   shops.toList,
                   ctx,
@@ -147,17 +148,17 @@ object ShopHome {
   private def itemTiles(items: Vector[Item], visit: Visit, ctx: ShopContext): L.Div =
     L.div(
       L.div(
-        L.cls(Styles.tiles),
+        L.cls(ShopStyles.tiles),
         L.children <-- visit.showAll.signal.map(all =>
           (if (all) items else items.take(itemsShown)).toList.map(item =>
             L.button(
-              L.cls(Styles.tile),
+              L.cls(ShopStyles.tile),
               L.tpe("button"),
               ItemPicture.full(item),
               L.div(
-                L.cls(Styles.tileText),
-                L.span(L.cls(Styles.tileName), item.fullName),
-                L.span(L.cls(Styles.detail), sellers(item, ctx))
+                L.cls(ShopStyles.tileText),
+                L.span(L.cls(ShopStyles.tileName), item.fullName),
+                L.span(L.cls(ShopStyles.detail), sellers(item, ctx))
               ),
               L.title(item.fullName),
               L.onClick --> (_ => ctx.navigation.open(viewOf(item, ctx)))
@@ -204,4 +205,9 @@ object ShopHome {
     "Woodcutting" -> Item.ID(8386), // Rune axe
     "Building" -> Item.ID(8733) // Saw
   )
+
+  @js.native @JSImport("/styles/planning/player/shop/shopHome.module.css", JSImport.Default)
+  private object Styles extends js.Object {
+    val summary: String = js.native
+  }
 }
