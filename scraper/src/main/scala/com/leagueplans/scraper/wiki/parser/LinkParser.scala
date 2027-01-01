@@ -9,7 +9,7 @@ final class LinkParser(val input: ParserInput) extends Parser with ControlCharac
       pageName ~ optional(linkSeparator ~ text) ~ linkEnd ~> (
         (pageName: String, text: Option[String]) =>
           // Blank text, such as a category link's blank sort key, is the same as none
-          Term.Link(PageDescriptor.Name.from(pageName), text.map(_.trim).filter(_.nonEmpty).getOrElse(pageName.trim))
+          Term.Link(PageDescriptor.Name.from(pageName), text.filterNot(_.isBlank).getOrElse(pageName.trim))
       )
     )
 

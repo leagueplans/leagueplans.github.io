@@ -3,7 +3,6 @@ package com.leagueplans.scraper.wiki.decoder
 import com.leagueplans.scraper.wiki.parser.Term
 import com.leagueplans.scraper.wiki.parser.Term.*
 
-import scala.annotation.tailrec
 import scala.reflect.TypeTest
 
 object TermOps {
@@ -41,100 +40,19 @@ object TermOps {
     def asBoolean: DecoderResult[Boolean] =
       as[Unstructured].flatMap(_.asBoolean)
 
-    /** Transforms terms, and ensures that any consecutive blobs after
-      * filtering are then combined into a single blob */
+    /** Transforms the structured terms, leaving out those that become nothing, then joins each run
+      * of text into a single term */
     def collapse(transform: Structured => Option[Term]): List[Term] =
-      collapseHelper(
-        transform,
-        focus = None,
-        remaining = self,
-        acc = List.empty
-      )
-
-    @tailrec
-    private def collapseHelper(
-      transform: Structured => Option[Term],
-      focus: Option[Unstructured],
-      remaining: List[Term],
-      acc: List[Term],
-    ): List[Term] =
-      remaining match {
-        case Nil =>
-          acc ++ focus
-
-        case (blob: Unstructured) :: tail =>
-          val simplifiedBlob = focus match {
-            case Some(blob0) => Unstructured(concat(blob0.raw, blob.raw))
-            case None => blob
-          }
-
-          collapseHelper(
-            transform,
-            focus = Some(simplifiedBlob),
-            remaining = tail,
-            acc = acc
-          )
-
-        case (term: Structured) :: tail =>
-          transform(term) match {
-            case Some(blob: Unstructured) =>
-              collapseHelper(
-                transform,
-                focus = focus,
-                remaining = blob +: tail,
-                acc = acc
-              )
-
-            case Some(newTerm: Structured) =>
-              collapseHelper(
-                transform,
-                focus = None,
-                remaining = tail,
-                acc = acc ++ focus :+ newTerm
-              )
-
-            case None =>
-              collapseHelper(
-                transform,
-                focus = focus,
-                remaining = tail,
-                acc = acc
-              )
-          }
-      }
-
-    private def concat(blob1: String, blob2: String): String = {
-      val blob1Ends =
-        blob1.lastOption.forall(directAppendCharacters.contains)
-
-      lazy val blob2Begins =
-        blob2.toList match {
-          case 's' :: Nil => true
-          case 's' :: c :: _ => directConcatCharacters.contains(c)
-          case c :: _ => directConcatCharacters.contains(c)
-          case _ => false
+      Term
+        .joinText(self.map {
+          case blob: Unstructured => Some(blob)
+          case term: Structured => transform(term)
+        })
+        .map {
+          case Unstructured(raw) => Unstructured(raw.replaceAll(s"\\s*$bullet\\s*", bullet))
+          case term => term
         }
-
-      if (blob1Ends || blob2Begins)
-        s"$blob1$blob2"
-      else
-        s"$blob1 $blob2"
-    }
   }
-
-  // When concatenating two unstructured terms, we need to decide whether
-  // to include a space between the terms or not. We won't include a space
-  // when concatenating blobs if the first blob end with one of these
-  // characters.
-  private val directAppendCharacters =
-    Set('"', '\'', '(', '£', '$')
-
-  // When concatenating two unstructured terms, we need to decide whether
-  // to include a space between the terms or not. We won't include a space
-  // when concatenating blobs if the second blob begins with one of these
-  // characters.
-  private val directConcatCharacters =
-    Set(' ', ',', '.', ')', ':', ';', '?', '\'', '"', '!', '%')
 
   extension (self: Unstructured) {
     def asBoolean: DecoderResult[Boolean] =
@@ -152,7 +70,7 @@ object TermOps {
           if (ignoredTemplates.contains(template.name.toLowerCase))
             None
           else if (template.name == "*")
-            Some(Unstructured("\n-"))
+            Some(Unstructured(bullet))
           else
             Some(template)
         case header: Header =>
@@ -164,6 +82,9 @@ object TermOps {
       }
   }
 
+  // What the wiki's {{*}} template becomes. It can have whitespace on either side on the page.
+  private val bullet = "\n- "
+
   private val ignoredTemplates: Set[String] =
-    Set("sic", "^", "scp", "bug")
+    Set("sic", "scp", "bug")
 }
