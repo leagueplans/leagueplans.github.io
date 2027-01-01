@@ -14,14 +14,11 @@ final class LinkParser(val input: ParserInput) extends Parser with ControlCharac
     )
 
   private def pageName: Rule1[String] =
-    rule(capture(oneOrMore(nonPageNameEndChar)))
+    rule(capture(oneOrMore(nonPageNameEndChar)) ~ skipped)
 
   private def nonPageNameEndChar: Rule0 =
-    rule(!(linkSeparator | linkEnd) ~ ANY)
+    rule(!(commentStart | linkSeparator | linkEnd) ~ ANY)
 
   private def text: Rule1[String] =
-    rule(capture(zeroOrMore(nonLinkEndChar)))
-
-  private def nonLinkEndChar: Rule0 =
-    rule(!linkEnd ~ ANY)
+    rule(textUntil(() => linkEnd))
 }

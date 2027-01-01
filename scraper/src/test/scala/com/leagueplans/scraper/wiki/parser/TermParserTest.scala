@@ -74,6 +74,56 @@ final class TermParserTest extends AnyFreeSpec with Matchers with EitherValues {
       }
     }
 
+    "comments" - {
+      "are removed from text, which stays as one term with its whitespace" in {
+        parse("one <!-- x -->two<!-- x -->three") shouldBe List(text("one twothree"))
+        parse("one <!-- x --> two") shouldBe List(text("one two"))
+      }
+
+      "can hold anything, over several lines" in {
+        parse("a<!-- {{b|c}} [[d\n== e == }} ]] | <!-- -->f") shouldBe List(text("af"))
+      }
+
+      "are removed from a parameter's value" in {
+        parseParams("{{Infobox Item\n|id = 12196 <!--Most likely this rather than 12192-->\n|value = 1\n}}") shouldBe
+          Map("id" -> List(text("12196")), "value" -> List(text("1")))
+      }
+
+      "leave a parameter that holds nothing else undefined" in {
+        parseParams("{{Infobox Item|bankable = <!-- if not no, remove this -->|value = 1}}") shouldBe
+          Map("value" -> List(text("1")))
+      }
+
+      "are ignored around the names of templates and parameters" in {
+        List(
+          "{{<!-- x -->Infobox Item|id1 = 5}}",
+          "{{Infobox Item<!-- x -->\n|id1 = 5}}",
+          "{{Infobox Item|<!-- x --> id1 = 5}}",
+          "{{Infobox Item|id1 <!-- x --> = 5}}",
+          "{{Infobox Item|id1 = <!-- x --> <!-- y --> 5}}"
+        ).foreach(raw =>
+          withClue(raw) {
+            parse(raw) should matchPattern { case List(t: Term.Template) if t.name == "Infobox Item" => }
+            parseParams(raw) shouldBe Map("id" -> List(text("5")))
+          }
+        )
+      }
+
+      "fail the page if they're inside a name, rather than lose what it names" in {
+        TermParser.parse("{{Infobox <!-- x -->Item|id = 5}}").isLeft shouldBe true
+      }
+
+      "are removed from links and headers" in {
+        parse("[[a<!-- x -->|b<!-- ]] -->c]]") shouldBe List(Term.Link(PageDescriptor.Name.from("a"), "bc"))
+        parse("[[a<!-- x -->]]") shouldBe List(link("a"))
+        parse("==<!-- x -->Easy<!-- == -->==") shouldBe List(Term.Header("Easy", 2))
+      }
+
+      "run to the end of the page if they're never closed" in {
+        parse("a<!-- b {{c}}") shouldBe List(text("a"))
+      }
+    }
+
     "keeps templates whose names only start like the void template's" in {
       parse("{{Voidwaker|a}}") should matchPattern { case List(t: Term.Template) if t.name == "Voidwaker" => }
     }
