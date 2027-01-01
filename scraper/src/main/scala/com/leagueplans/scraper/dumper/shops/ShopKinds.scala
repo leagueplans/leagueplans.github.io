@@ -46,6 +46,7 @@ private[shops] object ShopKinds {
   private val archery = "Archery"
   private val armour = "Armour"
   private val magic = "Magic"
+  private val clothes = "Clothes, silk, and fur"
 
   private val byIcon: Map[String, String] =
     List(
@@ -59,7 +60,7 @@ private[shops] object ShopKinds {
       magic -> List("Magic shop", "Staff shop"),
       armour ->
         List("Platebody shop", "Shield shop", "Helmet shop", "Platelegs shop", "Chainbody shop", "Plateskirt shop"),
-      "Clothes, silk, and fur" -> List("Clothes shop", "Fur trader", "Silk trader", "Dye trader"),
+      clothes -> List("Clothes shop", "Fur trader", "Silk trader", "Dye trader"),
       "Mining" -> List("Mining shop"),
       "Farming" -> List("Farming shop", "Garden supplier"),
       "Crafting" -> List("Crafting shop", "Gem shop", "Silver shop", "Jewellery shop"),
@@ -95,35 +96,15 @@ private[shops] object ShopKinds {
       "rope trader"
     )
 
-  /** Shops whose icon is missing or misleads */
+  /** Shops that can't be told from their icon or stock, or whose icon misleads */
   private val byPage: Map[String, String] =
     List(
       magic -> List(
         "Baba Yaga's Magic Shop.",
         "Battle Runes",
-        "Lundail's Arena-side Rune Shop.",
-        "Mage Arena Staffs.",
-        "Magic Guild Store (Mystic Robes)"
+        "Lundail's Arena-side Rune Shop."
       ),
-      archery -> List(
-        "Aaron's Archery Appendages.",
-        "Authentic Throwing Weapons.",
-        "Dargaud's Bow and Arrows.",
-        "Ava's Odds and Ends",
-        "Leon's Prototype Crossbow.",
-        "Hirko",
-        "Ak-Haranu's Exotic Shop."
-      ),
-      armour -> List(
-        "White Knight Armoury",
-        "Initiate Temple Knight Armoury",
-        "Proselyte Temple Knight Armoury",
-        "Scavvo's Rune Store.",
-        "Oziach (shop)",
-        "Valaine's Shop of Champions.",
-        "Reldak's Leather Armour"
-      ),
-      melee -> List("Weapons galore", "Tamayu's Spear Stall", "Happy Heroes' H'emporium.", "Smith"),
+      archery -> List("Ava's Odds and Ends", "Hirko"),
       "Mining" -> List("Ore store", "Ore seller."),
       "Fishing" -> List("Tiadeche's Karambwan Stall"),
       "Food and cooking" -> List(
@@ -141,11 +122,11 @@ private[shops] object ShopKinds {
         "Neitiznot supplies.",
         "Legends Guild General Store."
       ),
-      "Farming" -> List("Chet", "Gardener Gunnhild"),
+      "Farming" -> List("Gardener Gunnhild"),
       "Crafting" -> List("Miltog's Lamps", "Darkmeyer Lantern Shop"),
       "Building" -> List("Seb's Shipyard Supplies"),
-      "Clothes, silk, and fur" -> List("Trader Sven's Black-market Goods.", "Silk trader", "Contraband yak produce."),
-      "Rewards" -> List("Alry the Angler's Angling Accessories", "Mixology Rewards")
+      clothes -> List("Trader Sven's Black-market Goods.", "Silk trader", "Contraband yak produce."),
+      "Rewards" -> List("Mixology Rewards")
     ).flatMap((kind, pages) => pages.map(_ -> kind)).toMap
 
   /** Shops to find under another kind as well as their usual one. Woodcutting has no icon of its own. */
@@ -162,6 +143,13 @@ private[shops] object ShopKinds {
       )
     ).flatMap((kind, pages) => pages.map(_ -> kind)).toMap
 
+  /** Shops that sell mostly weapons or armour, but not for fighting with */
+  private val notForCombat =
+    Set("Diango", "Flower Girl", "Lost Property shop", "Malignius Mortifer")
+
+  /** Shops where what's worn is clothing rather than armour */
+  private val sellsClothes = Set("Ali's Discount Wares.")
+
   /** @param isGardener whether the wiki lists the page as one of the gardeners who look after crops */
   def of(page: String, details: Option[ShopPage], isGardener: Boolean, stock: Stock): List[String] = {
     val extra = alsoUnder.get(page.stripSuffix("."))
@@ -172,8 +160,13 @@ private[shops] object ShopKinds {
         .orElse(capes(stock))
         .orElse(Option.when(!stock.takesCoins && stock.takesAnything && extra.isEmpty)("Rewards"))
 
-    val equipment = if (main.exists(combat.contains)) combat.filter(stock.equipment.flatMap(sortsOf).contains) else List.empty
-    (extra.toList ++ main ++ equipment).distinct
+    val known = extra.toList ++ main
+    if (main.exists(combat.contains))
+      (known ++ sortsOf(stock)).distinct
+    else if (known.isEmpty && isMostlyEquipment(stock) && !notForCombat.contains(page))
+      sortsOf(stock).map(sort => if (sort == armour && sellsClothes.contains(page)) clothes else sort)
+    else
+      known.distinct
   }
 
   /** Whether an icon isn't one that this knows what to do with */
@@ -191,6 +184,12 @@ private[shops] object ShopKinds {
     else
       None
   }
+
+  private def isMostlyEquipment(stock: Stock): Boolean =
+    stock.equipment.count(sortsOf(_).nonEmpty) * 2 > stock.displayNames.size
+
+  private def sortsOf(stock: Stock): List[String] =
+    combat.filter(stock.equipment.flatMap(sortsOf).contains)
 
   private def sortsOf(equipment: Equipment): List[String] = {
     val style = equipment.combatStyle.getOrElse("")

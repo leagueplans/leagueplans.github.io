@@ -40,7 +40,7 @@ final class ShopKindsTest extends AnyFreeSpec with Matchers with EitherValues {
     }
 
     "goes by a hand-made list ahead of the icon" in {
-      kinds("White Knight Armoury", icon = Some("Sword shop")) shouldBe List("Armour")
+      kinds("Keepa Kettilon's store", icon = Some("Fishing shop")) shouldBe List("Food and cooking")
     }
 
     "gives none if nothing says" in {
@@ -93,6 +93,22 @@ final class ShopKindsTest extends AnyFreeSpec with Matchers with EitherValues {
       forArmour(worn("legs").copy(rangedBonus = 8, magicBonus = -10)) shouldBe List("Armour", "Archery")
       forArmour(worn("body").copy(rangedBonus = -10, magicBonus = 20)) shouldBe List("Armour", "Magic")
       forArmour(worn("shield")) shouldBe List("Armour")
+    }
+
+    "goes by the equipment in a shop that sells mostly that, if nothing else says" in {
+      def forStock(page: String, others: Int, equipment: Equipment*): List[String] =
+        kinds(
+          page,
+          stock = ordinary.copy(List.fill(equipment.size + others)("Something"), equipment = equipment.toList)
+        )
+
+      forStock("Shop", others = 1, weapon("bow"), worn("body")) shouldBe List("Archery", "Armour")
+      forStock("Shop", others = 2, weapon("bow"), worn("body")) shouldBe List.empty
+      forStock("Shop", others = 0, worn("neck")) shouldBe List.empty
+      forStock("Flower Girl", others = 0, weapon("blunt")) shouldBe List.empty
+      forStock("Forestry Shop", others = 0, worn("body")) shouldBe List("Woodcutting")
+      forStock("Ali's Discount Wares.", others = 0, worn("legs")) shouldBe List("Clothes, silk, and fur")
+      forStock("Ali's Discount Wares.", others = 0, weapon("blunt")) shouldBe List("Melee weapons")
     }
 
     "only looks at equipment in a shop for weapons or armour" in {
