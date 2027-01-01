@@ -10,11 +10,11 @@ import org.scalatest.Assertion
 final class ModeTest extends CodecSpec {
   "Mode" - {
     "has a shop label of its own, apart from the main game, and the Deadman events, which share one" in {
-      val labels = (Mode.League.all :+ GridMaster).map(_.shopModes)
-      labels.foreach(_ should have size 1)
+      val labels = (Mode.League.all :+ GridMaster).map(_.shopMode)
+      labels.foreach(_ shouldBe defined)
       labels.distinct should have size labels.size
-      MainGame.shopModes shouldBe empty
-      Mode.Deadman.all.map(_.shopModes).distinct shouldBe List(Set(ShopMode.Deadman))
+      MainGame.shopMode shouldBe None
+      Mode.Deadman.all.map(_.shopMode).distinct shouldBe List(Some(ShopMode.Deadman))
     }
 
     "has shops that restock on each click from Leagues IV on" in {

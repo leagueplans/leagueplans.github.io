@@ -9,7 +9,7 @@ object LeaguesI extends Mode.League {
   val name: String = "Twisted League"
   val key: String = "leagues-1"
   val shopRefresh: ShopRefresh = ShopRefresh.World
-  val shopModes: Set[ShopMode] = Set(ShopMode.TwistedLeague)
+  val shopMode: Option[ShopMode] = Some(ShopMode.TwistedLeague)
 
   def tierOf(task: LeagueTask): Option[LeagueTaskTier] =
     task.leagues1Props

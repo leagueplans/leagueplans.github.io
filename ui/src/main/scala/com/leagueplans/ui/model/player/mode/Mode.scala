@@ -15,7 +15,7 @@ trait Mode {
   /** What fills a shop's stock again */
   def shopRefresh: ShopRefresh
   /** What the mode is called where a shop's stock is limited to it */
-  def shopModes: Set[ShopMode]
+  def shopMode: Option[ShopMode]
 }
 
 object Mode {
@@ -40,7 +40,7 @@ object Mode {
     * are taken to */
   trait Deadman extends Mode {
     val shopRefresh: ShopRefresh = ShopRefresh.Reopen
-    val shopModes: Set[ShopMode] = Set(ShopMode.Deadman)
+    val shopMode: Option[ShopMode] = Some(ShopMode.Deadman)
   }
 
   object Deadman {

@@ -10,7 +10,7 @@ object GridMaster extends Mode {
   val name: String = "Grid Master"
   val key: String = "grid-master"
   val shopRefresh: ShopRefresh = ShopRefresh.Click
-  val shopModes: Set[ShopMode] = Set(ShopMode.GridMaster)
+  val shopMode: Option[ShopMode] = Some(ShopMode.GridMaster)
 
   val settings: Plan.Settings.Explicit =
     Plan.Settings.Explicit(

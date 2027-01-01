@@ -8,7 +8,7 @@ object LeaguesIII extends Mode.League {
   val name: String = "Leagues III: Shattered Relics"
   val key: String = "leagues-3"
   val shopRefresh: ShopRefresh = ShopRefresh.World
-  val shopModes: Set[ShopMode] = Set(ShopMode.ShatteredRelicsLeague)
+  val shopMode: Option[ShopMode] = Some(ShopMode.ShatteredRelicsLeague)
 
   def tierOf(task: LeagueTask): Option[LeagueTaskTier] =
     task.leagues3Props.map(_.tier)

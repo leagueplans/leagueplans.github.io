@@ -11,7 +11,7 @@ object LeaguesV extends Mode.League {
   val name: String = "Leagues V: Raging Echoes"
   val key: String = "leagues-5"
   val shopRefresh: ShopRefresh = ShopRefresh.Click
-  val shopModes: Set[ShopMode] = Set(ShopMode.RagingEchoesLeague)
+  val shopMode: Option[ShopMode] = Some(ShopMode.RagingEchoesLeague)
 
   def tierOf(task: LeagueTask): Option[LeagueTaskTier] =
     task.leagues5Props.map(_.tier)

@@ -17,7 +17,7 @@ object Plan {
     def maybeLeaguePointScoring: Option[LeaguePointScoring]
     def shopRefresh: ShopRefresh
     /** What the game mode is called where a shop's stock is limited to it */
-    def shopModes: Set[ShopMode]
+    def shopMode: Option[ShopMode]
   }
   
   object Settings {
@@ -34,8 +34,8 @@ object Plan {
       val shopRefresh: ShopRefresh =
         mode.shopRefresh
 
-      val shopModes: Set[ShopMode] =
-        mode.shopModes
+      val shopMode: Option[ShopMode] =
+        mode.shopMode
     }
     
     final case class Explicit(
@@ -45,7 +45,7 @@ object Plan {
     ) extends Settings {
       // These aren't saved, as plans with settings of their own don't have a game mode to follow
       def shopRefresh: ShopRefresh = ShopRefresh.World
-      def shopModes: Set[ShopMode] = Set.empty
+      def shopMode: Option[ShopMode] = None
     }
     
     given Encoder[Settings] = Encoder.derived

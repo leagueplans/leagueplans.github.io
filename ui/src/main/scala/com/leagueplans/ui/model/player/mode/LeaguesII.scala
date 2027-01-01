@@ -11,7 +11,7 @@ object LeaguesII extends Mode.League {
   val name: String = "Leagues II: Trailblazer"
   val key: String = "leagues-2"
   val shopRefresh: ShopRefresh = ShopRefresh.World
-  val shopModes: Set[ShopMode] = Set(ShopMode.TrailblazerLeague)
+  val shopMode: Option[ShopMode] = Some(ShopMode.TrailblazerLeague)
 
   def tierOf(task: LeagueTask): Option[LeagueTaskTier] =
     task.leagues2Props.map(_.tier)

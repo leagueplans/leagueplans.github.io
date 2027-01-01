@@ -12,7 +12,7 @@ object MainGame extends Mode {
   val name: String = "Main game"
   val key: String = "main-game"
   val shopRefresh: ShopRefresh = ShopRefresh.World
-  val shopModes: Set[ShopMode] = Set.empty
+  val shopMode: Option[ShopMode] = None
 
   val initialInventory: Map[(Item.ID, Boolean), Int] =
     Map(
