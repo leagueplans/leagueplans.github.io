@@ -153,7 +153,13 @@ private[shops] object ShopKinds {
     List(
       "Woodcutting" -> List("Perry's Chop-chop Shop", "Bob's Brilliant Axes", "Lunami's Axe Shop", "Forestry Shop"),
       "Mining" -> List("TzHaar-Hur-Lek's Ore and Gem Store", "TzHaar-Hur-Rin's Ore and Gem Store"),
-      "Food and cooking" -> List("Tiadeche's Karambwan Stall")
+      // These mostly sell raw fish
+      "Food and cooking" -> List(
+        "Flosi's Fishmongers",
+        "Port Roberts Fish Stall",
+        "Tiadeche's Karambwan Stall",
+        "Two Feet Charley's Fish Shop"
+      )
     ).flatMap((kind, pages) => pages.map(_ -> kind)).toMap
 
   /** @param isGardener whether the wiki lists the page as one of the gardeners who look after crops */
