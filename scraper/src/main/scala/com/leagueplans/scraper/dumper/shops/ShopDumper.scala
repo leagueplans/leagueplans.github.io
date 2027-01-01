@@ -2,9 +2,9 @@ package com.leagueplans.scraper.dumper.shops
 
 import com.leagueplans.common.model.{AcceptedItems, ShopScrape}
 import com.leagueplans.scraper.dumper.JsonDumper
-import com.leagueplans.scraper.wiki.decoder.shops.{ShopPageDecoder, StorelineRowDecoder}
+import com.leagueplans.scraper.wiki.decoder.shops.{ShopOwnerDecoder, ShopPageDecoder, ShopTradeDecoder, StorelineRowDecoder}
 import com.leagueplans.scraper.wiki.http.{WikiClient, WikiContentType, WikiSelector}
-import com.leagueplans.scraper.wiki.model.{Page, PageDescriptor, ShopPage, StorelineRow}
+import com.leagueplans.scraper.wiki.model.{Page, PageDescriptor, ShopOwner, ShopPage, ShopTrade, StorelineRow}
 import com.leagueplans.scraper.wiki.parser.TermParser
 import com.leagueplans.scraper.wiki.streaming.*
 import io.circe.{Decoder, Json}
@@ -31,7 +31,11 @@ final class ShopDumper(client: WikiClient, accepted: AcceptedItems, dumper: Json
       rows <- fetchRows[StorelineRow]("storeline", StorelineRowDecoder.columns)(using StorelineRowDecoder.given_Decoder_StorelineRow)
       infoboxes <- fetchRows[ItemMatcher.Infobox]("infobox_item", ItemMatcher.Infobox.columns)
       pages = rows.map(_.page).distinct
-      names = rows.flatMap(row => List(row.item, row.currency)).map(_.takeWhile(_ != '#')).filter(_.nonEmpty).distinct
+      recipes <- fetchRows[ShopTrade]("recipe", ShopTradeDecoder.columns)(using ShopTradeDecoder.given_Decoder_ShopTrade)
+      owners <- fetchRows[ShopOwner]("infobox_shop", ShopOwnerDecoder.columns)(using ShopOwnerDecoder.given_Decoder_ShopOwner)
+      trades = ShopTrades.byShop(recipes, pages, owners)
+      traded = trades.values.flatten.flatMap(trade => trade.item :: trade.materials.map(_._1)).toList
+      names = (rows.flatMap(row => List(row.item, row.currency)) ++ traded).map(_.takeWhile(_ != '#')).filter(_.nonEmpty).distinct
       resolved <- client.resolveTitles((pages ++ names).distinct)
       pageIDs = pages.flatMap(page => resolved.get(page).flatMap(_.pageID).map(page -> _)).toMap
       equipment <- fetchRows[ShopKinds.Equipment]("infobox_bonuses", ShopKinds.Equipment.columns)
@@ -41,7 +45,8 @@ final class ShopDumper(client: WikiClient, accepted: AcceptedItems, dumper: Json
         pageIDs,
         shopPages.map((page, details) => page.name.wikiName -> details).toMap,
         gardeners.map((page, _) => page.name.wikiName).toSet,
-        equipment.map(equipment => equipment.item -> equipment).toMap
+        equipment.map(equipment => equipment.item -> equipment).toMap,
+        trades
       )
       scrape = ShopAssembler.assemble(rows, details, ItemMatcher(resolved, infoboxes, accepted))
       _ <- ZIO.logInfo(s"Found ${scrape.shops.size} shops, selling ${scrape.shops.map(_.lines.size).sum} things")
