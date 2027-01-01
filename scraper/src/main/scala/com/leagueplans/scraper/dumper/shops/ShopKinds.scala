@@ -125,8 +125,14 @@ private[shops] object ShopKinds {
       ),
       melee -> List("Weapons galore", "Tamayu's Spear Stall", "Happy Heroes' H'emporium.", "Smith"),
       "Mining" -> List("Ore store", "Ore seller."),
-      "Fishing" -> List("Keepa Kettilon's store", "Tiadeche's Karambwan Stall"),
-      "Food and cooking" -> List("Rok's Chocs Box.", "Culinaromancer's Chest", "Gnome Waiter", "Ali the Kebab seller"),
+      "Fishing" -> List("Tiadeche's Karambwan Stall"),
+      "Food and cooking" -> List(
+        "Rok's Chocs Box.",
+        "Culinaromancer's Chest",
+        "Gnome Waiter",
+        "Ali the Kebab seller",
+        "Keepa Kettilon's store"
+      ),
       "Pubs" -> List("Barmaid", "Raqueel", "Bartender (The Warrens)"),
       "General stores" -> List(
         "Trader Stan's Trading Post",
@@ -146,7 +152,8 @@ private[shops] object ShopKinds {
   private val alsoUnder: Map[String, String] =
     List(
       "Woodcutting" -> List("Perry's Chop-chop Shop", "Bob's Brilliant Axes", "Lunami's Axe Shop", "Forestry Shop"),
-      "Mining" -> List("TzHaar-Hur-Lek's Ore and Gem Store", "TzHaar-Hur-Rin's Ore and Gem Store")
+      "Mining" -> List("TzHaar-Hur-Lek's Ore and Gem Store", "TzHaar-Hur-Rin's Ore and Gem Store"),
+      "Food and cooking" -> List("Tiadeche's Karambwan Stall")
     ).flatMap((kind, pages) => pages.map(_ -> kind)).toMap
 
   /** @param isGardener whether the wiki lists the page as one of the gardeners who look after crops */
