@@ -166,7 +166,7 @@ private final class ShopAssembler(details: ShopAssembler.Details, items: ItemMat
     val places = rows.flatMap(_.places).distinct
 
     places
-      .zip(points(page, places.size))
+      .zip(points(page, places.size, rows.flatMap(_.shopVersions).distinct))
       .flatMap { case ((wikitext, region), point) =>
         PlaceNameDecoder.decode(wikitext).map { name =>
           if (PlaceNameDecoder.hasFormatting(name))
@@ -184,10 +184,11 @@ private final class ShopAssembler(details: ShopAssembler.Details, items: ItemMat
 
   /** Where each of a shop's places is. The wiki lists places and maps separately, so they can only be
     * paired if there are as many of each. */
-  private def points(page: String, places: Int): List[Option[Shop.Point]] = {
-    val allPins = details.pages.get(page).toList.flatMap(_.pins)
-    val pins = if (places == 1) onlyPin(page, allPins).toList else allPins
-    val points = pins.map(_.map).map(pin => Option.when(!pin.mapID.contains(mageArena))(Shop.Point(pin.x, pin.y, pin.plane)))
+  private def points(page: String, places: Int, shopVersions: List[String]): List[Option[Shop.Point]] = {
+    val points =
+      pins(page, places, shopVersions).map(_.map).map(map =>
+        Option.when(!map.mapID.contains(mageArena))(Shop.Point(map.x, map.y, map.plane))
+      )
 
     if (points.flatten.isEmpty)
       note("Shops that aren't on the map", page)
@@ -201,28 +202,30 @@ private final class ShopAssembler(details: ShopAssembler.Details, items: ItemMat
     }
   }
 
-  /** The map of a shop that's in one place. Its page can have several, one for each version of the
-    * shopkeeper's infobox. */
-  private def onlyPin(page: String, pins: List[ShopPage.Pin]): Option[ShopPage.Pin] = {
-    val version = ShopMaps.versions.get(page)
-    val named = pins.filter(pin => version.exists(name => pin.version.exists(_.equalsIgnoreCase(name))))
-    val candidates = if (named.nonEmpty) named else pins
+  /** The maps to use for a shop. A shopkeeper who moves, such as after a quest, has one for each version
+    * of their infobox, and only some of the versions may sell the shop's stock. */
+  private def pins(page: String, places: Int, shopVersions: List[String]): List[ShopPage.Pin] = {
+    val onPage = details.pages.get(page).toList.flatMap(_.pins)
+    val selling = shopVersions.flatMap(version => onPage.filter(_.shopVersion.contains(version)))
+    val candidates = if (selling.nonEmpty) selling else onPage
 
-    version.filter(_ => named.isEmpty).foreach(name =>
-      note("Versions named in ShopMaps that the shopkeeper's page doesn't have", s"$page: $name")
-    )
-    if (candidates.distinctBy(_.map).sizeIs > 1)
-      note(
-        "Shops in one place whose page has several maps, of which the first was used. Add the version to use to ShopMaps.",
-        s"$page: ${candidates.map(_.version.getOrElse("unnamed")).mkString(", ")}"
-      )
-    candidates.headOption
+    if (places != 1)
+      candidates
+    else {
+      val different = candidates.distinctBy(_.map)
+      if (different.sizeIs > 1)
+        note(
+          "Shops in one place whose page has several maps, of which the first was used. The wiki's shopversion can say which version sells the stock.",
+          s"$page: ${different.size} maps"
+        )
+      different.take(1)
+    }
   }
 
   private def toLines(rows: List[StorelineRow]): Vector[ShopLine] = {
     // Something sold in several places can be listed once for each
     val matched =
-      rows.distinctBy(_.copy(places = List.empty)).flatMap { row =>
+      rows.distinctBy(_.copy(places = List.empty, shopVersions = List.empty)).flatMap { row =>
         val found = items.find(row.item)
         if (found.isEmpty)
           note("Things for sale that aren't one of our items, which were left out", s"${row.displayName} (${row.page})")

@@ -25,7 +25,7 @@ object ShopPageDecoder {
 
   private def pin(version: Template.Object): Option[ShopPage.Pin] =
     version.namedParams.get("map").flatMap(MapPinDecoder.decode).map(
-      ShopPage.Pin(_, version.namedParams.get("version").flatMap(MapPinDecoder.plainText))
+      ShopPage.Pin(_, version.namedParams.get("shopversion").flatMap(MapPinDecoder.plainText))
     )
 
   private def icon(value: List[Term]): Option[String] =

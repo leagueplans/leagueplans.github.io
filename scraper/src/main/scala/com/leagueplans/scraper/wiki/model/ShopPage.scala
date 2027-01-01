@@ -1,8 +1,9 @@
 package com.leagueplans.scraper.wiki.model
 
 object ShopPage {
-  /** @param version the name of the infobox's version that the map is for, if it has several */
-  final case class Pin(map: MapPin, version: Option[String])
+  /** @param shopVersion what stock tables call the version of the infobox that the map is for, if the page
+    *                    says. See [[StorelineRow.shopVersions]]. */
+  final case class Pin(map: MapPin, shopVersion: Option[String])
 }
 
 /** What a shop's own page says that isn't in `Bucket:Storeline`

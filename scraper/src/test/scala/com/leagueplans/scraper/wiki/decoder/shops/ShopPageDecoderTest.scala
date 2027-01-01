@@ -10,8 +10,8 @@ final class ShopPageDecoderTest extends AnyFreeSpec with Matchers with EitherVal
   private def decode(wikitext: String): ShopPage =
     ShopPageDecoder.decode(TermParser.parse(wikitext).value)
 
-  private def pin(x: Int, y: Int, mapID: Option[Int] = None, version: Option[String] = None): ShopPage.Pin =
-    ShopPage.Pin(MapPin(x, y, plane = 0, zoom = None, mapID), version)
+  private def pin(x: Int, y: Int, mapID: Option[Int] = None, shopVersion: Option[String] = None): ShopPage.Pin =
+    ShopPage.Pin(MapPin(x, y, plane = 0, zoom = None, mapID), shopVersion)
 
   "ShopPageDecoder" - {
     "reads the icon and the map" in {
@@ -25,15 +25,15 @@ final class ShopPageDecoderTest extends AnyFreeSpec with Matchers with EitherVal
       decode(s"{{Infobox Shop\n|name = Shop\n$maps}}").pins shouldBe (1 to 12).map(n => pin(3000 + n, 3000)).toVector
     }
 
-    "keeps the version that each map is for" in {
+    "keeps what stock tables call the version that each map is for" in {
       decode(
-        "{{Infobox NPC\n|version1 = Captured\n|version2 = Freed\n|map1 = {{Map|x=1111|y=1111}}\n|map2 = {{Map|x=2222|y=2222}}\n}}"
-      ).pins shouldBe Vector(pin(1111, 1111, version = Some("Captured")), pin(2222, 2222, version = Some("Freed")))
+        "{{Infobox NPC\n|shopversion1 = (Captured)\n|shopversion2 = (Freed)\n|map1 = {{Map|x=1111|y=1111}}\n|map2 = {{Map|x=2222|y=2222}}\n}}"
+      ).pins shouldBe Vector(pin(1111, 1111, shopVersion = Some("(Captured)")), pin(2222, 2222, shopVersion = Some("(Freed)")))
     }
 
     "gives a map that the versions share once for each" in {
       decode("{{Infobox NPC\n|version1 = Brown\n|version2 = Black\n|map = {{Map|x=1111|y=1111}}\n}}").pins shouldBe
-        Vector(pin(1111, 1111, version = Some("Brown")), pin(1111, 1111, version = Some("Black")))
+        Vector(pin(1111, 1111), pin(1111, 1111))
     }
 
     "prefers a shop's own infobox to its owner's" in {

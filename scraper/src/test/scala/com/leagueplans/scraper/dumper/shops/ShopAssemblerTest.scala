@@ -70,7 +70,8 @@ final class ShopAssemblerTest extends AnyFreeSpec with Matchers {
       rise = 30,
       Stock.Limited(5),
       restockTicks = Some(100),
-      places = List(("[[Lumbridge]]", "Misthalin"))
+      places = List(("[[Lumbridge]]", "Misthalin")),
+      shopVersions = List.empty
     )
 
   private val rod = knife.copy(item = "Rod", displayName = "Rod", price = Some(13))
@@ -83,8 +84,8 @@ final class ShopAssemblerTest extends AnyFreeSpec with Matchers {
       equipment = Map.empty
     )
 
-  private def pin(x: Int, y: Int, mapID: Option[Int] = None, version: Option[String] = None): ShopPage.Pin =
-    ShopPage.Pin(MapPin(x, y, plane = 0, zoom = None, mapID), version)
+  private def pin(x: Int, y: Int, mapID: Option[Int] = None, shopVersion: Option[String] = None): ShopPage.Pin =
+    ShopPage.Pin(MapPin(x, y, plane = 0, zoom = None, mapID), shopVersion)
 
   private def assemble(rows: StorelineRow*): ShopScrape =
     assembleWith(details, rows*)
@@ -196,7 +197,8 @@ final class ShopAssemblerTest extends AnyFreeSpec with Matchers {
     }
 
     "lists an item once if it's sold in several places" in {
-      val shop = assemble(knife, knife.copy(places = List(("[[Varrock]]", "Misthalin")))).shops.head
+      val inVarrock = knife.copy(places = List(("[[Varrock]]", "Misthalin")), shopVersions = List("(2)"))
+      val shop = assemble(knife.copy(shopVersions = List("(1)")), inVarrock).shops.head
       shop.lines should have size 1
       shop.locations.map(_.name) shouldBe List("Lumbridge", "Varrock")
     }
@@ -258,35 +260,30 @@ final class ShopAssemblerTest extends AnyFreeSpec with Matchers {
         test(twoPlaces, pin(1, 2), pin(3, 4), pin(5, 6))(Some(Shop.Point(1, 2, 0)), None)("General Store: 2 and 3")
 
       "aren't reported if every version of the shopkeeper has the same map" in
-        test(knife, pin(1, 2, version = Some("Brown")), pin(1, 2, version = Some("Black")))(Some(Shop.Point(1, 2, 0)))()
+        test(knife, pin(1, 2), pin(1, 2))(Some(Shop.Point(1, 2, 0)))()
 
-      "are reported if the shopkeeper moves, and nothing says which version to use" in
-        test(knife, pin(1, 2, version = Some("Before")), pin(3, 4, version = Some("After")))(Some(Shop.Point(1, 2, 0)))(
-          "General Store: Before, After"
-        )
+      "are reported if the shopkeeper moves, and the stock doesn't say which version sells it" in
+        test(knife, pin(1, 2, shopVersion = Some("(Before)")), pin(3, 4, shopVersion = Some("(After)")))(
+          Some(Shop.Point(1, 2, 0))
+        )("General Store: 2 maps")
 
-      "for a shopkeeper who moves" - {
-        def testHudson(pins: ShopPage.Pin*)(point: Shop.Point)(findings: String*): Assertion = {
-          val page = "Sergeant Hudson"
-          val scrape = assembleWith(
-            details.copy(pageIDs = Map(page -> 11), pages = Map(page -> ShopPage(Some("General store"), pins.toVector))),
-            knife.copy(page = page)
-          )
-          scrape.shops.flatMap(_.locations).flatMap(_.point) shouldBe Vector(point)
-          scrape.findings.flatMap(_.entries) shouldBe findings.toList
-        }
-
-        val before = pin(1, 2, version = Some("Pre Quest"))
-        val after = pin(3, 4, version = Some("Post Quest"))
-
-        "are of the version that ShopMaps names, whatever the order" in {
-          testHudson(before, after)(Shop.Point(3, 4, 0))()
-          testHudson(after, before)(Shop.Point(3, 4, 0))()
-        }
-
-        "are reported if the page no longer has that version" in
-          testHudson(before)(Shop.Point(1, 2, 0))("Sergeant Hudson: Post Quest")
+      "are of the version that sells the stock, whatever their order" in {
+        val before = pin(1, 2, shopVersion = Some("(Before)"))
+        val after = pin(3, 4, shopVersion = Some("(After)"))
+        val row = knife.copy(shopVersions = List("(After)"))
+        test(row, before, after)(Some(Shop.Point(3, 4, 0)))()
+        test(row, after, before)(Some(Shop.Point(3, 4, 0)))()
       }
+
+      "are paired with places in the order that the stock names their versions" in
+        test(
+          twoPlaces.copy(shopVersions = List("(2)", "(1)")),
+          pin(1, 2, shopVersion = Some("(1)")),
+          pin(3, 4, shopVersion = Some("(2)"))
+        )(Some(Shop.Point(3, 4, 0)), Some(Shop.Point(1, 2, 0)))()
+
+      "are the page's first if it has none for the version that sells the stock" in
+        test(knife.copy(shopVersions = List("(After)")), pin(1, 2))(Some(Shop.Point(1, 2, 0)))()
 
       "are left out if the wiki's aren't the game's own" in
         test(knife, pin(1, 2, mapID = Some(26)))(None)("General Store")
