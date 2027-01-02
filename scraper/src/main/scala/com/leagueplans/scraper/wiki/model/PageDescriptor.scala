@@ -26,8 +26,11 @@ object PageDescriptor {
         case Array(namespace, raw) if namespace.equalsIgnoreCase("Category") => Category(raw)
         case Array(namespace, raw) if namespace.equalsIgnoreCase("Template") => Template(raw)
         case Array(namespace, full) if namespace.equalsIgnoreCase("File") =>
-          val Array(name, extension) = full.split("(\\.)(?!.*\\.)", /* limit = */ 2)
-          File(name, extension)
+          full.lastIndexOf('.') match {
+            // Every file has an extension, so a link without one doesn't lead to a file
+            case -1 => Other(wikiName)
+            case i => File(full.take(i), full.drop(i + 1))
+          }
         case _ => Other(wikiName)
       }
 
