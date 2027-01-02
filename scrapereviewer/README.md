@@ -22,7 +22,7 @@ Then open `http://localhost:5174`.
 
 ## Reviewing a scrape
 
-1. Get the changes to review into `tmp/dump`, in your checkout of `game-data`. Either unzip `items-to-review` there, from a run of `game-data`'s "Update the items" workflow, or [run the scraper](../scraper) with the checkout's `tmp` as its target directory. In both cases, pull the checkout first.
+1. Get the changes to review into `tmp/dump`, in your checkout of `game-data`. Either unzip `items-to-review` there, from a run of `game-data`'s "Update the game data" workflow, or [run the scraper](../scraper) with the checkout's `tmp` as its target directory. In both cases, pull the checkout first.
 2. Press **Pick game-data checkout**, and choose the checkout's folder.
 3. On the **Removed** tab, answer every item: these are accepted items that the scrape didn't find.
 4. Look through the other tabs. New items, changed details, and new icons are accepted unless you say otherwise, and only changed details can be rejected.
