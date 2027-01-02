@@ -1,12 +1,12 @@
 # scrapeapplier
 
-Decides what a scrape of the wiki does to the app's items and shops, and checks that saved plans will still show the right ones.
+Decides what a scrape of the wiki does to the app's items, shops, and places, and checks that saved plans will still show the right items and shops.
 
 The accepted items are in a repository of their own, [game-data](https://github.com/leagueplans/game-data), whose README describes its files. League tasks aren't handled here: they have [`taskimporter`](../taskimporter).
 
 ## From a scrape to the app
 
-This is what happens to items. [Shops](#shops) are simpler.
+This is what happens to items. [Shops](#shops) and [places](#places) are simpler.
 
 1. [`scraper`](../scraper) reads every item from the wiki, compares them with the accepted ones, and writes the differences to a **changeset** in the `game-data` checkout's `tmp`, along with any new icons.
 2. `scrapeapplier` applies what it can be sure of to the accepted items, and leaves the rest as a smaller changeset.
@@ -63,6 +63,21 @@ A shop is known by its wiki page and the label of its stock table, ignoring the 
 - **An item that's sold in a different amount,** such as in 100s rather than 250s, keeps its old price. Plans save how many were bought, and the amount is only read out of the item's name on the wiki.
 
 There's no review tool for these, as they're rare. The report says what to change in `shops/shops.json`.
+
+## Places
+
+These are the wiki's places, for the map's search. The scraper's `wiki-places` scrape writes them all to `dump/data/wikiPlaces.json`, which has to be in the checkout's `tmp`. This applies them:
+
+```bash
+sbt "scrapeapplierJVM/runMain com.leagueplans.scrapeapplier.places.Main ../game-data"
+```
+
+It writes:
+
+- **`places/places.json`:** the accepted places, with a line for each.
+- **`tmp/place-changes.md`:** the places that were added, have gone, or changed, and the pages that couldn't be read.
+
+Places have no IDs, and nothing refers to them, so whatever was scraped replaces them all. The exception is a scrape that found fewer than 90% as many as there are, which changes nothing: a change to one of the wiki's templates can make the scraper miss places without an error.
 
 ## Changing it
 
