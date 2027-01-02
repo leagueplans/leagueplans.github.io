@@ -23,10 +23,5 @@ final class ShopTradesTest extends AnyFreeSpec with Matchers {
       val both = trade("Pellem", "Pellem's Fur Store")
       ShopTrades.byShop(List(both), shops, owners) shouldBe Map("Pellem's Fur Store" -> List(both))
     }
-
-    "knows what's made from another item" in {
-      ShopTrades.isMadeFromAnother("Forestry hat") shouldBe true
-      ShopTrades.isMadeFromAnother("Lumberjack hat") shouldBe false
-    }
   }
 }

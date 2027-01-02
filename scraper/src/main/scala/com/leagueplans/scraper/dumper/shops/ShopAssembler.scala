@@ -3,7 +3,7 @@ package com.leagueplans.scraper.dumper.shops
 import cats.data.NonEmptyList
 import com.leagueplans.common.model.ShopLine.{Cost, Offer, Pricing}
 import com.leagueplans.common.model.ShopScrape.Finding
-import com.leagueplans.common.model.{ScrapedShop, Shop, ShopCurrency, ShopLine, ShopMode, ShopPricing, ShopScrape}
+import com.leagueplans.common.model.{ScrapedShop, Shop, ShopCurrency, ShopLine, ShopMode, ShopOverrides, ShopPricing, ShopScrape}
 import com.leagueplans.scraper.wiki.decoder.shops.PlaceNameDecoder
 import com.leagueplans.scraper.wiki.model.{ShopPage, ShopTrade, StorelineRow}
 import com.leagueplans.scraper.wiki.model.StorelineRow.Stock
@@ -37,8 +37,8 @@ object ShopAssembler {
     trades: Map[String, List[ShopTrade]]
   )
 
-  def assemble(rows: List[StorelineRow], details: Details, items: ItemMatcher): ShopScrape =
-    new ShopAssembler(details, items, spellings(rows.map(_.currency))).assemble(rows)
+  def assemble(rows: List[StorelineRow], details: Details, items: ItemMatcher, overrides: ShopOverrides): ShopScrape =
+    new ShopAssembler(details, items, ShopOverrider(overrides), spellings(rows.map(_.currency))).assemble(rows)
 
   /** The commonest way that each name is capitalised, by the name in lower case */
   private def spellings(names: List[String]): Map[String, String] =
@@ -67,7 +67,12 @@ object ShopAssembler {
   *
   * Trades that aren't sales, such as what a shop buys, are left out.
   */
-private final class ShopAssembler(details: ShopAssembler.Details, items: ItemMatcher, currencies: Map[String, String]) {
+private final class ShopAssembler(
+  details: ShopAssembler.Details,
+  items: ItemMatcher,
+  overrides: ShopOverrider,
+  currencies: Map[String, String]
+) {
   import ShopAssembler.*
 
   private val findings = mutable.LinkedHashMap.empty[String, mutable.LinkedHashSet[String]]
@@ -77,14 +82,18 @@ private final class ShopAssembler(details: ShopAssembler.Details, items: ItemMat
 
   def assemble(rows: List[StorelineRow]): ShopScrape = {
     val shops =
-      rows
+      overrides.rows(rows)
         .filter(isForSale)
         .groupBy(_.page)
         .toVector
         .sortBy((page, _) => page)
         .flatMap(onPage)
 
-    ShopScrape(shops, findings.toList.map((title, entries) => Finding(title, entries.toList.sorted)))
+    val (unneeded, used) = overrides.findings
+    ShopScrape(
+      shops,
+      unneeded.toList ++ findings.toList.map((title, entries) => Finding(title, entries.toList.sorted)) ++ used
+    )
   }
 
   private def isForSale(row: StorelineRow): Boolean =
@@ -135,7 +144,7 @@ private final class ShopAssembler(details: ShopAssembler.Details, items: ItemMat
               pageID,
               page,
               label,
-              kinds(page, rows),
+              overrides.kinds(page, label, kinds(page, rows)),
               locations(page, rows),
               omittedTrades,
               lines.sortBy(line => (line.item: Int, line.modes.map(_.wikiLabel).toList.sorted.mkString))
@@ -154,7 +163,6 @@ private final class ShopAssembler(details: ShopAssembler.Details, items: ItemMat
     val prices = rows.filter(row => row.price.exists(_ > 0))
     val recognised = rows.flatMap(row => items.find(row.item))
     ShopKinds.of(
-      page,
       details.pages.get(page),
       details.gardeners.contains(page),
       ShopKinds.Stock(
@@ -170,28 +178,34 @@ private final class ShopAssembler(details: ShopAssembler.Details, items: ItemMat
   private def locations(page: String, rows: List[StorelineRow]): List[Shop.Location] = {
     val places = rows.flatMap(_.places).distinct
 
-    places
-      .zip(points(page, places.size, rows.flatMap(_.shopVersions).distinct))
-      .flatMap { case ((wikitext, region), point) =>
-        PlaceNameDecoder.decode(wikitext).map { name =>
-          if (PlaceNameDecoder.hasFormatting(name))
-            note("Places that still have formatting in them", s"$page: $name")
-
-          val found = Regions.of(name, region)
-          if (found.isEmpty)
-            note("Places without a region", s"$name ($page)")
-
-          val listed = Regions.listed(region)
-          if (listed.sizeIs > 1)
-            note(
-              "Places that the wiki gives several regions, of which the first was used",
-              s"$name ($page): ${listed.mkString(", ")}"
-            )
-
-          Shop.Location(name, found, point)
+    val locations =
+      places
+        .zip(points(page, places.size, rows.flatMap(_.shopVersions).distinct))
+        .flatMap { case ((wikitext, regions), point) =>
+          PlaceNameDecoder.decode(wikitext).map(location(page, _, Regions.listed(regions), point))
         }
-      }
-      .distinctBy(_.name)
+        .distinctBy(_.name)
+
+    if (locations.forall(_.point.isEmpty))
+      note("Shops that aren't on the map", page)
+    locations
+  }
+
+  /** @param regions those that the wiki says it could be in */
+  private def location(page: String, name: String, regions: List[String], point: Option[Shop.Point]): Shop.Location = {
+    if (PlaceNameDecoder.hasFormatting(name))
+      note("Places that still have formatting in them", s"$page: $name")
+
+    val scraped = Shop.Location(name, regions.headOption, point)
+    val location = overrides.location(scraped)
+    if (location.region.isEmpty)
+      note("Places without a region. Add them to overrides.json.", s"$name ($page)")
+    if (regions.sizeIs > 1 && location.region == scraped.region)
+      note(
+        "Places that the wiki gives several regions, of which the first was used",
+        s"$name ($page): ${regions.mkString(", ")}"
+      )
+    location
   }
 
   /** Where each of a shop's places is. The wiki lists places and maps separately, so they can only be
@@ -201,9 +215,6 @@ private final class ShopAssembler(details: ShopAssembler.Details, items: ItemMat
       pins(page, places, shopVersions).map(_.map).map(map =>
         Option.when(!map.mapID.contains(mageArena))(Shop.Point(map.x, map.y, map.plane))
       )
-
-    if (points.flatten.isEmpty)
-      note("Shops that aren't on the map", page)
 
     if (points.size == places)
       points
@@ -241,7 +252,7 @@ private final class ShopAssembler(details: ShopAssembler.Details, items: ItemMat
         val found = items.find(row.item)
         if (found.isEmpty)
           note("Things for sale that aren't one of our items, which were left out", s"${row.displayName} (${row.page})")
-        found.filterNot(_ => ShopTrades.isMadeFromAnother(row.item)).map(row -> _)
+        found.map(row -> _)
       }
 
     matched
@@ -310,8 +321,7 @@ private final class ShopAssembler(details: ShopAssembler.Details, items: ItemMat
   /** Whether a trade is how the shop sells something, rather than another way to get it. The shop's
     * table only has one part of a price that's in several items, which is how to tell. */
   private def isPrice(trade: ShopTrade, row: StorelineRow): Boolean =
-    !ShopTrades.isMadeFromAnother(row.item) &&
-      trade.quantity.contains(bundleSize(row.displayName)) &&
+    trade.quantity.contains(bundleSize(row.displayName)) &&
       trade.materials.exists((name, quantity) => name.equalsIgnoreCase(row.currency) && quantity == row.price) &&
       items.find(trade.item).map(_.item) == items.find(row.item).map(_.item)
 
@@ -319,7 +329,7 @@ private final class ShopAssembler(details: ShopAssembler.Details, items: ItemMat
     tradesAt(row.page).filter(_.materials.sizeIs > 1).find(isPrice(_, row)) match {
       case Some(trade) =>
         note(
-          "Prices in several items. Check that none of them becomes what's bought, and if one does, add it to ShopTrades.",
+          "Prices in several items. Check that none of them becomes what's bought, and if one does, leave it out in overrides.json.",
           s"${row.displayName} (${row.page}): ${trade.materials.map((name, quantity) => s"${quantity.getOrElse("?")} $name").mkString(", ")}"
         )
         trade.materials.flatMap((name, quantity) =>

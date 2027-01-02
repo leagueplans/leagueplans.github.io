@@ -2,7 +2,7 @@ package com.leagueplans.scrapeapplier.shops
 
 import com.leagueplans.common.model.ShopLine.{Offer, Pricing}
 import com.leagueplans.common.model.ShopScrape.Finding
-import com.leagueplans.common.model.{Item, Shop, ShopCurrency, ShopLine, ShopPricing}
+import com.leagueplans.common.model.{Item, Shop, ShopCurrency, ShopLine, ShopOverrides, ShopPricing}
 import com.leagueplans.scrapeapplier.ReportMarkdown.{code, section, wikiLink}
 import com.leagueplans.scrapeapplier.shops.ShopUpdate.{DetailsChange, Gone, LineChange}
 
@@ -17,10 +17,13 @@ final class ShopReport(update: ShopUpdate, newFindings: List[Finding], problems:
     val (stopped, others) = update.changes.partition(_.after.isEmpty)
     val (started, changed) = others.partition(_.before.isEmpty)
     val (switched, ordinary) = changed.partition(_.isDifferentKindOfPrice)
+    // What an override kept right may have gone back to being wrong
+    val (overrides, otherFindings) = newFindings.partition(_.title == ShopOverrides.unneeded)
 
     join(
       List(Some(summary), section("Problems", "Nothing was applied, as it would have broken saved plans.", problems.map(code))) ++
         needsPerson ++
+        overrides.map(describe) ++
         List(
           section(
             "No longer sold",
@@ -33,7 +36,7 @@ final class ShopReport(update: ShopUpdate, newFindings: List[Finding], problems:
             describe(switched)
           )
         ) ++
-        newFindings.map(finding => section(finding.title, "These weren't in the last scrape.", finding.entries.map(code))) ++
+        otherFindings.map(describe) ++
         List(
           section("New shops", "", update.added.toList.map(shop => s"${shop.id}: ${link(shop)}, selling ${shop.lines.size}")),
           section("Newly sold", "", describe(started)),
@@ -73,6 +76,9 @@ final class ShopReport(update: ShopUpdate, newFindings: List[Finding], problems:
 
   private def join(sections: List[Option[String]]): String =
     sections.flatten.mkString("", "\n\n", "\n")
+
+  private def describe(finding: Finding): Option[String] =
+    section(finding.title, "These weren't in the last scrape.", finding.entries.map(code))
 
   private def describe(gone: Gone): String = {
     val candidates =

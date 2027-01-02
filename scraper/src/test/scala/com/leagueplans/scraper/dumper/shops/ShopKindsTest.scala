@@ -11,12 +11,11 @@ final class ShopKindsTest extends AnyFreeSpec with Matchers with EitherValues {
   private val ordinary = Stock(List("Knife"), recognised = 1, equipment = List.empty, takesCoins = true, takesAnything = true)
 
   private def kinds(
-    page: String = "Shop",
     icon: Option[String] = None,
     isGardener: Boolean = false,
     stock: Stock = ordinary
   ): List[String] =
-    ShopKinds.of(page, Some(ShopPage(icon, Vector.empty)), isGardener, stock)
+    ShopKinds.of(Some(ShopPage(icon, Vector.empty)), isGardener, stock)
 
   private def weapon(style: String): Equipment = Equipment("", "weapon", Some(style), rangedBonus = 0, magicBonus = 0)
   private def worn(slot: String): Equipment = Equipment("", slot, None, rangedBonus = 0, magicBonus = 0)
@@ -39,10 +38,6 @@ final class ShopKindsTest extends AnyFreeSpec with Matchers with EitherValues {
       kinds(icon = Some("clothes shop")) shouldBe List("Clothes, silk, and fur")
     }
 
-    "goes by a hand-made list ahead of the icon" in {
-      kinds("Keepa Kettilon's store", icon = Some("Fishing shop")) shouldBe List("Food and cooking")
-    }
-
     "gives none if nothing says" in {
       kinds() shouldBe List.empty
       kinds(icon = Some("Bank")) shouldBe List.empty
@@ -61,15 +56,6 @@ final class ShopKindsTest extends AnyFreeSpec with Matchers with EitherValues {
       kinds(stock = ordinary.copy(List("Attack cape", "Attack cape(t)", "Attack hood"))) shouldBe List("Skill capes")
       kinds(stock = ordinary.copy(takesCoins = false)) shouldBe List("Rewards")
       kinds(stock = ordinary.copy(takesCoins = false, takesAnything = false)) shouldBe List.empty
-    }
-
-    "puts woodcutting shops under their usual kind too" in {
-      kinds("Bob's Brilliant Axes.", icon = Some("Axe shop")) shouldBe List("Woodcutting", "Melee weapons")
-      kinds("Forestry Shop", stock = ordinary.copy(takesCoins = false)) shouldBe List("Woodcutting")
-    }
-
-    "puts shops that sell ore as well as gems under both" in {
-      kinds("TzHaar-Hur-Lek's Ore and Gem Store.", icon = Some("Gem shop")) shouldBe List("Mining", "Crafting")
     }
 
     "puts a shop under each sort of equipment that it sells" in {
@@ -96,19 +82,15 @@ final class ShopKindsTest extends AnyFreeSpec with Matchers with EitherValues {
     }
 
     "goes by the equipment in a shop that sells mostly that, if nothing else says" in {
-      def forStock(page: String, others: Int, equipment: Equipment*): List[String] =
+      def forStock(others: Int, equipment: Equipment*): List[String] =
         kinds(
-          page,
           stock = ordinary.copy(recognised = equipment.size + others, equipment = equipment.toList)
         )
 
-      forStock("Shop", others = 1, weapon("bow"), worn("body")) shouldBe List("Archery", "Armour")
-      forStock("Shop", others = 2, weapon("bow"), worn("body")) shouldBe List.empty
-      forStock("Shop", others = 0, worn("neck")) shouldBe List.empty
-      forStock("Flower Girl", others = 0, weapon("blunt")) shouldBe List.empty
-      forStock("Forestry Shop", others = 0, worn("body")) shouldBe List("Woodcutting")
-      forStock("Ali's Discount Wares.", others = 0, worn("legs")) shouldBe List("Clothes, silk, and fur")
-      forStock("Shop", others = 0, weapon("blunt").copy(item = "Oak blackjack(d)")) shouldBe List.empty
+      forStock(others = 1, weapon("bow"), worn("body")) shouldBe List("Archery", "Armour")
+      forStock(others = 2, weapon("bow"), worn("body")) shouldBe List.empty
+      forStock(others = 0, worn("neck")) shouldBe List.empty
+      forStock(others = 0, weapon("blunt").copy(item = "Oak blackjack(d)")) shouldBe List.empty
     }
 
     "puts shops that sell mostly runes under magic" in {
@@ -118,10 +100,6 @@ final class ShopKindsTest extends AnyFreeSpec with Matchers with EitherValues {
       forNames("Air rune", "Mind rune pack", "Knife") shouldBe List("Magic")
       forNames("Air rune", "Knife") shouldBe List.empty
       forNames("Rune dagger", "Rune essence") shouldBe List.empty
-    }
-
-    "puts a shop under both of the kinds listed for it" in {
-      kinds("Malignius Mortifer") shouldBe List("Clothes, silk, and fur", "Farming")
     }
 
     "only looks at equipment in a shop for weapons or armour" in {

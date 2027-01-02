@@ -62,9 +62,9 @@ final class AppDataBuilderTest extends AnyFreeSpec with Matchers with EitherValu
     Shop(Shop.ID(1), pageID = 5, "Shop", None, List.empty, List.empty, omittedTrades = 0, Vector(line))
   }
 
-  private def writeShops(checkout: Path, shops: String): Unit = {
+  private def writeShops(checkout: Path, shops: String, file: String = "shops.json"): Unit = {
     val directory = Files.createDirectories(checkout.resolve("shops"))
-    Files.writeString(directory.resolve("shops.json"), shops): Unit
+    Files.writeString(directory.resolve(file), shops): Unit
   }
 
   private def testProblems(accepted: AcceptedItems, icons: Set[String] = icons)(expected: String*): Assertion =
@@ -146,6 +146,19 @@ final class AppDataBuilderTest extends AnyFreeSpec with Matchers with EitherValu
           writeShops(checkout, AcceptedShops(nextID = 1, Vector(shop(selling = 10)), Map.empty).asJson.noSpaces)
           AppDataBuilder.build(checkout).left.value shouldBe
             List("Shop 1 has an ID that's still to be given out, as the next is 1")
+        }
+
+      "shop overrides with mistakes, which would stop the next scrape" in
+        withCheckout(accepted.asJson.noSpaces, icons) { checkout =>
+          writeShops(checkout, """{"regions":[],"shops":[]}""", "overrides.json")
+          AppDataBuilder.build(checkout).isRight shouldBe true
+
+          writeShops(checkout, """{"regions":[{"place":"Zanaris","region":"Elsewere","why":"?"}],"shops":[]}""", "overrides.json")
+          AppDataBuilder.build(checkout).left.value shouldBe
+            List("overrides.json: Zanaris has an unknown region: Elsewere")
+
+          writeShops(checkout, "{}", "overrides.json")
+          AppDataBuilder.build(checkout).left.value.loneElement should startWith("overrides.json could not be understood")
         }
 
       "writing anything when there's a problem" in

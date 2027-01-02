@@ -2,7 +2,8 @@ package com.leagueplans.scraper.dumper.shops
 
 import cats.data.NonEmptyList
 import com.leagueplans.common.model.ShopLine.{Cost, Offer, Pricing}
-import com.leagueplans.common.model.{AcceptedItems, InfoboxKey, Item, ItemData, ScrapedShop, Shop, ShopCurrency, ShopLine, ShopMode, ShopScrape}
+import com.leagueplans.common.model.ShopOverrides.{OnPage, PlaceRegion}
+import com.leagueplans.common.model.{AcceptedItems, InfoboxKey, Item, ItemData, ScrapedShop, Shop, ShopCurrency, ShopLine, ShopMode, ShopOverrides, ShopScrape}
 import com.leagueplans.scraper.dumper.shops.ItemMatcher.Infobox
 import com.leagueplans.scraper.wiki.model.StorelineRow.Stock
 import com.leagueplans.scraper.wiki.model.{MapPin, ResolvedTitle, ShopPage, ShopTrade, StorelineRow}
@@ -92,7 +93,7 @@ final class ShopAssemblerTest extends AnyFreeSpec with Matchers {
     assembleWith(details, rows*)
 
   private def assembleWith(details: ShopAssembler.Details, rows: StorelineRow*): ShopScrape =
-    ShopAssembler.assemble(rows.toList, details, matcher)
+    ShopAssembler.assemble(rows.toList, details, matcher, ShopOverrides.empty)
 
   private def fixed(offers: (Int, List[Cost])*): Pricing =
     Pricing.Fixed(NonEmptyList.fromListUnsafe(offers.toList.map(Offer(_, _))))
@@ -335,9 +336,81 @@ final class ShopAssemblerTest extends AnyFreeSpec with Matchers {
         )
     }
 
+    "overrides" - {
+      val used =
+        "Overrides, with what they replaced. One is only new here if it was added, or if the wiki has changed what's under it."
+
+      def assembleOver(regions: PlaceRegion*)(shops: OnPage*)(rows: StorelineRow*): ShopScrape =
+        ShopAssembler.assemble(rows.toList, details, matcher, ShopOverrides(regions.toList, shops.toList))
+
+      val store = OnPage("General Store", why = "")
+
+      "replace a place's region, even if the wiki gives one" in {
+        val lumbridge = PlaceRegion("Lumbridge", "The sea", why = "")
+        val elsewhere = rod.copy(places = List(("[[Lumbridge Castle]]", "Misthalin")))
+        val scrape = assembleOver(lumbridge)()(knife, elsewhere)
+        scrape.shops.flatMap(_.locations).map(place => (place.name, place.region)) shouldBe
+          Vector(("Lumbridge", Some("The sea")), ("Lumbridge Castle", Some("Misthalin")))
+        scrape.findings shouldBe List(ShopScrape.Finding(used, List("Lumbridge: The sea instead of Misthalin")))
+      }
+
+      "give a region to a place that has none, without reporting that" in
+        assembleOver(PlaceRegion("Lumbridge", "The sea", why = ""))()(
+          knife.copy(places = List(("[[Lumbridge]]", "No")))
+        ).findings.flatMap(_.entries).shouldBe(List("Lumbridge: The sea instead of no region"))
+
+      "replace the kinds of every table on a page, unless one has its own" in {
+        val rows = List(knife.copy(label = Some("east")), knife.copy(label = Some("west")))
+        val scrape =
+          assembleOver()(
+            store.copy(kinds = Some(List("Pubs"))),
+            store.copy(table = Some("west"), kinds = Some(List.empty))
+          )(rows*)
+        scrape.shops.map(shop => (shop.label, shop.kinds)) shouldBe
+          Vector((Some("east"), List("Pubs")), (Some("west"), List.empty))
+        scrape.findings.find(_.title == used).toList.flatMap(_.entries) shouldBe List(
+          "General Store (west): no kind instead of General stores",
+          "General Store: Pubs instead of General stores"
+        )
+      }
+
+      "sell other items in place of one, at the same price" in {
+        val scrape = assembleOver()(store.copy(items = Map("Cloak" -> List("Rod", "Bark"))))(
+          knife,
+          knife.copy(item = "Cloak", displayName = "Cloak", price = Some(200), stock = Stock.Unlimited)
+        )
+        scrape.shops.flatMap(_.lines).map(line => (line.item, line.pricing)).tail shouldBe
+          Vector(Item.ID(5), Item.ID(6)).map(_ -> fixed(1 -> List(Cost(coins, 200))))
+        scrape.findings.flatMap(_.entries) shouldBe List("Cloak (General Store): Rod, Bark instead of Cloak")
+      }
+
+      "leave an item out if there's nothing in its place" in {
+        val scrape = assembleOver()(store.copy(items = Map("Rod" -> List.empty)))(knife, rod)
+        scrape.shops.flatMap(_.lines).map(_.item) shouldBe Vector(Item.ID(2))
+        scrape.findings.flatMap(_.entries) shouldBe List("Rod (General Store): nothing instead of Rod")
+      }
+
+      "are reported first if they change nothing" in {
+        val scrape =
+          assembleOver(PlaceRegion("Lumbridge", "Misthalin", why = ""), PlaceRegion("Varock", "Misthalin", why = ""))(
+            store.copy(kinds = Some(List("General stores")), items = Map("Cloak" -> List("Rod"))),
+            OnPage("Closed Shop", kinds = Some(List("Pubs")), why = "")
+          )(knife.copy(stock = Stock.Unstated))
+        scrape.findings.map(_.title) shouldBe
+          List(ShopOverrides.unneeded, "Things for sale without a stock number, which were taken as unlimited")
+        scrape.findings.head.entries shouldBe List(
+          "Cloak (General Store): Rod",
+          "Closed Shop: Pubs",
+          "General Store: General stores",
+          "Lumbridge: Misthalin",
+          "Varock: Misthalin"
+        )
+      }
+    }
+
     "reports a place without a region" in {
       assemble(knife.copy(places = List(("[[Nowhere]]", "No")))).findings shouldBe
-        List(ShopScrape.Finding("Places without a region", List("Nowhere (General Store)")))
+        List(ShopScrape.Finding("Places without a region. Add them to overrides.json.", List("Nowhere (General Store)")))
     }
   }
 }

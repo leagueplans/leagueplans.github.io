@@ -1,7 +1,7 @@
 package com.leagueplans.scrapeapplier.shops
 
 import com.leagueplans.common.model.ShopScrape.Finding
-import com.leagueplans.common.model.{AcceptedShops, Item}
+import com.leagueplans.common.model.{AcceptedShops, Item, ShopOverrides}
 import com.leagueplans.scrapeapplier.shops.ShopSamples.*
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should.Matchers
@@ -45,6 +45,15 @@ final class ShopReportTest extends AnyFreeSpec with Matchers {
         "### Places without a region (1)",
         "### New shops (1)",
         "### Other changes to shops (1)"
+      )
+    }
+
+    "puts overrides that have stopped working ahead of the changes that they may have caused" in {
+      val findings = List(Finding("Places without a region", List("Nowhere")), Finding(ShopOverrides.unneeded, List("Varock: Misthalin")))
+      ShopReport(update, findings, problems = List.empty, name).full.linesIterator.filter(_.startsWith("#")).slice(2, 5).toList shouldBe List(
+        "### Sold in different amounts, and held back (1)",
+        s"### ${ShopOverrides.unneeded} (1)",
+        "### No longer sold (1)"
       )
     }
 

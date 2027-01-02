@@ -1,7 +1,7 @@
 package com.leagueplans.appdatabuilder
 
 import com.leagueplans.common.model.AcceptedItems.Retirement
-import com.leagueplans.common.model.{AcceptedItems, AcceptedShops, ItemChangeset}
+import com.leagueplans.common.model.{AcceptedItems, AcceptedShops, ItemChangeset, ShopOverrides}
 import com.leagueplans.scrapeapplier.items.{ApplyPreview, IDMap, ItemFiles, LinePerEntryPrinter, OutputResolver, ReviewDecisions}
 import com.leagueplans.scrapeapplier.shops.{ShopChecks, ShopFiles}
 import io.circe.Decoder
@@ -38,6 +38,7 @@ object AppDataBuilder {
     for {
       items <- read[AcceptedItems](checkout, ItemFiles.accepted)
       _ <- checkItems(checkout, items)
+      _ <- checkOverrides(checkout)
       accepted <- acceptedShops(checkout)
       shops <- AppShops.from(accepted, items)
     } yield AppData(
@@ -55,6 +56,15 @@ object AppDataBuilder {
       }
     else
       Right(AcceptedShops.empty)
+
+  /** The app doesn't use these, but a mistake in them would stop the next scrape of the shops */
+  private def checkOverrides(checkout: Path): Either[List[String], Unit] =
+    if (Files.exists(resolve(checkout, ShopFiles.overrides)))
+      read[ShopOverrides](checkout, ShopFiles.overrides).flatMap(overrides =>
+        Either.cond(overrides.problems.isEmpty, (), overrides.problems.map(problem => s"overrides.json: $problem"))
+      )
+    else
+      Right(())
 
   private def read[T : Decoder](checkout: Path, file: List[String]): Either[List[String], T] =
     decode[T](Files.readString(resolve(checkout, file)))
