@@ -19,7 +19,7 @@ object ScrapeRunner {
       case "league-tasks" => Success(ScrapeLeagueTasksRunner.make(args, targetDirectory, client))
       case "shops" => Success(ScrapeShopsRunner.make(args, targetDirectory, client))
       case "skill-icons" => Success(ScrapeSkillIconsRunner.make(targetDirectory, client))
-      case "wiki-places" => Success(ScrapeWikiPlacesRunner.make(targetDirectory, client))
+      case "wiki-places" => Success(ScrapeWikiPlacesRunner.make(args, targetDirectory, client))
       case other => Failure(IllegalArgumentException(s"Unexpected scraper key [$other]"))
     }).flatten
 }

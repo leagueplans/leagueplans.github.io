@@ -14,11 +14,12 @@ Each argument is a `key=value` pair. If a value has a space in it, quote the pai
 
 | Argument | Used by | Meaning |
 |---|---|---|
-| `scraper` | Every scrape | What to scrape: `items`, `league-tasks`, `shops`, or `skill-icons` |
+| `scraper` | Every scrape | What to scrape: `items`, `league-tasks`, `shops`, `skill-icons`, or `wiki-places` |
 | `target-directory` | Every scrape | Where to write. It's created if it doesn't exist. Git ignores `tmp` |
 | `league` | `league-tasks` | The league's number, from `1` for Twisted to `6` for Demonic Pacts |
 | `original-items` | `items`, `shops` | The accepted items to compare with, such as `../game-data/items/items.json` in a checkout of [game-data](https://github.com/leagueplans/game-data). If there's no such file, every item counts as new |
 | `shop-overrides` | `shops` | The corrections to make to what the wiki says, such as `../game-data/shops/overrides.json` in the same checkout. It has to exist |
+| `game-maps` | `shops`, `wiki-places` | How the game's maps are put together, such as `../map-tiles/docs/maps.json` in a checkout of [map-tiles](https://github.com/leagueplans/map-tiles). Pull it first: an old copy can put places that the game has moved at the wrong points |
 | `pages` | `items`, optional | Scrapes only these wiki pages, separated by <code>&#124;</code>. It's for trying a change to the scraper: every accepted item on another page is then reported as removed, so don't apply the result |
 
 The [Scrape](../.github/workflows/scrape.yml) workflow can run the `skill-icons` scrape on GitHub, and opens a pull request with the result.

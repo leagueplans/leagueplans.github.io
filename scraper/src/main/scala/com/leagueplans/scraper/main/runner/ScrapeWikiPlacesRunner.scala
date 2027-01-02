@@ -2,6 +2,7 @@ package com.leagueplans.scraper.main.runner
 
 import com.leagueplans.common.model.Place
 import com.leagueplans.scraper.dumper.JsonDumper
+import com.leagueplans.scraper.main.CommandLineArgs
 import com.leagueplans.scraper.wiki.http.WikiClient
 import com.leagueplans.scraper.wiki.scraper.WikiPlacesScraper
 import com.leagueplans.scraper.wiki.streaming.{PageStream, pageRun}
@@ -14,14 +15,18 @@ object ScrapeWikiPlacesRunner {
   /** Where the app reads them from, under its data directory */
   val fileName = "wikiPlaces.json"
 
-  def make(targetDirectory: Path, client: WikiClient): Task[ScrapeWikiPlacesRunner] =
-    ZIO.fromTry(
-      for {
-        targetFile <- Try(targetDirectory.resolve(s"dump/data/$fileName"))
-        _ <- Try(Files.createDirectories(targetFile.getParent))
-        dumper <- JsonDumper.make[Vector[Place]](targetFile)
-      } yield ScrapeWikiPlacesRunner(WikiPlacesScraper(client), dumper)
-    )
+  def make(args: CommandLineArgs, targetDirectory: Path, client: WikiClient): Task[ScrapeWikiPlacesRunner] =
+    for {
+      dumper <- ZIO.fromTry(makeDumper(targetDirectory))
+      sheets <- ArgumentFile.readMapSheets(args)
+    } yield ScrapeWikiPlacesRunner(WikiPlacesScraper(client, sheets), dumper)
+
+  private def makeDumper(targetDirectory: Path): Try[JsonDumper[Vector[Place]]] =
+    for {
+      targetFile <- Try(targetDirectory.resolve(s"dump/data/$fileName"))
+      _ <- Try(Files.createDirectories(targetFile.getParent))
+      dumper <- JsonDumper.make[Vector[Place]](targetFile)
+    } yield dumper
 }
 
 final class ScrapeWikiPlacesRunner(

@@ -1,12 +1,24 @@
 package com.leagueplans.scraper.wiki.decoder.places
 
-import com.leagueplans.common.model.Place
+import com.leagueplans.common.model.GameMap.{Piece, Point}
+import com.leagueplans.common.model.{GameMap, Place}
+import com.leagueplans.scraper.maps.MapSheets
 import com.leagueplans.scraper.wiki.model.PageDescriptor
 import com.leagueplans.scraper.wiki.parser.TermParser
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should.Matchers
 
 final class WikiPlaceDecoderTest extends AnyFreeSpec with Matchers {
+  private val sheets =
+    MapSheets(List(GameMap(
+      6,
+      "Dwarven Mines",
+      surface = false,
+      Point(6, 0, 0, 0),
+      squares = List(Piece(3712, 5632, 0, 1, 3072, 9664)),
+      zones = List.empty
+    )))
+
   "WikiPlaceDecoder" - {
     "reads a point, and its zoom as how big the place is" in {
       decode("Chambers of Xeric", "{{Infobox Location\n|name = Chambers of Xeric\n|map = {{Map|name=Chambers of Xeric|1245,3557|zoom=2}}\n}}") shouldBe
@@ -41,6 +53,12 @@ final class WikiPlaceDecoderTest extends AnyFreeSpec with Matchers {
         List(Place("Varrock Swordshop", 3206, 3399, 0, Place.Kind.Local))
     }
 
+    "gives a point on one of the game's sheets as where it is in the world" in {
+      decode("Motherlode Mine", "{{Infobox Location\n|name = Motherlode Mine\n|map = {{Map|x=3116|y=9698|mapID=6}}\n}}") shouldBe
+        List(Place("Motherlode Mine", 3756, 5666, 0, Place.Kind.Local))
+      decode("Nowhere", "{{Infobox Location\n|map = {{Map|x=1000|y=1000|mapID=6}}\n}}") shouldBe List.empty
+    }
+
     "names a place without a name after its page, without what's in brackets" in {
       decode("Prifddinas (location)", "{{Infobox Location\n|map = {{Map|x=3263|y=6083}}\n}}").map(_.name) shouldBe List("Prifddinas")
     }
@@ -52,5 +70,5 @@ final class WikiPlaceDecoderTest extends AnyFreeSpec with Matchers {
   }
 
   private def decode(page: String, text: String): List[Place] =
-    WikiPlaceDecoder.decode(PageDescriptor.Name.Other(page), TermParser.parse(text).toOption.get)
+    WikiPlaceDecoder.decode(PageDescriptor.Name.Other(page), TermParser.parse(text).toOption.get, sheets)
 }
