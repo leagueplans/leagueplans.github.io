@@ -42,6 +42,15 @@ final class ShopNavigationTest extends AnyFreeSpec with Matchers {
       now(navigation.current).showsMap.now() shouldBe false
     }
 
+    "opens an item's sellers once, however often they're asked for" in {
+      val navigation = ShopNavigation()
+      navigation.openSellers(Item.ID(1), 5)
+      navigation.openSellers(Item.ID(1), 20)
+      now(navigation.current).amount.now() shouldBe "20"
+      navigation.back()
+      now(navigation.current).view shouldBe View.Home
+    }
+
     "opens an item's card with its shop, once" in {
       val navigation = ShopNavigation()
       navigation.openAt(3, Item.ID(1), Some(500))

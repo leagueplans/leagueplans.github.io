@@ -101,7 +101,8 @@ final class ShopNavigation {
   def openSellers(item: Item.ID, amount: Int): Unit = {
     val visit = Visit(View.SellersOf(item))
     visit.amount.set(amount.toString)
-    visits.update(visits => visit :: visits)
+    // Another section can ask for the page that's already open
+    visits.update(visits => visit :: visits.dropWhile(_.view == visit.view))
   }
 
   def back(): Unit =

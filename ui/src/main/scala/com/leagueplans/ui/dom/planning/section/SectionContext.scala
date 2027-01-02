@@ -4,6 +4,7 @@ import com.leagueplans.ui.dom.planning.drag.DragSession
 import com.leagueplans.ui.dom.planning.forest.Forester
 import com.leagueplans.ui.dom.planning.plan.{FocusController, StepHover}
 import com.leagueplans.ui.dom.planning.plan.history.UndoToasts
+import com.leagueplans.ui.dom.planning.player.shop.ShopNavigation
 import com.leagueplans.ui.dom.plans.{OpenPlan, PlanManager}
 import com.leagueplans.ui.model.plan.{Effect, Plan, Requirement, Step}
 import com.leagueplans.ui.model.player.{Cache, Player, ViewerAccount}
@@ -41,6 +42,7 @@ import com.raquo.airstream.state.Var
   *                 player's state, such as the map
   * @param focusController changes which step is focused, for a section that lets steps be picked
   * @param stepHover the steps the pointer is over in the plan, and the map's
+  * @param shopNavigation which page the Shops section is on, for other sections to open one
   */
 final case class SectionContext(
   displayedPlayer: Signal[Player],
@@ -67,5 +69,6 @@ final case class SectionContext(
   openPlan: OpenPlan,
   forester: Forester[Step.ID, Step],
   focusController: FocusController,
-  stepHover: StepHover
+  stepHover: StepHover,
+  shopNavigation: ShopNavigation
 )

@@ -1,12 +1,13 @@
 package com.leagueplans.ui.dom.planning.section
 
 import com.leagueplans.ui.dom.planning.player.item.bank.{BankElement, BankFooter, BankSpaceCard}
-import com.leagueplans.ui.dom.planning.player.item.card.ItemCards
+import com.leagueplans.ui.dom.planning.player.item.card.{ItemCards, ShopsLink}
 import com.leagueplans.ui.dom.planning.player.item.drag.ItemDrag
 import com.leagueplans.ui.dom.planning.player.item.equipment.EquipmentElement
 import com.leagueplans.ui.dom.planning.player.item.inventory.panel.InventoryPanel
 import com.leagueplans.ui.dom.planning.player.item.{ItemActionRunner, ItemQuery}
 import com.leagueplans.ui.model.player.item.ItemActions
+import com.leagueplans.ui.model.player.shop.Purchases
 import com.raquo.airstream.state.Var
 import com.raquo.laminar.api.L
 import org.scalajs.dom.Element
@@ -49,6 +50,7 @@ object ItemsSection {
         ctx.cache,
         itemDrag.settings.signal,
         ctx.undoToasts,
+        ShopsLink(ctx.settings.map(Purchases(_, ctx.cache)).distinct, ctx.shopNavigation, ctx.openSection, ctx.tooltip),
         ctx.tooltip,
         // Cards prefer to stay over the section, so that the plan and step details stay visible
         boundary = () => section

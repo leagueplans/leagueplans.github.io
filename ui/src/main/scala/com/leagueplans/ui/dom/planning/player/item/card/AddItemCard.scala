@@ -29,6 +29,7 @@ object AddItemCard {
     runner: ItemActionRunner,
     requirementObserver: Signal[Option[Observer[Requirement]]],
     undoToasts: UndoToasts,
+    shopsLink: ShopsLink,
     tooltip: Tooltip,
     close: () => Unit
   ): L.Div = {
@@ -104,7 +105,10 @@ object AddItemCard {
         ),
         L.child.maybe <-- draft.amount.signal.map(ItemCardParts.amountProblem(_).map(ItemCardParts.warning))
       ),
-      ItemCardParts.footer(item, leading = ItemCardParts.requireButton(item, requirementObserver, undoToasts, tooltip, close))
+      ItemCardParts.footer(item, leading = List(
+        ItemCardParts.requireButton(item, requirementObserver, undoToasts, tooltip, close),
+        shopsLink.button(item, () => ItemCardParts.parseAmount(draft.amount.now()).collect { case ItemQuantity.Exact(n) => n }.getOrElse(1), close)
+      ))
     )
   }
 

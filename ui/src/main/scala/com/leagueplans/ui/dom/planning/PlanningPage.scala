@@ -5,6 +5,7 @@ import com.leagueplans.ui.dom.planning.drag.DragSession
 import com.leagueplans.ui.dom.planning.plan.{CollapsedSteps, FocusController, HotkeyModifiers, PlanElement, StepHover}
 import com.leagueplans.ui.dom.planning.plan.history.{PlanHistory, UndoToasts}
 import com.leagueplans.ui.dom.planning.player.Visualiser
+import com.leagueplans.ui.dom.planning.player.shop.ShopNavigation
 import com.leagueplans.ui.dom.plans.{OpenPlan, PlanManager}
 import com.leagueplans.ui.dom.planning.section.{RenderModeControl, SectionContext, SectionDef, SectionKey, Sections, SelectedSection}
 import com.leagueplans.ui.model.plan.{Plan, Step}
@@ -154,7 +155,8 @@ object PlanningPage {
           openPlan,
           forester,
           focusController,
-          stepHover
+          stepHover,
+          ShopNavigation()
         ),
         SelectedSection.load(planStorage),
         sectionRequests.events,
