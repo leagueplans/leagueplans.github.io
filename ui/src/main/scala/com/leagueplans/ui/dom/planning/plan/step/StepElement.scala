@@ -50,6 +50,8 @@ object StepElement {
   ): (L.Div, Signal[Int]) = {
     val isCompleted = completionController.signalFor(stepID)
     val isHovering = Var(false)
+    /** Unlike isHovering, this doesn't count the keyboard focus */
+    val isPointedAt = Var(false)
     val isDraggable = Var(false)
     val isDraggingSignal = draggingStatus.signal.map(_ != StepDraggingStatus.NotDragging).distinct
     val startOpen = !collapsedSteps.isCollapsed(stepID)
@@ -92,9 +94,11 @@ object StepElement {
         header,
         L.div(L.cls(Styles.substepsSidebar)),
         toSubsteps(substepsSignal, showSubsteps.signal, newStepDraft.rowIn(Some(stepID)), isDraggingSignal, animationController),
+        // Not while moving through the plan by keyboard, where it would cover what's beside each step
         tooltip.register(
           L.span(L.cls(Styles.tooltip), "Click to focus or unfocus"),
-          FloatingConfig.basicAnchoredTooltip(anchor = header, Placement.left, includeArrow = true)
+          FloatingConfig.basicAnchoredTooltip(anchor = header, Placement.left, includeArrow = true),
+          suppressed = isPointedAt.signal.map(!_)
         ),
         toFocusListeners(stepID, header, isFocused, focusOnCreation, focusController),
         substepFocused --> (_ => animationController.open()),
@@ -105,6 +109,8 @@ object StepElement {
           case InvertibleAnimationController.Status.Closed => true
         } --> (collapsed => collapsedSteps.set(stepID, collapsed)),
         toHoverListeners(isHovering),
+        L.onMouseOver.mapToStrict(true) --> isPointedAt,
+        L.onMouseOut.mapToStrict(false) --> isPointedAt,
         isHovering.signal.changes --> (hovering =>
           if (hovering) stepHover.inPlan.set(Some(stepID)) else stepHover.leftRow(stepID)
         ),
