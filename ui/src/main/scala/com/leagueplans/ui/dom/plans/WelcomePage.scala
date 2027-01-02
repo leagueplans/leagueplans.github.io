@@ -50,31 +50,6 @@ object WelcomePage {
       case _ => Icons.stats
     }
 
-  /** A mode's title among the older events, numbered like the leagues after it */
-  private def olderTitleOf(mode: Mode): String =
-    if (mode == LeaguesI) "Leagues I" else shortName(mode)
-
-  /** What follows the title in a mode's full name, such as "Raging Echoes" */
-  private def subtitleOf(mode: Mode): Option[String] =
-    if (mode == LeaguesI) Some(LeaguesI.name)
-    else mode.name.split(": ", 2) match {
-      case Array("Deadman", _) => None
-      case Array(_, subtitle) => Some(subtitle)
-      case _ => None
-    }
-
-  /** The mode's name as people say it: "Leagues VI", or "Armageddon" for that Deadman event */
-  def shortName(mode: Mode): String =
-    mode.name.split(": ", 2) match {
-      case Array("Deadman", event) => event
-      case Array(name, _) => name
-      case _ => mode.name
-    }
-
-  /** The name the form starts with for a mode, which the user can replace */
-  def suggestedName(mode: Mode): String =
-    s"My ${shortName(mode)} route"
-
   /** What the import card says about the chosen file. One that has been read stays chosen after its
     * import fails, when the card is ready for another. */
   def importPrompt(selection: Selection, isImporting: Boolean): String =
@@ -96,7 +71,7 @@ object WelcomePage {
     onStart: () => Unit
   ): L.Div = {
     val mode = Var[Mode](cards.head.mode)
-    val name = Var(suggestedName(cards.head.mode))
+    val name = Var(ModeNames.suggestedName(cards.head.mode))
     // Once the user has typed a name, picking a mode shouldn't replace it
     val nameEdited = Var(false)
     val showOlder = Var(false)
@@ -113,7 +88,7 @@ object WelcomePage {
 
     def pick(picked: Mode): Unit = {
       mode.set(picked)
-      if (!nameEdited.now()) name.set(suggestedName(picked))
+      if (!nameEdited.now()) name.set(ModeNames.suggestedName(picked))
     }
 
     L.div(
@@ -337,8 +312,8 @@ object WelcomePage {
       L.span(L.cls(Styles.modeIcon), L.img(L.src(iconOf(mode)), L.alt(""))),
       L.span(
         L.cls(Styles.olderText),
-        L.span(L.cls(Styles.olderName), olderTitleOf(mode)),
-        subtitleOf(mode).map(subtitle => L.span(L.cls(Styles.olderSubtitle), subtitle))
+        L.span(L.cls(Styles.olderName), ModeNames.olderTitleOf(mode)),
+        ModeNames.subtitleOf(mode).map(subtitle => L.span(L.cls(Styles.olderSubtitle), subtitle))
       )
     )
 
