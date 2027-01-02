@@ -3,7 +3,7 @@ package com.leagueplans.ui.integration
 import com.leagueplans.planformat.PlanMetadata
 import com.leagueplans.ui.dom.planning.forest.Forester
 import com.leagueplans.ui.model.common.forest.Forest
-import com.leagueplans.ui.model.plan.{Plan, Step}
+import com.leagueplans.ui.model.plan.{Completion, Plan, Step}
 import com.leagueplans.ui.model.player.mode.Armageddon
 import com.leagueplans.ui.storage.model.StepUpdates
 import com.leagueplans.ui.storage.opfs.PlanDirectory
@@ -68,7 +68,7 @@ final class ForesterIntegrationTest
     forester.signal.foreach(_ => ())
 
     directory
-      .create(PlanMetadata("test"), Plan("test", forest, Armageddon.settings))
+      .create(PlanMetadata("test"), Plan("test", forest, Armageddon.settings, Completion.none))
       .foreach(_ => ())
     forester
       .updates

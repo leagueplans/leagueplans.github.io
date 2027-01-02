@@ -2,7 +2,7 @@ package com.leagueplans.ui.dom.plans.actions
 
 import com.leagueplans.common.model.Skill
 import com.leagueplans.ui.model.common.forest.Forest
-import com.leagueplans.ui.model.plan.{Effect, EffectList, Plan, Repetitions, Step}
+import com.leagueplans.ui.model.plan.{Completion, Effect, EffectList, Plan, Repetitions, Step}
 import com.leagueplans.ui.model.player.mode.Armageddon
 import com.leagueplans.ui.model.player.skill.Exp
 import com.leagueplans.ui.storage.ExportedPlanDecoder
@@ -27,17 +27,18 @@ final class PlanDownloadTest extends AnyFreeSpec with Matchers with EitherValues
       Map(parent.id -> List(child.id), child.id -> List.empty, other.id -> List.empty),
       List(other.id, parent.id)
     ),
-    Armageddon.settings
+    Armageddon.settings,
+    Completion(Set(child.id))
   )
 
   "PlanDownload" - {
-    "makes a file from the page's plan that imports as the same plan" in {
+    "makes a file from the page's plan that imports as the same plan, with no steps done" in {
       Using(new ManualOwner) { owner =>
         var imported = Option.empty[Plan]
         ExportedPlanDecoder.decode(PlanDownload.toExport(plan)).foreach { result =>
           imported = Some(result.value._2)
         }(using owner)
-        imported.value shouldEqual plan
+        imported.value shouldEqual plan.copy(completion = Completion.none)
       }(using _.killSubscriptions()).get
     }
   }

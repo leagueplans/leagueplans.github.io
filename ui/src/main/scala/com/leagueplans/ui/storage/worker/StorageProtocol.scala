@@ -5,29 +5,32 @@ import com.leagueplans.codec.encoding.Encoder
 import com.leagueplans.planformat.PlanMetadata
 import com.leagueplans.ui.model.plan.Plan
 import com.leagueplans.ui.storage.model.errors.{DeletionError, FileSystemError, SubscriptionError, UpdateError}
-import com.leagueplans.ui.storage.model.{LamportTimestamp, PlanExport, PlanID, PlanList, Rename, StepUpdates}
+import com.leagueplans.ui.storage.model.{CompletionUpdate, LamportTimestamp, PlanExport, PlanID, PlanList, Rename, StepUpdates}
 
 object StorageProtocol {
-  /** [[StepUpdates]], [[Plan.Settings]] and [[Rename]] as a type that the codec can derive */
+  /** [[StepUpdates]], [[Plan.Settings]], [[Rename]] and [[CompletionUpdate]] as a type that the codec can derive */
   enum WireUpdate {
     case Steps(updates: StepUpdates)
     case Settings(settings: Plan.Settings)
     case Name(rename: Rename)
+    case Ticks(update: CompletionUpdate)
 
-    def toUnion: StepUpdates | Plan.Settings | Rename =
+    def toUnion: StepUpdates | Plan.Settings | Rename | CompletionUpdate =
       this match {
         case Steps(updates) => updates
         case Settings(settings) => settings
         case Name(rename) => rename
+        case Ticks(update) => update
       }
   }
 
   object WireUpdate {
-    def apply(update: StepUpdates | Plan.Settings | Rename): WireUpdate =
+    def apply(update: StepUpdates | Plan.Settings | Rename | CompletionUpdate): WireUpdate =
       update match {
         case updates: StepUpdates => Steps(updates)
         case settings: Plan.Settings => Settings(settings)
         case rename: Rename => Name(rename)
+        case update: CompletionUpdate => Ticks(update)
       }
 
     given Encoder[WireUpdate] = Encoder.derived
@@ -51,7 +54,7 @@ object StorageProtocol {
       def apply(
         planID: PlanID,
         lamport: LamportTimestamp,
-        update: StepUpdates | Plan.Settings | Rename
+        update: StepUpdates | Plan.Settings | Rename | CompletionUpdate
       ): Update =
         Update(planID, lamport, WireUpdate(update))
     }

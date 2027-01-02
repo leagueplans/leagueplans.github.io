@@ -4,7 +4,7 @@ import com.leagueplans.ui.model.plan.Plan
 import com.leagueplans.ui.model.status.StatusTracker.Status
 import com.leagueplans.ui.storage.client.PlanSubscription.Message
 import com.leagueplans.ui.storage.model.errors.{FileSystemError, UpdateError}
-import com.leagueplans.ui.storage.model.{LamportTimestamp, PlanID, Rename, StepUpdates}
+import com.leagueplans.ui.storage.model.{CompletionUpdate, LamportTimestamp, PlanID, Rename, StepUpdates}
 import com.raquo.airstream.eventbus.EventBus
 import com.raquo.airstream.ownership.ManualOwner
 import org.scalatest.freespec.AnyFreeSpec
@@ -23,8 +23,8 @@ final class PlanSubscriptionTest extends AnyFreeSpec with Matchers {
   private final class Subscribed(listening: Boolean = true) {
     private val owner = new ManualOwner
     private val messages = EventBus[Message]()
-    val saved = mutable.ListBuffer.empty[(LamportTimestamp, StepUpdates | Plan.Settings | Rename)]
-    val received = mutable.ListBuffer.empty[StepUpdates | Plan.Settings | Rename]
+    val saved = mutable.ListBuffer.empty[(LamportTimestamp, StepUpdates | Plan.Settings | Rename | CompletionUpdate)]
+    val received = mutable.ListBuffer.empty[StepUpdates | Plan.Settings | Rename | CompletionUpdate]
     var unsubscribed = 0
 
     val subscription: PlanSubscription =

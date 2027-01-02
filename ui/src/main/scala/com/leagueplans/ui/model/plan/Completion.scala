@@ -1,8 +1,13 @@
 package com.leagueplans.ui.model.plan
 
+import com.leagueplans.codec.decoding.Decoder
+import com.leagueplans.codec.encoding.Encoder
 import com.leagueplans.ui.model.common.forest.Forest
 
 object Completion {
+  given Encoder[Completion] = Encoder.derived
+  given Decoder[Completion] = Decoder.derived
+
   val none: Completion = Completion(ticked = Set.empty)
 
   /** Whether the step can be ticked: a step without substeps, or a repeated step, which is ticked along

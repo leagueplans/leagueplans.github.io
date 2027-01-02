@@ -7,7 +7,7 @@ import com.leagueplans.ui.dom.planning.plan.history.{PlanHistory, UndoToasts}
 import com.leagueplans.ui.dom.planning.player.Visualiser
 import com.leagueplans.ui.dom.plans.{OpenPlan, PlanManager}
 import com.leagueplans.ui.dom.planning.section.{RenderModeControl, SectionContext, SectionDef, SectionKey, Sections, SelectedSection}
-import com.leagueplans.ui.model.plan.{Plan, Step}
+import com.leagueplans.ui.model.plan.{Completion, Plan, Step}
 import com.leagueplans.ui.model.player.{Cache, FocusContext, ViewerAccount}
 import com.leagueplans.ui.model.status.StatusTracker
 import com.leagueplans.ui.projection.client.{StepLoops, StepTimings, WorkerFailure}
@@ -81,7 +81,7 @@ object PlanningPage {
       forester.signal.map(_.nodes.valuesIterator.exists(_.directEffects.underlying.nonEmpty)).distinct
     val stepHover = StepHover()
 
-    val currentPlan = Signal.combine(openPlan.name, forester.signal, settings).map(Plan(_, _, _))
+    val currentPlan = Signal.combine(openPlan.name, forester.signal, settings).map(Plan(_, _, _, Completion.none))
 
     val planElement =
       PlanElement(

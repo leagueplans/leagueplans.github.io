@@ -2,7 +2,7 @@ package com.leagueplans.ui.storage.worker
 
 import com.leagueplans.planformat.PlanMetadata
 import com.leagueplans.ui.model.plan.Plan
-import com.leagueplans.ui.storage.model.{PlanExport, PlanID, PlanList, Rename, StepUpdates}
+import com.leagueplans.ui.storage.model.{CompletionUpdate, PlanExport, PlanID, PlanList, Rename, StepUpdates}
 import com.leagueplans.ui.storage.model.errors.FileSystemError as UIError
 import com.leagueplans.ui.storage.opfs.{PlansDirectory, RootDirectory}
 import com.leagueplans.ui.storage.worker.PlanStorage.convert
@@ -58,7 +58,7 @@ private final class PlanStorage(scope: WorkerScope) {
   ): EventStream[Either[UIError, Plan]] =
     withDirectory(_.read(planID, onProgress))
 
-  def applyUpdate(planID: PlanID, update: StepUpdates | Plan.Settings | Rename): EventStream[Either[UIError, ?]] =
+  def applyUpdate(planID: PlanID, update: StepUpdates | Plan.Settings | Rename | CompletionUpdate): EventStream[Either[UIError, ?]] =
     withDirectory(_.applyUpdate(planID, update))
 
   def delete(planID: PlanID): EventStream[Either[UIError, ?]] =

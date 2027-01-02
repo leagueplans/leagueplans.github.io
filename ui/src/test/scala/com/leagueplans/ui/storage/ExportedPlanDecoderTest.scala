@@ -3,7 +3,7 @@ package com.leagueplans.ui.storage
 import com.leagueplans.codec.encoding.Encoder
 import com.leagueplans.planformat.PlanMetadata
 import com.leagueplans.ui.model.common.forest.Forest
-import com.leagueplans.ui.model.plan.{Plan, Step, StepDetails}
+import com.leagueplans.ui.model.plan.{Completion, Plan, Step, StepDetails}
 import com.leagueplans.ui.model.player.mode.Armageddon
 import com.leagueplans.ui.storage.model.{PlanExport, StepMappings}
 import com.leagueplans.ui.storage.opfs.PlanDirectory
@@ -22,7 +22,8 @@ final class ExportedPlanDecoderTest extends AnyFreeSpec with Matchers with Eithe
   private val plan = Plan(
     "Plan",
     Forest.from(List(parent, child).map(step => step.id -> step).toMap, Map(parent.id -> List(child.id)), List(parent.id)),
-    Armageddon.settings
+    Armageddon.settings,
+    Completion(Set(child.id))
   )
 
   /** The mock file system completes every operation as soon as it's asked to */
@@ -68,6 +69,19 @@ final class ExportedPlanDecoderTest extends AnyFreeSpec with Matchers with Eithe
 
     "ignores them even if they can't be decoded" in {
       run(ExportedPlanDecoder.decode(withUnreadableStray)).value._2 shouldEqual plan
+    }
+
+    "keeps which steps are done, leaving out any that aren't in the plan" in {
+      val deleted = Step.ID.fromString("deleted")
+      val exported = exportAfter(_ => ()).copy(completion = Some(Encoder.encode(Completion(Set(child.id, deleted)))))
+      run(ExportedPlanDecoder.decode(exported)).value._2.completion shouldEqual Completion(Set(child.id))
+    }
+
+    "has no steps done if that's missing, as in older files, or can't be decoded" in {
+      List(None, Some(Encoder.encode("Not a completion"))).foreach { completion =>
+        val decoded = run(ExportedPlanDecoder.decode(exportAfter(_ => ()).copy(completion = completion))).value._2
+        decoded shouldEqual plan.copy(completion = Completion.none)
+      }
     }
 
     "reconciles a damaged structure" in {

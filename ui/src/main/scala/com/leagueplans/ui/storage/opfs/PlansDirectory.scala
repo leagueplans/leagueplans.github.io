@@ -2,7 +2,7 @@ package com.leagueplans.ui.storage.opfs
 
 import com.leagueplans.planformat.PlanMetadata
 import com.leagueplans.ui.model.plan.Plan
-import com.leagueplans.ui.storage.model.{PlanExport, PlanID, PlanList, Rename, StepUpdates}
+import com.leagueplans.ui.storage.model.{CompletionUpdate, PlanExport, PlanID, PlanList, Rename, StepUpdates}
 import com.leagueplans.uicommon.utils.airstream.EventStreamOps.{andThen, safeSequence}
 import com.leagueplans.uicommon.wrappers.opfs.FileSystemError.*
 import com.leagueplans.uicommon.wrappers.opfs.{DirectoryHandleLike, FileSystemError}
@@ -68,7 +68,7 @@ final class PlansDirectory[T : DirectoryHandleLike](underlying: T) {
   
   def applyUpdate(
     planID: PlanID,
-    update: StepUpdates | Plan.Settings | Rename
+    update: StepUpdates | Plan.Settings | Rename | CompletionUpdate
   ): EventStream[Either[FileSystemError, ?]] =
     getPlanDirectory(planID).andThen {
       case None => EventStream.fromValue(Left(FileDoesNotExist(planID)), emitOnce = true)

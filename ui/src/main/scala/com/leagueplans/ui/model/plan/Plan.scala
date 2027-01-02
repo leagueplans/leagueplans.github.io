@@ -53,8 +53,10 @@ object Plan {
   }
 }
 
+/** @param completion can hold steps that aren't in the plan, as undoing a deletion brings them back */
 final case class Plan(
   name: String,
   steps: Forest[Step.ID, Step],
-  settings: Plan.Settings
+  settings: Plan.Settings,
+  completion: Completion
 )

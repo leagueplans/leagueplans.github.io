@@ -18,7 +18,7 @@ object PlanDownload {
     compress(plan).map(save(name, _))
 
   /** The file for a plan as it is on the page, which may have changes that were never saved. It's the same as
-    * if the plan were saved now, then downloaded. */
+    * if the plan were saved now, then downloaded, so it leaves out which steps are done. */
   def toExport(plan: Plan): PlanExport =
     PlanExport(
       Encoder.encode(PlanMetadata(plan.name)),

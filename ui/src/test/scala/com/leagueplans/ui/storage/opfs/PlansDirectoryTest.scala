@@ -3,7 +3,7 @@ package com.leagueplans.ui.storage.opfs
 import com.leagueplans.planformat.{PlanMetadata, SchemaVersion}
 import com.leagueplans.ui.model.common.forest.Forest
 import com.leagueplans.ui.model.common.forest.Forest.Update
-import com.leagueplans.ui.model.plan.{Plan, Step}
+import com.leagueplans.ui.model.plan.{Completion, Plan, Step}
 import com.leagueplans.ui.model.player.mode.{Annihilation, Armageddon}
 import com.leagueplans.ui.storage.model.{PlanID, PlanList, Rename, StepUpdates}
 import com.leagueplans.uicommon.wrappers.opfs.FileSystemError.StorageQuotaExceeded
@@ -19,7 +19,7 @@ import scala.scalajs.js.Date
 import scala.util.Using
 
 final class PlansDirectoryTest extends AnyFreeSpec with Matchers with EitherValues with OptionValues {
-  private val plan = Plan("Plan", Forest.empty, Armageddon.settings)
+  private val plan = Plan("Plan", Forest.empty, Armageddon.settings, Completion.none)
 
   /** The mock file system completes every operation as soon as it's asked to */
   private def run[T](stream: => EventStream[T]): T =
@@ -34,7 +34,8 @@ final class PlansDirectoryTest extends AnyFreeSpec with Matchers with EitherValu
   private val family = Plan(
     "Family",
     Forest.from(Map(parent.id -> parent, child.id -> child), Map(parent.id -> List(child.id)), List(parent.id)),
-    Armageddon.settings
+    Armageddon.settings,
+    Completion.none
   )
 
   /** A saved plan, last changed long ago */
