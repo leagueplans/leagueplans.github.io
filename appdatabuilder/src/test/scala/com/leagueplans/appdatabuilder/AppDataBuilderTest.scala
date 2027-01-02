@@ -2,7 +2,7 @@ package com.leagueplans.appdatabuilder
 
 import cats.data.NonEmptyList
 import com.leagueplans.common.model.AcceptedItems.Retirement
-import com.leagueplans.common.model.{AcceptedItems, AcceptedShops, InfoboxKey, Item, ItemData, RetiredItem, Shop, ShopLine}
+import com.leagueplans.common.model.{AcceptedItems, AcceptedShops, InfoboxKey, Item, ItemData, Place, RetiredItem, Shop, ShopLine}
 import io.circe.parser.decode
 import io.circe.syntax.EncoderOps
 import org.scalatest.freespec.AnyFreeSpec
@@ -41,6 +41,13 @@ final class AppDataBuilderTest extends AnyFreeSpec with Matchers with EitherValu
   // Items 10 and 11, and 13, which has gone but is still shown in plans
   private val icons = Set("10/1.png", "11/1.png", "11/5.png", "13/1.png")
 
+  private val places = Vector(Place("Abalone Cliffs", x = 3105, y = 2518, plane = 0, Place.Kind.Local))
+
+  private def writePlaces(checkout: Path, places: String): Unit = {
+    val directory = Files.createDirectories(checkout.resolve("places"))
+    Files.writeString(directory.resolve("places.json"), places): Unit
+  }
+
   private def withCheckout(items: String, icons: Set[String])(check: Path => Assertion): Assertion = {
     val checkout = Files.createTempDirectory("app-data-builder")
     try {
@@ -51,6 +58,7 @@ final class AppDataBuilderTest extends AnyFreeSpec with Matchers with EitherValu
         Files.createDirectories(file.getParent)
         Files.writeString(file, "icon")
       }
+      writePlaces(checkout, places.asJson.noSpaces)
       check(checkout)
     } finally
       Using.resource(Files.walk(checkout))(_.sorted(Comparator.reverseOrder[Path]).forEach(Files.delete(_)))
@@ -101,6 +109,11 @@ final class AppDataBuilderTest extends AnyFreeSpec with Matchers with EitherValu
         decode[AcceptedShops](AppDataBuilder.build(checkout).value.shops).value shouldBe AcceptedShops.empty
       )
 
+    "gives the app the wiki's places" in
+      withCheckout(accepted.asJson.noSpaces, icons)(checkout =>
+        decode[Vector[Place]](AppDataBuilder.build(checkout).value.wikiPlaces).value shouldBe places
+      )
+
     "writes every file" in
       withCheckout(accepted.asJson.noSpaces, icons) { checkout =>
         val output = checkout.resolve("output").resolve("game-data")
@@ -110,7 +123,8 @@ final class AppDataBuilderTest extends AnyFreeSpec with Matchers with EitherValu
           AppDataBuilder.AppData(
             Files.readString(output.resolve("items.json")),
             Files.readString(output.resolve("retiredItems.json")),
-            Files.readString(output.resolve("shops.json"))
+            Files.readString(output.resolve("shops.json")),
+            Files.readString(output.resolve("wikiPlaces.json"))
           )
       }
 
@@ -159,6 +173,12 @@ final class AppDataBuilderTest extends AnyFreeSpec with Matchers with EitherValu
 
           writeShops(checkout, "{}", "overrides.json")
           AppDataBuilder.build(checkout).left.value.loneElement should startWith("overrides.json could not be understood")
+        }
+
+      "places it can't read" in
+        withCheckout(accepted.asJson.noSpaces, icons) { checkout =>
+          writePlaces(checkout, """[{"name":"Abalone Cliffs"}]""")
+          AppDataBuilder.build(checkout).left.value.loneElement should startWith("places.json could not be understood")
         }
 
       "writing anything when there's a problem" in

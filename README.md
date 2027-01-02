@@ -22,7 +22,7 @@ Only `ui`, and the projects it's built from, reach the site. The rest are tools 
 | [`taskimporter`](taskimporter) | A page for merging a new league's tasks into the app's |
 | [`maprenderer`](maprenderer/README.md) | Renders map images from the game's cache, for the [map-tiles](https://github.com/leagueplans/map-tiles) repository |
 
-The items and their icons are in a repository of their own, [game-data](https://github.com/leagueplans/game-data). The rest of the data that the app loads, such as quests and league tasks, is in [`ui/src/main/web/data`](ui/src/main/web/data).
+The items and their icons, the shops, and the wiki's places are in a repository of their own, [game-data](https://github.com/leagueplans/game-data). The rest of the data that the app loads, such as quests and league tasks, is in [`ui/src/main/web/data`](ui/src/main/web/data).
 
 ## Running it
 
