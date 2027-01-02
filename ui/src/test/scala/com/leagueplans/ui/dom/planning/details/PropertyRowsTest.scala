@@ -16,5 +16,25 @@ final class PropertyRowsTest extends AnyFreeSpec with Matchers {
         PropertyRows.describeDuration(Duration.ticks(0)) shouldBe "No duration"
       }
     }
+
+    "parseRepetitions" - {
+      "reads a number of times, with or without the sign the row shows" in {
+        PropertyRows.parseRepetitions(" 5 ") shouldBe Right(5)
+        PropertyRows.parseRepetitions("×5") shouldBe Right(5)
+        PropertyRows.parseRepetitions("x 5") shouldBe Right(5)
+      }
+
+      "accepts from once to the most the planner can keep up with" in {
+        PropertyRows.parseRepetitions("0").isLeft shouldBe true
+        PropertyRows.parseRepetitions("1") shouldBe Right(1)
+        PropertyRows.parseRepetitions("10000") shouldBe Right(10000)
+        PropertyRows.parseRepetitions("10001").isLeft shouldBe true
+      }
+
+      "rejects anything but a whole number" in {
+        PropertyRows.parseRepetitions("").isLeft shouldBe true
+        PropertyRows.parseRepetitions("2.5").isLeft shouldBe true
+      }
+    }
   }
 }
