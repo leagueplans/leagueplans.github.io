@@ -11,6 +11,9 @@
   grid-template-areas:
     "banner banner banner"
     "state  plan   details";
+  /* The details slide in from past the page edge, which mustn't add a scrollbar. They're cut off
+   * here, rather than at their own edge, as the handle that resizes them straddles it. */
+  overflow-x: clip;
 }
 
 /* Too narrow for three columns, so the step details sit under the plan */
@@ -89,8 +92,7 @@
   grid-area: details;
   min-width: 0;
   min-height: 0;
-  /* The details slide in from past the page edge, which mustn't add a scrollbar */
-  overflow: clip;
+  overflow-y: clip;
 
   border-left: 2px solid black;
   background-color: var(--bg-base);
