@@ -39,8 +39,14 @@ object PurchaseSplits {
     }
 
   /** Splits worth suggesting, from the fewest refreshes to the cheapest. Each costs less than the one
-    * before, as otherwise there's no reason to pick it. */
-  def suggested(line: ShopLine, quantity: Int, arrivalStock: Option[Int], refresh: ShopRefresh): List[Split] =
+    * before, as otherwise there's no reason to pick it. If there are too many, the cheapest is kept
+    * along with the quickest. */
+  def suggested(line: ShopLine, quantity: Int, arrivalStock: Option[Int], refresh: ShopRefresh): List[Split] = {
+    val splits = worthwhile(line, quantity, arrivalStock, refresh)
+    if (splits.sizeIs > mostSuggested) splits.take(mostSuggested - 1) :+ splits.last else splits
+  }
+
+  private def worthwhile(line: ShopLine, quantity: Int, arrivalStock: Option[Int], refresh: ShopRefresh): List[Split] =
     most(line, arrivalStock, refresh).toList.flatMap { most =>
       val bundle = ShopPricing.smallestBundle(line.pricing)
       val currency = mainCurrency(line)
@@ -61,6 +67,5 @@ object PurchaseSplits {
           if (kept.headOption.forall(last => cost(split) < cost(last))) split :: kept else kept
         }
         .reverse
-        .take(mostSuggested)
     }
 }

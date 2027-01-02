@@ -24,6 +24,16 @@ final class PurchaseSplitsTest extends AnyFreeSpec with Matchers {
       suggested(1) shouldBe List((1, 7L))
     }
 
+    "keeps the quickest and the cheapest when there are too many" in {
+      val stocked = line(knife).copy(stock = Some(60))
+      def perRefresh(quantity: Int): List[Int] =
+        PurchaseSplits.suggested(stocked, quantity, None, ShopRefresh.World).map(_.perRefresh)
+
+      perRefresh(25) shouldBe List(25, 10, 5, 1)
+      perRefresh(50) shouldBe List(50, 25, 10, 1)
+      perRefresh(100) shouldBe List(60, 50, 25, 1)
+    }
+
     "starts from the stock on arrival, where that counts" in {
       suggested(12, arrivalStock = Some(2)).map(_._1).head shouldBe 2
       suggested(12, ShopRefresh.Reopen, arrivalStock = Some(2)).map(_._1).head shouldBe 5
