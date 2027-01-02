@@ -57,7 +57,7 @@ object AddResults {
       case 0 => "No items match."
       case 1 => s"Add to the $place: 1 item matches."
       case n if n <= limit => s"Add to the $place: $n items match."
-      case n => s"Add to the $place: $n items match, showing the first $limit."
+      case n => s"Add to the $place: ${n.withCommas} items match, showing the first $limit."
     }
   }
 
