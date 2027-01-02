@@ -12,7 +12,7 @@ import com.leagueplans.uicommon.facades.floatingui.Placement
 import com.leagueplans.uicommon.wrappers.floatingui.FloatingConfig
 import com.raquo.airstream.core.Signal
 import com.raquo.airstream.state.Var
-import com.raquo.laminar.api.{L, StringSeqValueMapper, eventPropToProcessor, textToTextNode}
+import com.raquo.laminar.api.{L, enrichSource, StringSeqValueMapper, eventPropToProcessor, textToTextNode}
 
 import scala.scalajs.js
 import scala.scalajs.js.annotation.JSImport
@@ -54,6 +54,7 @@ object BankElement {
       searchBar(query, playerSignal, cache),
       L.div(
         L.cls(Styles.scroller),
+        L.inContext(scroller => query.signal.changes --> (_ => scroller.ref.scrollTop = 0)),
         DepositoryStacks.within(matchingStacks, capacity, Layout.FillWidth, toElement),
         L.child.maybe <-- DepositoryStacks.beyond(matchingStacks, capacity, renderLimit = 80, layout = Layout.FillWidth, toElement = toElement),
         L.child.maybe <-- Signal.combine(stacks, matchingStacks, query.signal).map((all, matching, query) =>
