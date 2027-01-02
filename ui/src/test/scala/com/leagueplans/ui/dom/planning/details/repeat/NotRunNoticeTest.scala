@@ -15,7 +15,7 @@ final class NotRunNoticeTest extends AnyFreeSpec with Matchers {
       Step(Step.ID.fromString(id), StepDetails(id).copy(repetitions = repetitions))
 
     def loop(reps: Int*): StepLoop =
-      StepLoop(until, LoopPasses(reps.size, reps.min, reps.max, first = List.empty, problems = List.empty, hasMoreProblems = false))
+      StepLoop(until, LoopPasses(reps.size, reps.min, reps.max, alwaysMet = true, first = List.empty, problems = List.empty, hasMoreProblems = false))
 
     val inner = step("inner", until)
     val outer = step("outer", until)

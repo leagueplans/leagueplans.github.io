@@ -23,14 +23,22 @@ object LoopSummary {
     if (passes.fewest == passes.most) passes.most.withCommas
     else s"${passes.fewest.withCommas}–${passes.most.withCommas}"
 
-  /** Such as "Runs 412 times, until Hunter reaches level 60" */
+  /** Such as "Runs 412 times, until Hunter reaches level 60", or what stopped the step if it wasn't that */
   def tooltip(condition: StopCondition, passes: Option[LoopPasses], items: Item.ID => Item): String = {
     val until = StopConditions.describe(condition, items)
     passes match {
       case None => s"Repeats until $until. Working out how many times that takes…"
-      case Some(passes) if passes.count > 1 => s"Runs ${ran(passes)} each time the plan reaches this step, until $until"
+      case Some(passes) if passes.count > 1 =>
+        s"Runs ${ran(passes)} each time the plan reaches this step, ${if (passes.alwaysMet) "until" else "though it repeats until"} $until"
       case Some(passes) if passes.most == 0 => s"Doesn't run, though it repeats until $until"
-      case Some(passes) => s"Runs ${times(passes.most)}, until $until"
+      case Some(passes) =>
+        val ending = passes.first.headOption.map(_.outcome) match {
+          case Some(LoopRun.Outcome.StoppedBefore(passing)) => s"stopping before ${describeStoppingBefore(passing, items)}"
+          case Some(LoopRun.Outcome.ReachedMax(_)) => s"its limit, though it repeats until $until"
+          case _ if passes.alwaysMet => s"until $until"
+          case _ => s"though it repeats until $until"
+        }
+        s"Runs ${times(passes.most)}, $ending"
     }
   }
 
@@ -50,8 +58,7 @@ object LoopSummary {
             val first = if (named.size == 1) " first" else ""
             s"Stops after running ${times(run.reps)}: ${named.mkString(" and ")}$first"
           case LoopRun.Outcome.StoppedBefore(passing) =>
-            val named = passing.collect { case leaf: StopConditions.Leaf => StopConditions.describeStoppingBefore(leaf, items) }
-            s"Stops after running ${times(run.reps)}, before ${named.mkString(" and ")}"
+            s"Stops after running ${times(run.reps)}, before ${describeStoppingBefore(passing, items)}"
           case LoopRun.Outcome.ReachedMax(max) =>
             s"Stops at its limit of ${max.withCommas} ${if (max == 1) "time" else "times"}"
           case _ =>
@@ -67,6 +74,9 @@ object LoopSummary {
       case _ =>
         s"Runs ${ran(passes)}, on each of the ${passes.count.withCommas} times the plan reaches this step"
     }
+
+  private def describeStoppingBefore(passing: List[StopCondition], items: Item.ID => Item): String =
+    passing.collect { case leaf: StopConditions.Leaf => StopConditions.describeStoppingBefore(leaf, items) }.mkString(" and ")
 
   private def stopsForAnyOfSeveral(repetitions: Repetitions): Boolean =
     repetitions match {

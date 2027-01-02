@@ -64,6 +64,7 @@ object LoopMessages {
       count = tally.count,
       fewest = tally.fewest,
       most = tally.most,
+      alwaysMet = tally.alwaysMet,
       first = tally.first.toList.map((run, _) => run.copy(passedOn = run.passedOn.take(LoopTally.issueLimit))),
       problems = missingItems(condition, cache) ++ problems,
       hasMoreProblems = messages.size > LoopTally.issueLimit || (nested && tally.hasMoreIssues)

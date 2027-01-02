@@ -75,6 +75,34 @@ final class LoopSummaryTest extends AnyFreeSpec with Matchers {
           "Runs once each time the plan reaches this step, until Hunter reaches level 60"
       }
 
+      "says that a step stopped at its limit, not that it reached its goal" in {
+        LoopSummary.tooltip(hunter60, Some(summarise(hunter60, List(run(5, LoopRun.Outcome.ReachedMax(5))))), items) shouldBe
+          "Runs 5 times, its limit, though it repeats until Hunter reaches level 60"
+      }
+
+      "says what a step stopped before" in {
+        LoopSummary.tooltip(noFeathers, Some(summarise(noFeathers, List(run(600, LoopRun.Outcome.StoppedBefore(List(noFeathers)))))), items) shouldBe
+          "Runs 600 times, stopping before Feather runs out"
+      }
+
+      "doesn't say that a step which gave up reached its goal" in {
+        List(LoopRun.Outcome.NoProgress, LoopRun.Outcome.TooSlow(1_000_000)).map(outcome =>
+          LoopSummary.tooltip(hunter60, Some(summarise(hunter60, List(run(1, outcome)))), items)
+        ).distinct shouldBe List("Runs once, though it repeats until Hunter reaches level 60")
+      }
+
+      "doesn't say that every pass reached the goal when a later one didn't" in {
+        val passes = List.fill(LoopPasses.firstLimit)(run(5, LoopRun.Outcome.Met(List(hunter60)))) :+ run(5, LoopRun.Outcome.ReachedMax(5))
+        LoopSummary.tooltip(hunter60, Some(summarise(hunter60, passes)), items) shouldBe
+          "Runs 5 times each time the plan reaches this step, though it repeats until Hunter reaches level 60"
+      }
+
+      "says that every pass reached the goal when some had already met it" in {
+        val passes = List(run(5, LoopRun.Outcome.Met(List(hunter60))), run(0, LoopRun.Outcome.AlreadyMet(List(hunter60))))
+        LoopSummary.tooltip(hunter60, Some(summarise(hunter60, passes)), items) shouldBe
+          "Runs 0–5 times each time the plan reaches this step, until Hunter reaches level 60"
+      }
+
       "says the times are being worked out before they're known" in {
         LoopSummary.tooltip(hunter60, None, items) shouldBe
           "Repeats until Hunter reaches level 60. Working out how many times that takes…"

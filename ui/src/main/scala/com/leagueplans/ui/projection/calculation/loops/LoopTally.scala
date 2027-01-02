@@ -40,8 +40,14 @@ object LoopTally {
 
   def empty[ID]: LoopTally[ID] =
     LoopTally(
-      count = 0, fewest = 0, most = 0, latestReps = 0, first = Vector.empty, issues = Vector.empty, hasMoreIssues = false
+      count = 0, fewest = 0, most = 0, latestReps = 0, alwaysMet = true, first = Vector.empty, issues = Vector.empty, hasMoreIssues = false
     )
+
+  private def isMet(outcome: LoopRun.Outcome): Boolean =
+    outcome match {
+      case LoopRun.Outcome.AlreadyMet(_) | LoopRun.Outcome.Met(_) => true
+      case _ => false
+    }
 
   /** What went wrong with a pass, each with the step's own repetition that it happened on, if it
     * happened on one */
@@ -61,6 +67,7 @@ object LoopTally {
   * Its size doesn't grow with how many there are, as a step can be passed millions of times.
   *
   * @param latestReps how many repetitions the latest pass played
+  * @param alwaysMet whether the condition was met by the end of every pass so far
   * @param first the first few passes, and where each was played
   * @param issues each different thing that went wrong, in the order they first did
   * @param hasMoreIssues whether there were others, which aren't kept
@@ -70,6 +77,7 @@ final case class LoopTally[ID](
   fewest: Int,
   most: Int,
   latestReps: Int,
+  alwaysMet: Boolean,
   first: Vector[(LoopRun, LoopTally.Path[ID])],
   issues: Vector[(LoopTally.Issue, LoopTally.Places[ID])],
   hasMoreIssues: Boolean
@@ -92,6 +100,7 @@ final case class LoopTally[ID](
       fewest = if (count == 0) run.reps else math.min(fewest, run.reps),
       most = math.max(most, run.reps),
       latestReps = run.reps,
+      alwaysMet = alwaysMet && LoopTally.isMet(run.outcome),
       first = if (first.size < LoopPasses.firstLimit) first :+ (run, path) else first,
       issues = updatedIssues,
       hasMoreIssues = more
