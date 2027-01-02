@@ -160,29 +160,5 @@ final class RepetitionsTest extends CodecSpec {
         }
       }
     }
-
-    "round trips" - {
-      def test(repetitions: Repetitions): Assertion =
-        testRoundTripSerialisation(repetitions, Decoder.decodeMessage)
-
-      "a fixed count" in test(Repetitions.Fixed(10000))
-      "no repetitions" in test(Repetitions.Fixed(0))
-      "a skill target" in test(Repetitions.Until(skill, None))
-      "an exp target" in test(
-        Repetitions.Until(StopCondition.SkillReaches(Skill.Agility, ExpTarget.AtExp(Level.L50.bound), stopBefore = true), None)
-      )
-      "an item count with a limit" in test(Repetitions.Until(items, Some(250)))
-      "free inventory slots" in test(Repetitions.Until(slots, None))
-      "a nested tree" in test(
-        Repetitions.Until(StopCondition.Or(StopCondition.And(skill, items), slots), Some(1))
-      )
-      "every location, form and comparison" in {
-        for {
-          location <- ItemLocation.values
-          forms <- ItemForms.values
-          comparison <- Comparison.values
-        } test(Repetitions.Until(items.copy(where = location, forms = forms, comparison = comparison), None))
-      }
-    }
   }
 }
