@@ -62,17 +62,20 @@ object DurationText {
 
   private def toSeconds(seconds: BigInt): Either[String, Duration] =
     if (seconds > maxSeconds)
-      Left(s"Break the time up with a \"log back in\" step (max ${format(Duration.seconds(maxSeconds))})")
+      Left(tooLong(format(Duration.seconds(maxSeconds))))
     else
       Right(Duration.seconds(seconds.toInt))
 
   private def toTicks(ticks: String): Either[String, Duration] = {
     val count = BigInt(ticks)
     if (count > maxTicks)
-      Left(s"Break the time up with a \"log back in\" step (max $maxTicks ticks)")
+      Left(tooLong(s"$maxTicks ticks (${format(Duration.seconds(maxSeconds))})"))
     else
       Right(Duration.ticks(count.toInt))
   }
+
+  private def tooLong(most: String): String =
+    s"A step can take $most at most, as the game logs you out by then. Use several steps instead."
 
   /** Formats a span of time in the plan, such as when a step starts, e.g. "1h 05m 00s" */
   def formatElapsed(duration: scala.concurrent.duration.Duration): String =
