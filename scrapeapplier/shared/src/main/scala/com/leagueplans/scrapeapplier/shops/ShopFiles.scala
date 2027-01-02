@@ -12,6 +12,9 @@ object ShopFiles {
   /** The accepted shops, which the app is built from and the next scrape is compared against */
   val accepted: List[String] = List("shops", "shops.json")
 
+  /** Corrections to what the wiki says, which each scrape makes. People write them. */
+  val overrides: List[String] = List("shops", "overrides.json")
+
   /** What the last scrape said that a person should look at, so that the next one can say what's new */
   val findings: List[String] = List("shops", "findings.json")
 

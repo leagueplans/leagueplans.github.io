@@ -1,6 +1,6 @@
 package com.leagueplans.scraper.dumper.shops
 
-import com.leagueplans.common.model.{AcceptedItems, ShopScrape}
+import com.leagueplans.common.model.{AcceptedItems, ShopOverrides, ShopScrape}
 import com.leagueplans.scraper.dumper.JsonDumper
 import com.leagueplans.scraper.wiki.decoder.shops.{ShopOwnerDecoder, ShopPageDecoder, ShopTradeDecoder, StorelineRowDecoder}
 import com.leagueplans.scraper.wiki.http.{WikiClient, WikiContentType, WikiSelector}
@@ -14,19 +14,29 @@ import java.nio.file.{Files, Path}
 import scala.util.Try
 
 object ShopDumper {
-  def make(client: WikiClient, accepted: AcceptedItems, targetDirectory: Path): Task[ShopDumper] =
+  def make(
+    client: WikiClient,
+    accepted: AcceptedItems,
+    overrides: ShopOverrides,
+    targetDirectory: Path
+  ): Task[ShopDumper] =
     ZIO.fromTry(
       for {
         target <- Try(targetDirectory.resolve("dump/data/shops.json"))
         _ <- Try(Files.createDirectories(target.getParent))
         dumper <- JsonDumper.make[ShopScrape](target)
-      } yield ShopDumper(client, accepted, dumper)
+      } yield ShopDumper(client, accepted, overrides, dumper)
     )
 }
 
 /** Reads every shop on the wiki, and writes them to a file, unless any of it failed. Their items are
   * given by our own IDs. */
-final class ShopDumper(client: WikiClient, accepted: AcceptedItems, dumper: JsonDumper[ShopScrape]) {
+final class ShopDumper(
+  client: WikiClient,
+  accepted: AcceptedItems,
+  overrides: ShopOverrides,
+  dumper: JsonDumper[ShopScrape]
+) {
   def dump(using Trace): Task[Chunk[PageStream.Error]] =
     for {
       rows <- fetchRows[StorelineRow]("storeline", StorelineRowDecoder.columns)(using StorelineRowDecoder.given_Decoder_StorelineRow)
@@ -36,7 +46,8 @@ final class ShopDumper(client: WikiClient, accepted: AcceptedItems, dumper: Json
       owners <- fetchRows[ShopOwner]("infobox_shop", ShopOwnerDecoder.columns)(using ShopOwnerDecoder.given_Decoder_ShopOwner)
       trades = ShopTrades.byShop(recipes, pages, owners)
       traded = trades.values.flatten.flatMap(trade => trade.item :: trade.materials.map(_._1)).toList
-      names = (rows.flatMap(row => List(row.item, row.currency)) ++ traded).map(_.takeWhile(_ != '#')).filter(_.nonEmpty).distinct
+      replacements = overrides.shops.flatMap(_.items.values.flatten)
+      names = (rows.flatMap(row => List(row.item, row.currency)) ++ traded ++ replacements).map(_.takeWhile(_ != '#')).filter(_.nonEmpty).distinct
       resolved <- client.resolveTitles((pages ++ names).distinct)
       pageIDs = pages.flatMap(page => resolved.get(page).flatMap(_.pageID).map(page -> _)).toMap
       equipment <- fetchRows[ShopKinds.Equipment]("infobox_bonuses", ShopKinds.Equipment.columns)
@@ -49,7 +60,7 @@ final class ShopDumper(client: WikiClient, accepted: AcceptedItems, dumper: Json
         equipment.map(equipment => equipment.item -> equipment).toMap,
         trades
       )
-      scrape = ShopAssembler.assemble(rows, details, ItemMatcher(resolved, infoboxes, accepted))
+      scrape = ShopAssembler.assemble(rows, details, ItemMatcher(resolved, infoboxes, accepted), overrides)
       _ <- ZIO.logInfo(s"Found ${scrape.shops.size} shops, selling ${scrape.shops.map(_.lines.size).sum} things")
       errors = gardenerErrors ++ pageErrors
       // Shops whose pages are missing would look as if they had left the map

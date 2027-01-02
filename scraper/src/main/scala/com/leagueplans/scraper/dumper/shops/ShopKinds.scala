@@ -5,8 +5,8 @@ import io.circe.{Decoder, HCursor}
 
 /** What sort of shop each is, for browsing.
   *
-  * It mostly comes from the icon that the game's map shows, which is missing for some shops and
-  * misleads for others.
+  * It mostly comes from the icon that the game's map shows, which is missing for some shops. Where this
+  * gets one wrong, [[com.leagueplans.common.model.ShopOverrides]] corrects it.
   */
 private[shops] object ShopKinds {
   /** A row of `Bucket:Infobox_bonuses`, which is one version of something that can be worn
@@ -105,74 +105,19 @@ private[shops] object ShopKinds {
       "rope trader"
     )
 
-  /** Shops that can't be told from their icon or stock, or whose icon misleads */
-  private val byPage: Map[String, String] =
-    List(
-      archery -> List("Ava's Odds and Ends", "Hirko"),
-      "Mining" -> List("Ore store", "Ore seller."),
-      "Fishing" -> List("Tiadeche's Karambwan Stall"),
-      "Food and cooking" -> List(
-        "Rok's Chocs Box.",
-        "Culinaromancer's Chest",
-        "Gnome Waiter",
-        "Ali the Kebab seller",
-        "Keepa Kettilon's store"
-      ),
-      "Pubs" -> List("Barmaid", "Raqueel", "Bartender (The Warrens)"),
-      "General stores" -> List(
-        "Trader Stan's Trading Post",
-        "Sigmund the Merchant (shop)",
-        "Shantay Pass Shop",
-        "Neitiznot supplies.",
-        "Legends Guild General Store."
-      ),
-      "Farming" -> List("Gardener Gunnhild", "Malignius Mortifer"),
-      "Crafting" -> List("Miltog's Lamps", "Darkmeyer Lantern Shop"),
-      "Building" -> List("Seb's Shipyard Supplies"),
-      clothes -> List("Trader Sven's Black-market Goods.", "Silk trader", "Contraband yak produce."),
-      "Rewards" -> List("Mixology Rewards")
-    ).flatMap((kind, pages) => pages.map(_ -> kind)).toMap
-
-  /** Shops to find under another kind as well as their usual one. Woodcutting has no icon of its own. */
-  private val alsoUnder: Map[String, String] =
-    List(
-      "Woodcutting" -> List("Perry's Chop-chop Shop", "Bob's Brilliant Axes", "Lunami's Axe Shop", "Forestry Shop"),
-      "Mining" -> List("TzHaar-Hur-Lek's Ore and Gem Store", "TzHaar-Hur-Rin's Ore and Gem Store"),
-      // These mostly sell raw fish
-      "Food and cooking" -> List(
-        "Flosi's Fishmongers",
-        "Port Roberts Fish Stall",
-        "Tiadeche's Karambwan Stall",
-        "Two Feet Charley's Fish Shop"
-      ),
-      clothes -> List("Malignius Mortifer")
-    ).flatMap((kind, pages) => pages.map(_ -> kind)).toMap
-
-  /** Shops that sell mostly weapons or armour, but not for fighting with */
-  private val notForCombat =
-    Set("Diango", "Flower Girl")
-
-  /** Shops where what's worn is clothing rather than armour */
-  private val sellsClothes = Set("Ali's Discount Wares.")
-
   /** @param isGardener whether the wiki lists the page as one of the gardeners who look after crops */
-  def of(page: String, details: Option[ShopPage], isGardener: Boolean, stock: Stock): List[String] = {
-    val extra = alsoUnder.get(page.stripSuffix("."))
+  def of(details: Option[ShopPage], isGardener: Boolean, stock: Stock): List[String] = {
     val main =
-      byPage.get(page)
-        .orElse(details.flatMap(_.icon).flatMap(icon => byIcon.get(icon.toLowerCase)))
+      details.flatMap(_.icon).flatMap(icon => byIcon.get(icon.toLowerCase))
         .orElse(Option.when(isGardener)("Farming"))
         .orElse(capes(stock))
         .orElse(Option.when(isMostlyRunes(stock))(magic))
-        .orElse(Option.when(!stock.takesCoins && stock.takesAnything && extra.isEmpty)("Rewards"))
+        .orElse(Option.when(!stock.takesCoins && stock.takesAnything)("Rewards"))
 
-    val known = extra.toList ++ main
-    if (main.exists(combat.contains))
-      (known ++ sortsOf(stock)).distinct
-    else if (known.isEmpty && isMostlyEquipment(stock) && !notForCombat.contains(page))
-      sortsOf(stock).map(sort => if (sort == armour && sellsClothes.contains(page)) clothes else sort)
+    if (main.exists(combat.contains) || (main.isEmpty && isMostlyEquipment(stock)))
+      (main.toList ++ sortsOf(stock)).distinct
     else
-      known.distinct
+      main.toList
   }
 
   /** Whether an icon isn't one that this knows what to do with */
