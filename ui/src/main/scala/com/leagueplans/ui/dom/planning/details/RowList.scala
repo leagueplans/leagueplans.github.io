@@ -13,7 +13,7 @@ import com.leagueplans.uicommon.wrappers.floatingui.FloatingConfig
 import com.raquo.airstream.core.{EventStream, Observer, Signal}
 import com.raquo.airstream.eventbus.EventBus
 import com.raquo.airstream.state.Var
-import com.raquo.laminar.api.{L, StringSeqValueMapper, enrichSource, eventPropToProcessor, optionToModifier, seqToModifier, textToTextNode}
+import com.raquo.laminar.api.{L, StringSeqValueMapper, enrichSource, eventPropToProcessor, seqToModifier, textToTextNode}
 import com.raquo.laminar.codecs.StringAsIsCodec
 import org.scalajs.dom.DragEvent
 
@@ -27,7 +27,8 @@ object RowList {
   /** @param content what a row shows, given its value and position, which can change with the
     *                player's state
     * @param errors the problems with each row, by position
-    * @param showMet whether rows without problems say they're met, as requirements do
+    * @param showMet whether rows without problems say they're met, as requirements do once they've
+    *                been checked
     * @param editRequests asks the row at a position to start editing its amount
     * @param onReplace told about a row's new value after its amount is edited
     * @param onDelete told about the position of a row whose delete button was clicked
@@ -40,7 +41,7 @@ object RowList {
     amount: T => Option[RowAmounts.Amount],
     withAmount: (T, String) => Either[String, T],
     errors: Signal[Map[Int, List[String]]],
-    showMet: Boolean,
+    showMet: Signal[Boolean],
     selection: RowSelection,
     editRequests: EventStream[Int],
     onReorder: Observer[List[T]],
@@ -103,7 +104,7 @@ object RowList {
     amount: T => Option[RowAmounts.Amount],
     withAmount: (T, String) => Either[String, T],
     errors: Signal[Map[Int, List[String]]],
-    showMet: Boolean,
+    showMet: Signal[Boolean],
     selection: RowSelection,
     editRequests: EventStream[Int],
     onReplace: Observer[(Int, T)],
@@ -164,8 +165,8 @@ object RowList {
               ).amend(L.cls(Styles.amount))
             )
           ),
-          Option.when(showMet)(
-            L.child.maybe <-- rowErrors.map(e => Option.when(e.isEmpty)(L.span(L.cls(Styles.met), "✓ met")))
+          L.child.maybe <-- Signal.combine(showMet, rowErrors).map((showMet, errors) =>
+            Option.when(showMet && errors.isEmpty)(L.span(L.cls(Styles.met), "✓ met"))
           )
         ),
         L.child <-- line.splitOne(_.key) {

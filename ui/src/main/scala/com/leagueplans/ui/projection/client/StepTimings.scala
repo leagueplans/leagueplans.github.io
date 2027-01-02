@@ -11,4 +11,9 @@ import scala.concurrent.duration.Duration
 final class StepTimings(all: Signal[Map[Step.ID, StepTiming]], val endTime: Signal[Duration]) {
   def get(step: Step.ID): Signal[StepTiming] =
     all.map(_.getOrElse(step, StepTiming.unknown)).distinct
+
+  /** Follows a step that can change. Prefer this to switching between signals: if a change to the
+    * plan moves the focus as well, both switch at once, and the older one can finish last. */
+  def get(step: Signal[Step.ID]): Signal[StepTiming] =
+    Signal.combine(step, all).map((step, all) => all.getOrElse(step, StepTiming.unknown)).distinct
 }
