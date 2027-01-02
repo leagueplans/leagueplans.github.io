@@ -16,6 +16,19 @@ object MapPinDecoder {
   def decode(value: List[Term]): Option[MapPin] =
     value.collectFirst { case template: Template if template.name.trim.equalsIgnoreCase("map") => template }.flatMap(pin)
 
+  /** Where a row of a table of locations has someone. The row takes the same parameters as `{{Map}}`, with
+    * a point for each spot they're found in. With several, it's the one nearest the middle, as they can be
+    * too far apart for anyone to be there. */
+  private[decoder] def spot(row: Template): Option[MapPin] =
+    pin(row).map(centre =>
+      points(row)
+        .minByOption((x, y) => math.hypot(x - centre.x, y - centre.y))
+        .fold(centre)((x, y) => centre.copy(x = x, y = y))
+    )
+
+  private def points(map: Template): List[(Int, Int)] =
+    map.anonParams.flatMap(plainText).flatMap(coordinates.findAllMatchIn).map(m => (m.group(1).toInt, m.group(2).toInt))
+
   private def pin(map: Template): Option[MapPin] = {
     val named = map.objects.headOption.fold(Map.empty[String, List[Term]])(_.namedParams)
     def number(key: String): Option[Int] =
@@ -23,11 +36,8 @@ object MapPinDecoder {
 
     val centre =
       number("x").zip(number("y")).orElse {
-        val points = map.anonParams.flatMap(plainText).flatMap(coordinates.findAllMatchIn).map(m => (m.group(1).toInt, m.group(2).toInt))
-        Option.when(points.nonEmpty)((
-          (points.map(_._1).min + points.map(_._1).max) / 2,
-          (points.map(_._2).min + points.map(_._2).max) / 2
-        ))
+        val (xs, ys) = points(map).unzip
+        Option.when(xs.nonEmpty)(((xs.min + xs.max) / 2, (ys.min + ys.max) / 2))
       }
     centre.map((x, y) => MapPin(x, y, number("plane").getOrElse(0), number("zoom"), number("mapID")))
   }

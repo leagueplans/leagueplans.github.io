@@ -6,6 +6,9 @@ import com.leagueplans.scraper.wiki.parser.Term
 import com.leagueplans.scraper.wiki.parser.Term.{Link, Template}
 
 object ShopPageDecoder {
+  /** A row of a table of locations, by any of the names that its template goes by */
+  private val locationRows = Set("locline", "npclocline", "objectlocline", "shoplocline")
+
   /** Some shops are on the page of whoever runs them, which has a person's infobox. The shop's own is
     * used if the page has both. */
   def decode(terms: List[Term]): ShopPage = {
@@ -17,9 +20,25 @@ object ShopPageDecoder {
       infoboxes
         .map(_.objectsInOrder.flatMap(pin))
         .find(_.nonEmpty)
-        .getOrElse(Vector.empty)
+        .getOrElse(inTables(terms))
     )
   }
+
+  /** Someone found in several places can have a table of them in place of a map */
+  private def inTables(terms: List[Term]): Vector[ShopPage.Pin] =
+    terms.collect { case row: Template if locationRows.contains(row.name.trim.toLowerCase) => row }.toVector.flatMap(row =>
+      MapPinDecoder.spot(row).map(
+        ShopPage.Pin(_, shopVersion = None, row.objectsInOrder.headOption.flatMap(_.namedParams.get("location")).flatMap(placeName))
+      )
+    )
+
+  private def placeName(value: List[Term]): Option[String] =
+    Option(
+      value.collect {
+        case Term.Unstructured(raw) => raw
+        case link: Link => link.text
+      }.mkString.trim
+    ).filter(_.nonEmpty)
 
   /** A page whose subject changes, such as after a quest, can have an infobox for each form it takes,
     * inside a switch between them */
@@ -35,7 +54,7 @@ object ShopPageDecoder {
 
   private def pin(version: Template.Object): Option[ShopPage.Pin] =
     version.namedParams.get("map").flatMap(MapPinDecoder.decode).map(
-      ShopPage.Pin(_, version.namedParams.get("shopversion").flatMap(MapPinDecoder.plainText))
+      ShopPage.Pin(_, version.namedParams.get("shopversion").flatMap(MapPinDecoder.plainText), place = None)
     )
 
   private def icon(value: List[Term]): Option[String] =

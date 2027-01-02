@@ -176,15 +176,15 @@ private final class ShopAssembler(
   }
 
   private def locations(page: String, rows: List[StorelineRow]): List[Shop.Location] = {
-    val places = rows.flatMap(_.places).distinct
+    val places =
+      rows.flatMap(_.places).distinct
+        .flatMap((wikitext, regions) => PlaceNameDecoder.decode(wikitext).map(_ -> regions))
+        .distinctBy((name, _) => name)
 
     val locations =
       places
-        .zip(points(page, places.size, rows.flatMap(_.shopVersions).distinct))
-        .flatMap { case ((wikitext, regions), point) =>
-          PlaceNameDecoder.decode(wikitext).map(location(page, _, Regions.listed(regions), point))
-        }
-        .distinctBy(_.name)
+        .zip(points(page, places.map((name, _) => name), rows.flatMap(_.shopVersions).distinct))
+        .map { case ((name, regions), point) => location(page, name, Regions.listed(regions), point) }
 
     if (locations.forall(_.point.isEmpty))
       note("Shops that aren't on the map", page)
@@ -208,31 +208,34 @@ private final class ShopAssembler(
     location
   }
 
-  /** Where each of a shop's places is. The wiki lists places and maps separately, so they can only be
-    * paired if there are as many of each. */
-  private def points(page: String, places: Int, shopVersions: List[String]): List[Option[Shop.Point]] = {
+  /** Where each of a shop's places is. The wiki lists places and maps separately, so unless the maps are
+    * named, they can only be paired if there are as many of each. */
+  private def points(page: String, places: List[String], shopVersions: List[String]): List[Option[Shop.Point]] = {
     val points =
       pins(page, places, shopVersions).map(_.map).map(map =>
         Option.when(!map.mapID.contains(mageArena))(Shop.Point(map.x, map.y, map.plane))
       )
 
-    if (points.size == places)
+    if (points.size == places.size)
       points
     else {
       if (points.sizeIs > 1)
-        note("Shops with a different number of places and maps, of which only the first were paired", s"$page: $places and ${points.size}")
-      points.headOption.flatten :: List.fill(places - 1)(None)
+        note("Shops with a different number of places and maps, of which only the first were paired", s"$page: ${places.size} and ${points.size}")
+      points.headOption.flatten :: List.fill(places.size - 1)(None)
     }
   }
 
   /** The maps to use for a shop. A shopkeeper who moves, such as after a quest, has one for each version
     * of their infobox, and only some of the versions may sell the shop's stock. */
-  private def pins(page: String, places: Int, shopVersions: List[String]): List[ShopPage.Pin] = {
+  private def pins(page: String, places: List[String], shopVersions: List[String]): List[ShopPage.Pin] = {
     val onPage = details.pages.get(page).toList.flatMap(_.pins)
     val selling = shopVersions.flatMap(version => onPage.filter(_.shopVersion.contains(version)))
     val candidates = if (selling.nonEmpty) selling else onPage
+    val named = places.flatMap(name => candidates.find(_.place.exists(_.equalsIgnoreCase(name))))
 
-    if (places != 1)
+    if (named.nonEmpty && named.size == places.size)
+      named
+    else if (places.sizeIs != 1)
       candidates
     else {
       val different = candidates.distinctBy(_.map)
