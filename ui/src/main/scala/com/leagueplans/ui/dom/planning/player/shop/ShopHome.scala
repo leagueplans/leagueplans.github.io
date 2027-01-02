@@ -149,24 +149,23 @@ object ShopHome {
     L.div(
       L.div(
         L.cls(ShopStyles.tiles),
-        L.children <-- visit.showAll.signal.map(all =>
-          (if (all) items else items.take(itemsShown)).toList.map(item =>
-            L.button(
-              L.cls(ShopStyles.tile),
-              L.tpe("button"),
-              ItemPicture.full(item),
-              L.div(
-                L.cls(ShopStyles.tileText),
-                L.span(L.cls(ShopStyles.tileName), item.fullName),
-                L.span(L.cls(ShopStyles.detail), sellers(item, ctx))
-              ),
-              L.title(item.fullName),
-              L.onClick --> (_ => ctx.navigation.open(viewOf(item, ctx)))
-            )
-          )
-        )
+        L.children <-- ShopRow.shownOf(items.toList, itemsShown, visit.showAll)(itemTile(_, ctx))
       ),
       ShopRow.showAllButton(items.size, itemsShown, "items", visit.showAll)
+    )
+
+  private def itemTile(item: Item, ctx: ShopContext): L.Button =
+    L.button(
+      L.cls(ShopStyles.tile),
+      L.tpe("button"),
+      ItemPicture.full(item),
+      L.div(
+        L.cls(ShopStyles.tileText),
+        L.span(L.cls(ShopStyles.tileName), item.fullName),
+        L.span(L.cls(ShopStyles.detail), sellers(item, ctx))
+      ),
+      L.title(item.fullName),
+      L.onClick --> (_ => ctx.navigation.open(viewOf(item, ctx)))
     )
 
   private def sellers(item: Item, ctx: ShopContext): String =

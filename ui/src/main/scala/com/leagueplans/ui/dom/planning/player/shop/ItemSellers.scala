@@ -65,9 +65,7 @@ object ItemSellers {
         L.cls(ShopStyles.scroller),
         L.div(
           L.cls(ShopStyles.rows),
-          L.children <-- Signal.combine(sorted, visit.showAll.signal).map((offers, all) =>
-            (if (all) offers else offers.take(shown)).map(row(_, visit, ctx))
-          )
+          L.children <-- sorted.flatMapSwitch(ShopRow.shownOf(_, shown, visit.showAll)(row(_, visit, ctx)))
         ),
         L.child <-- offers.map(_.size).distinct.map(size =>
           L.div(ShopRow.showAllButton(size, shown, "options", visit.showAll))
