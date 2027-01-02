@@ -29,7 +29,7 @@ object StopConditions {
       case ItemCount(item, where, forms, comparison, quantity, _) =>
         compare(comparison, count(item, where, forms, context), quantity)
       case FreeInventorySlots(comparison, slots, _) =>
-        compare(comparison, ItemEffects.freeInventorySlots(context.player, context.items).toLong, slots)
+        compare(comparison, ItemEffects.spareInventorySlots(context.player, context.items), slots)
       // In milliseconds
       case TimeElapsed(since, atLeast, _) =>
         val elapsed = since match {
