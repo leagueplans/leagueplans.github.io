@@ -181,6 +181,13 @@ private final class ShopAssembler(details: ShopAssembler.Details, items: ItemMat
           if (found.isEmpty)
             note("Places without a region", s"$name ($page)")
 
+          val listed = Regions.listed(region)
+          if (listed.sizeIs > 1)
+            note(
+              "Places that the wiki gives several regions, of which the first was used",
+              s"$name ($page): ${listed.mkString(", ")}"
+            )
+
           Shop.Location(name, found, point)
         }
       }

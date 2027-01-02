@@ -46,12 +46,22 @@ private[shops] object Regions {
       "Wilderness" -> List("Last Man Standing")
     ).flatMap((region, places) => places.map(_ -> region)).toMap
 
-  /** @param raw what the wiki gives as the region. Something that takes several regions to use
-    *            lists them all, starting with the one it's in. */
+  /** @param raw what the wiki gives as the region. See [[listed]]. */
   def of(place: String, raw: String): Option[String] =
-    raw
+    listed(raw)
+      .headOption
+      .orElse(byPlace.collectFirst { case (name, region) if place.contains(name) => region })
+
+  /** The regions that the wiki says a place could be in. There should only be one.
+    *
+    * @param raw what the wiki gives as the region. Commas separate alternatives. One that takes several
+    *            regions to use joins them with "&", starting with the one it's in. */
+  def listed(raw: String): List[String] =
+    raw.split(',').toList.flatMap(firstIn).distinct
+
+  private def firstIn(alternative: String): Option[String] =
+    alternative
       .split("[^A-Za-z]+")
       .flatMap(word => known.find(_.equalsIgnoreCase(word)))
       .headOption
-      .orElse(byPlace.collectFirst { case (name, region) if place.contains(name) => region })
 }

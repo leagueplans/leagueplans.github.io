@@ -316,9 +316,23 @@ final class ShopAssemblerTest extends AnyFreeSpec with Matchers {
         test(knife, pin(1, 2, mapID = Some(26)))(None)("General Store")
     }
 
-    "takes the first region that something is in" in {
-      val shop = assemble(knife.copy(places = List(("[[Lumbridge]]", "Asgarnia&Desert, Asgarnia&Fremennik")))).shops.head
-      shop.locations.map(_.region) shouldBe List(Some("Asgarnia"))
+    "a place with several regions" - {
+      def test(regions: String)(region: String)(findings: ShopScrape.Finding*): Assertion = {
+        val scrape = assemble(knife.copy(places = List(("[[Lumbridge]]", regions))))
+        scrape.shops.flatMap(_.locations).map(_.region) shouldBe Vector(Some(region))
+        scrape.findings shouldBe findings.toList
+      }
+
+      "is in the first, without a report, if the others are only needed to use it" in
+        test("Asgarnia&Desert, Asgarnia&Fremennik")("Asgarnia")()
+
+      "is reported if it could be in any of them" in
+        test("Misthalin,Asgarnia, Kandarin&Desert")("Misthalin")(
+          ShopScrape.Finding(
+            "Places that the wiki gives several regions, of which the first was used",
+            List("Lumbridge (General Store): Misthalin, Asgarnia, Kandarin")
+          )
+        )
     }
 
     "reports a place without a region" in {
