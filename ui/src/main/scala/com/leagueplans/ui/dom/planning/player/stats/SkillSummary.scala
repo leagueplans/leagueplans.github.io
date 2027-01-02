@@ -161,13 +161,13 @@ object SkillSummary {
     Option.when(levels > 0)(L.span(L.cls(Rows.gain), if (levels == 1) "+1 level" else s"+$levels levels"))
 
   /** Exp in tenths, shortened as the skill rows shorten it */
-  private def shorten(tenths: Long): String =
-    if (tenths <= Int.MaxValue) LevelProgress.shorten(Exp.tenths(tenths.toInt))
-    else f"${tenths / 1e7}%.2fM"
+  private[stats] def shorten(tenths: Long): String =
+    if (tenths <= Exp.max.raw) LevelProgress.shorten(Exp.tenths(tenths.toInt))
+    else f"${math.floor(tenths / 100000.0) / 100}%.2fM"
 
   /** Exp in tenths, short enough for a level's spot, such as "940", "15.0K" or "13.93M". The row
     * gives the exact amount too, so this rounds down rather than repeating it. */
-  private def compact(tenths: Long): String = {
+  private[stats] def compact(tenths: Long): String = {
     val whole = tenths / 10
     if (whole >= 1000000) f"${math.floor(whole / 10000.0) / 100}%.2fM"
     else if (whole >= 1000) f"${math.floor(whole / 100.0) / 10}%.1fK"

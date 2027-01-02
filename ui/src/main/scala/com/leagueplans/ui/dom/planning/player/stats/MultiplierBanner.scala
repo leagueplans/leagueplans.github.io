@@ -107,7 +107,7 @@ object MultiplierBanner {
     )
   }
 
-  private def adds(bonus: Bonus): String =
+  private[stats] def adds(bonus: Bonus): String =
     bonus.kind match {
       case ExpMultiplier.Kind.Additive => s"+${times(bonus.value)}"
       case ExpMultiplier.Kind.Multiplicative => s"×${SkillRows.formatMultiplier(bonus.value)}"
