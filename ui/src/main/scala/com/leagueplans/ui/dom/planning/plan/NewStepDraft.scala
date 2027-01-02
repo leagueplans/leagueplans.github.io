@@ -5,6 +5,7 @@ import com.leagueplans.ui.dom.planning.plan.step.KeepInView
 import com.leagueplans.ui.model.common.forest.Forest
 import com.leagueplans.ui.model.plan.Step
 import com.leagueplans.uicommon.dom.OnLeave
+import com.leagueplans.uicommon.dom.form.IgnoreHeldKey
 import com.leagueplans.uicommon.utils.dom.InputMethod
 import com.raquo.airstream.core.{EventStream, Signal}
 import com.raquo.airstream.state.{StrictSignal, Var}
@@ -109,6 +110,8 @@ final class NewStepDraft(forester: Forester[Step.ID, Step]) {
         L.placeholder("Describe the step"),
         L.aria.label("New step"),
         L.value <-- text.signal,
+        // N opens the box, and a held N would type into it
+        IgnoreHeldKey(),
         L.inContext(ctx => L.onInput.mapToValue --> { value =>
           text.set(value)
           fitHeight(ctx.ref)
