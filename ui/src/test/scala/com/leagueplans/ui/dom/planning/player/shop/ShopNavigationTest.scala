@@ -32,6 +32,16 @@ final class ShopNavigationTest extends AnyFreeSpec with Matchers {
       now(navigation.previous) shouldBe None
     }
 
+    "keeps the map while a search is corrected, but not for a new one" in {
+      val navigation = ShopNavigation()
+      navigation.search("cat")
+      now(navigation.current).showsMap.set(true)
+      navigation.search("catherby")
+      now(navigation.current).showsMap.now() shouldBe true
+      navigation.search("varrock")
+      now(navigation.current).showsMap.now() shouldBe false
+    }
+
     "opens an item's card with its shop, once" in {
       val navigation = ShopNavigation()
       navigation.openAt(3, Item.ID(1), Some(500))

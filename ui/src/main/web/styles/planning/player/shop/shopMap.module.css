@@ -1,0 +1,34 @@
+.showSteps {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+}
+
+.showSteps input {
+  margin: 0;
+}
+
+.stockCount {
+  margin-top: 4px;
+}
+
+.stockNames {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, max-content));
+  gap: 1px 12px;
+}
+
+.stockName {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.stockName span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

@@ -46,3 +46,10 @@
   flex: none;
   text-align: right;
 }
+
+.listOptions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px 8px;
+}
