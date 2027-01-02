@@ -167,7 +167,7 @@ object PlanSwitcher {
       Signal.combine(manager.plans, manager.state, current).map {
         case (_, State.Opening(_, _, _) | State.Updating(_, _), _) => "Opening…"
         case (plans, _, Some((id, _))) =>
-          plans.get(id).fold("")(metadata => s"Edited ${PlanRow.formatEdited(metadata.timestamp, new Date())}")
+          plans.get(id).fold("")(metadata => s"Edited ${EditedText.format(metadata.timestamp, new Date())}")
         case _ => ""
       }
 
