@@ -24,13 +24,12 @@ object RenderModeControl {
     renderMode: Var[RenderMode],
     tooltip: Tooltip
   ): L.Div = {
+    val stepID = stepSignal.map(_.id).distinct
     val shape =
-      Signal.combine(stepSignal.map(_.id).distinct, forester.signal).flatMapSwitch((id, forest) =>
-        timings.get(id).map(timing =>
-          Shape(
-            repeats = timing.insideLoop || timing.totalReps > 1,
-            hasSubsteps = forest.children(id).nonEmpty
-          )
+      Signal.combine(stepID, forester.signal, timings.get(stepID)).map((id, forest, timing) =>
+        Shape(
+          repeats = timing.insideLoop || timing.totalReps > 1,
+          hasSubsteps = forest.children(id).nonEmpty
         )
       ).distinct
 

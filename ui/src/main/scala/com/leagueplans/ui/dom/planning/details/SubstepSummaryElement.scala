@@ -27,15 +27,14 @@ object SubstepSummaryElement {
     playersAround: Signal[Option[(Player, Player)]],
     cache: Cache
   ): L.Div = {
+    val stepID = stepSignal.map(_.id).distinct
     val title =
-      Signal.combine(stepSignal.map(_.id).distinct, forestSignal).flatMapSwitch((id, forest) =>
-        timings.get(id).map { timing =>
-          val hasSubsteps = forest.children(id).nonEmpty
-          if (timing.insideLoop) None
-          else if (hasSubsteps) Some("Including substeps")
-          else Option.when(timing.totalReps > 1)("Total effects")
-        }
-      ).distinct
+      Signal.combine(stepID, forestSignal, timings.get(stepID)).map { (id, forest, timing) =>
+        val hasSubsteps = forest.children(id).nonEmpty
+        if (timing.insideLoop) None
+        else if (hasSubsteps) Some("Including substeps")
+        else Option.when(timing.totalReps > 1)("Total effects")
+      }.distinct
 
     L.div(
       L.child.maybe <-- title.map(_.map(title =>
