@@ -14,13 +14,5 @@ final case class ItemIdentity(base: String, variants: List[String])
 
 object ItemIdentity {
   def apply(item: Item): ItemIdentity =
-    ItemIdentity(item.name, item.infobox.version.map(unbracketed))
-
-  private val Bracketed = """\(([^()]*)\)""".r
-
-  private def unbracketed(version: String): String =
-    version match {
-      case Bracketed(inner) => inner
-      case _ => version
-    }
+    ItemIdentity(item.name, item.infobox.version.map(Item.withoutBrackets))
 }

@@ -46,6 +46,16 @@ final class ItemTest extends CodecSpec {
         item(1, "Coins", List("Mage Training Arena")).fullName shouldBe "Coins (Mage Training Arena)"
         item(1, "Bronze axe", List("Normal", "Broken")).fullName shouldBe "Bronze axe (Normal, Broken)"
       }
+
+      "doesn't double the brackets of a version that has its own" in {
+        item(1, "Waterskin", List("(4)")).fullName shouldBe "Waterskin (4)"
+        item(1, "Black mask (i)", List("Soul Wars", "(9)")).fullName shouldBe "Black mask (i) (Soul Wars, 9)"
+      }
+
+      "keeps brackets that are only around part of a version" in {
+        item(1, "Candle lantern", List("Lit (black candle)")).fullName shouldBe "Candle lantern (Lit (black candle))"
+        item(1, "Lantern", List("(lit) (black)")).fullName shouldBe "Lantern ((lit) (black))"
+      }
     }
 
     "imageFor" - {
