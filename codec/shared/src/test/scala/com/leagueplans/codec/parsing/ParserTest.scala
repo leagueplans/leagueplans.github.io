@@ -1,13 +1,13 @@
-package com.leagueplans.codec.serialisation
+package com.leagueplans.codec.parsing
 
 import com.leagueplans.codec.encoding.Encoder
-import com.leagueplans.codec.parsing.{Parser, ParsingFailure, WellFormedCheck}
+import com.leagueplans.codec.serialisation.{Generators, SerialisationSpec}
 import com.leagueplans.codec.{Discriminant, Encoding, FieldNumber}
 import org.scalacheck.{Arbitrary, Gen}
 import org.scalactic.anyvals.PosZInt
 import org.scalatest.Assertion
 
-final class PartialParsingTest extends SerialisationSpec {
+final class ParserTest extends SerialisationSpec {
   override implicit val generatorDrivenConfig: PropertyCheckConfiguration =
     PropertyCheckConfiguration(minSuccessful = 200, sizeRange = PosZInt(10))
 
