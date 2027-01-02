@@ -30,7 +30,8 @@ object TaskDetailsTab {
       fuse,
       id = s"$taskType-task-fuse-search",
       initial = "",
-      maxResults = fuse.elements.size
+      maxResults = fuse.elements.size,
+      maxLength = FuseSearch.quickLength
     )
 
     L.div(

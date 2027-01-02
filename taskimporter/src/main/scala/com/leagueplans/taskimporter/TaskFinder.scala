@@ -59,7 +59,8 @@ object TaskFinder {
     searchType: String
   ): (L.Div, Signal[Option[LeagueTask]]) = {
     val (search, label, results) =
-      FuseSearch(fuse, s"$searchType-search", default, maxResults = 20)
+      // Many tasks start alike, so finding the same one takes all of its text
+      FuseSearch(fuse, s"$searchType-search", default, maxResults = 20, maxLength = Int.MaxValue)
 
     val (radios, selection) = RadioGroup[LeagueTask](
       s"$searchType-radios",

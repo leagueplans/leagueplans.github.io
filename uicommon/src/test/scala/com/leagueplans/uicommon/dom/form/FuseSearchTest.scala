@@ -34,5 +34,24 @@ final class FuseSearchTest extends AnyFreeSpec with Matchers {
         search("shark") shouldEqual List(sharks)
       }
     }
+
+    "search" - {
+      def search(query: String, maxLength: Int = FuseSearch.quickLength): List[String] =
+        FuseSearch.search(fuse, query, maxResults = 10, maxLength).map(_("text"))
+
+      "finds what a long text starts with" in {
+        search(mantaRay) shouldEqual List(mantaRay)
+      }
+
+      "ignores everything after the most it may search for" in {
+        val query = "q" * 32 + goblins.take(32)
+        search(query) shouldEqual List.empty
+        search(query, maxLength = 64) shouldEqual List(goblins)
+      }
+
+      "gives no more results than asked for" in {
+        FuseSearch.search(fuse, "a", maxResults = 1, FuseSearch.quickLength).size shouldEqual 1
+      }
+    }
   }
 }
