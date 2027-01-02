@@ -35,6 +35,7 @@ Everything goes under the target directory:
 | Every scrape | `scrape-report.md` | Read it: see below |
 | `items` | `dump/data/changeset.json`: the items added, removed, and changed since the accepted ones | [`scrapeapplier`](../scrapeapplier) applies it as far as that can go without a person, and the rest is reviewed with [`scrapereviewer`](../scrapereviewer) |
 | `items` | `dump/dynamic/assets/images/items/`: the icons that are new or look different | The same tools copy them in with the items |
+| `wiki-places` | `dump/data/wikiPlaces.json`: every place on the wiki's location, activity, and shop pages, and the pages that couldn't be read | [`scrapeapplier`](../scrapeapplier#places) replaces the accepted places with them |
 | `league-tasks` | `dump/data/tasks.json`: every task in the league | `taskimporter` merges it into the app's tasks |
 | `skill-icons` | `dump/dynamic/assets/images/skill-icons/` | They're copied into `ui/src/main/web/dynamic` |
 
@@ -46,7 +47,8 @@ Logs go to `logs/run.log` in the folder that sbt runs in, and each run replaces 
 
 - **A page that can't be read doesn't stop a scrape.** Whatever couldn't be read is left out of the files. For league tasks that can be a single task, reported under the page that holds the whole league's.
 - **An item on a page that couldn't be read isn't reported as removed.** The changeset lists it as withheld instead.
-- **If a request failed, treat the changeset's removals with suspicion.** The scraper can't tell which pages the request would have returned.
+- **If a request failed, a `wiki-places` scrape fails too.** The places it would have returned would look as if they had gone.
+- **If a request failed in an `items` scrape, treat the changeset's removals with suspicion.** The scraper can't tell which pages the request would have returned.
 
 A scrape stops at once if the target directory already has a `scrape-report.md`, so that two scrapes' files don't mix. Clear the directory first.
 
