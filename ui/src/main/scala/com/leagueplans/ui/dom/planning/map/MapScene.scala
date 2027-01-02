@@ -20,8 +20,8 @@ object MapScene {
   final case class Side(view: Int, surface: Boolean)
 
   object Side {
-    /** A game map is one side. Elsewhere, the world's own layout puts dungeons and other areas
-      * off the surface north of it, far from the surface. */
+    /** A game map is one side. Elsewhere, the world's own layout puts most dungeons and other
+      * areas off the surface north of it, and a few south of it, far from the surface. */
     def of(view: Int, point: WorldPoint): Side =
       Side(view, view != Atlas.elsewhere || isSurface(point))
   }
@@ -380,9 +380,11 @@ object MapScene {
       }
   }
 
-  /** Dungeons and other areas off the surface sit north of it in the game's coordinates */
+  /** Whether a point is in the band of rows that holds the surface. In the game's coordinates, most
+    * dungeons and other areas off the surface sit north of it, and a few, such as Cerberus's rooms,
+    * south of it. */
   def isSurface(point: WorldPoint): Boolean =
-    point.y < 4160
+    point.y >= 2048 && point.y < 4160
 
   /** What the map should show of a plan with nothing focused: its located steps on whichever side
     * has the most of them, so that a few dungeon visits don't take the map away from the rest.
