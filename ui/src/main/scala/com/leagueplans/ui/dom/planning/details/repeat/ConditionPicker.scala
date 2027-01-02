@@ -197,7 +197,8 @@ object ConditionPicker {
               move(-1, node.ref)
             case KeyValue.Enter =>
               event.preventDefault()
-              current.lift(highlighted.now()).foreach(_.pick())
+              // Holding Enter on the button that opens the list would otherwise pick its first entry
+              if (!event.repeat) current.lift(highlighted.now()).foreach(_.pick())
             case _ => ()
           }
         }

@@ -56,7 +56,8 @@ final class NumberField[T](
           case _ if InputMethod.isUsing(event) => ()
           case KeyValue.Enter =>
             event.preventDefault()
-            commit(enter = true)
+            // Holding the Enter that picks a condition would otherwise save its suggested number
+            if (!event.repeat) commit(enter = true)
           case KeyValue.Escape =>
             event.preventDefault()
             event.stopPropagation()
