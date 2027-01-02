@@ -1,8 +1,9 @@
 package com.leagueplans.appdatabuilder
 
 import com.leagueplans.common.model.AcceptedItems.Retirement
-import com.leagueplans.common.model.{AcceptedItems, AcceptedShops, ItemChangeset, ShopOverrides}
+import com.leagueplans.common.model.{AcceptedItems, AcceptedShops, ItemChangeset, Place, ShopOverrides}
 import com.leagueplans.scrapeapplier.items.{ApplyPreview, IDMap, ItemFiles, LinePerEntryPrinter, OutputResolver, ReviewDecisions}
+import com.leagueplans.scrapeapplier.places.PlaceFiles
 import com.leagueplans.scrapeapplier.shops.{ShopChecks, ShopFiles}
 import io.circe.Decoder
 import io.circe.parser.decode
@@ -12,10 +13,10 @@ import java.nio.file.{Files, Path}
 import scala.jdk.CollectionConverters.IteratorHasAsScala
 import scala.util.Using
 
-/** Works out the items and shops that the app loads from a checkout of the game-data repository, which
-  * holds only the accepted data. */
+/** Works out the items, shops, and wiki's places that the app loads from a checkout of the game-data
+  * repository, which holds only the accepted data. */
 object AppDataBuilder {
-  final case class AppData(items: String, retiredItems: String, shops: String)
+  final case class AppData(items: String, retiredItems: String, shops: String, wikiPlaces: String)
 
   /** Takes the checkout and the directory to write to. The build runs it: see `gameData` in
     * build.sbt. */
@@ -29,7 +30,8 @@ object AppDataBuilder {
         Files.createDirectories(output)
         Files.write(output.resolve("items.json"), data.items.getBytes(StandardCharsets.UTF_8))
         Files.write(output.resolve("retiredItems.json"), data.retiredItems.getBytes(StandardCharsets.UTF_8))
-        Files.write(output.resolve("shops.json"), data.shops.getBytes(StandardCharsets.UTF_8)): Unit
+        Files.write(output.resolve("shops.json"), data.shops.getBytes(StandardCharsets.UTF_8))
+        Files.write(output.resolve("wikiPlaces.json"), data.wikiPlaces.getBytes(StandardCharsets.UTF_8)): Unit
     }
   }
 
@@ -41,10 +43,12 @@ object AppDataBuilder {
       _ <- checkOverrides(checkout)
       accepted <- acceptedShops(checkout)
       shops <- AppShops.from(accepted, items)
+      wikiPlaces <- read[Vector[Place]](checkout, PlaceFiles.accepted)
     } yield AppData(
       items = LinePerEntryPrinter.print(AppItems.items(items)),
       retiredItems = LinePerEntryPrinter.print(AppItems.retiredItems(items)),
-      shops = LinePerEntryPrinter.print(shops)
+      shops = LinePerEntryPrinter.print(shops),
+      wikiPlaces = LinePerEntryPrinter.print(wikiPlaces)
     )
 
   private def acceptedShops(checkout: Path): Either[List[String], AcceptedShops] =

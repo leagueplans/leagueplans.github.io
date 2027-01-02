@@ -5,8 +5,8 @@ import com.leagueplans.common.model.Place
 import scala.scalajs.js
 import scala.scalajs.js.annotation.JSImport
 
-/** The places on the wiki's location, activity and shop pages, scraped into the app's data, which fill
-  * the gaps in the game's own place names */
+/** The places on the wiki's location, activity and shop pages, from the game-data repository, which
+  * fill the gaps in the game's own place names */
 object WikiPlaces {
   /** Search works without them, on the game's places */
   private[map] lazy val file: MapFile[Vector[Place]] =
@@ -20,7 +20,7 @@ object WikiPlaces {
 
   /** Only used lazily, since the import can only be resolved by Vite, not in tests */
   private object Url {
-    @js.native @JSImport("/data/wikiPlaces.json?url", JSImport.Default)
+    @js.native @JSImport("@gameData/wikiPlaces.json?url", JSImport.Default)
     def value: String = js.native
   }
 }
