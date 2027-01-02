@@ -11,7 +11,7 @@ final class ShopPageDecoderTest extends AnyFreeSpec with Matchers with EitherVal
     ShopPageDecoder.decode(TermParser.parse(wikitext).value)
 
   private def pin(x: Int, y: Int, mapID: Option[Int] = None, shopVersion: Option[String] = None): ShopPage.Pin =
-    ShopPage.Pin(MapPin(x, y, plane = 0, zoom = None, mapID), shopVersion)
+    ShopPage.Pin(MapPin(x, y, plane = 0, zoom = None, mapID), shopVersion, place = None)
 
   "ShopPageDecoder" - {
     "reads the icon and the map" in {
@@ -65,6 +65,35 @@ final class ShopPageDecoderTest extends AnyFreeSpec with Matchers with EitherVal
           |}}
           |}}""".stripMargin
       ) shouldBe ShopPage(Some("Pub"), Vector(pin(2222, 2222)))
+    }
+
+    "reads the tables of locations" - {
+      val rows =
+        """{{NPCTableHead}}
+          |{{NPCLocLine
+          ||name = Estate agent
+          ||location = [[Varrock]]
+          ||plane = 0
+          ||x:3240,y:3476
+          ||mtype = pin
+          |}}
+          |{{ObjectLocLine
+          ||location = {{Floor|uk=1}} of the [[Grand Tree]]
+          ||plane = 1
+          ||2482,3487|2482,3488|2490,3495
+          |}}
+          |{{NPCTableBottom}}""".stripMargin
+
+      "if the infobox has no map" in {
+        decode(s"{{Infobox NPC\n|name = Estate agent\n|map = No\n}}\n$rows").pins shouldBe Vector(
+          ShopPage.Pin(MapPin(3240, 3476, plane = 0, zoom = None, mapID = None), shopVersion = None, place = Some("Varrock")),
+          ShopPage.Pin(MapPin(2482, 3488, plane = 1, zoom = None, mapID = None), shopVersion = None, place = Some("of the Grand Tree"))
+        )
+      }
+
+      "but not if the infobox has one" in {
+        decode(s"{{Infobox NPC\n|map = {{Map|x=1111|y=1111}}\n}}\n$rows").pins shouldBe Vector(pin(1111, 1111))
+      }
     }
 
     "gives nothing for a page without either" in {

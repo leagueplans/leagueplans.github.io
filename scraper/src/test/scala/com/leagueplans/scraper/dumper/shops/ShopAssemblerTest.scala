@@ -86,8 +86,14 @@ final class ShopAssemblerTest extends AnyFreeSpec with Matchers {
       trades = Map.empty
     )
 
-  private def pin(x: Int, y: Int, mapID: Option[Int] = None, shopVersion: Option[String] = None): ShopPage.Pin =
-    ShopPage.Pin(MapPin(x, y, plane = 0, zoom = None, mapID), shopVersion)
+  private def pin(
+    x: Int,
+    y: Int,
+    mapID: Option[Int] = None,
+    shopVersion: Option[String] = None,
+    place: Option[String] = None
+  ): ShopPage.Pin =
+    ShopPage.Pin(MapPin(x, y, plane = 0, zoom = None, mapID), shopVersion, place)
 
   private def assemble(rows: StorelineRow*): ShopScrape =
     assembleWith(details, rows*)
@@ -280,6 +286,21 @@ final class ShopAssemblerTest extends AnyFreeSpec with Matchers {
 
       "are paired with places in order" in
         test(twoPlaces, pin(1, 2), pin(3, 4))(Some(Shop.Point(1, 2, 0)), Some(Shop.Point(3, 4, 0)))()
+
+      "are paired with places that the wiki lists as one" in
+        test(knife.copy(places = List(("&bull; [[Lumbridge]] <br/> &bull; [[Falador]]", "Misthalin"))), pin(1, 2), pin(3, 4))(
+          Some(Shop.Point(1, 2, 0)),
+          Some(Shop.Point(3, 4, 0))
+        )()
+
+      "are paired with places by name, whatever their order, if every place has one" in {
+        val lumbridge = pin(1, 2, place = Some("Lumbridge"))
+        val falador = pin(3, 4, place = Some("Falador"))
+        val varrock = pin(5, 6, place = Some("Varrock"))
+        test(twoPlaces, falador, varrock, lumbridge)(Some(Shop.Point(1, 2, 0)), Some(Shop.Point(3, 4, 0)))()
+        test(knife, falador, lumbridge)(Some(Shop.Point(1, 2, 0)))()
+        test(twoPlaces, varrock, lumbridge)(Some(Shop.Point(5, 6, 0)), Some(Shop.Point(1, 2, 0)))()
+      }
 
       "are only given to the first place if there are more places than maps" in
         test(twoPlaces, pin(1, 2))(Some(Shop.Point(1, 2, 0)), None)()
