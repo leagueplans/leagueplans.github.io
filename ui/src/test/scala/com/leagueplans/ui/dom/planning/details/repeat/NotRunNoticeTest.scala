@@ -34,6 +34,8 @@ final class NotRunNoticeTest extends AnyFreeSpec with Matchers {
 
     "says nothing for an ancestor whose passes aren't known yet" in {
       NotRunNotice.cause(List(inner), Map.empty) shouldBe None
+      val unreached = loop(0).copy(passes = loop(0).passes.copy(count = 0))
+      NotRunNotice.cause(List(inner), Map(inner.id -> unreached)) shouldBe None
     }
 
     "says nothing for an ancestor that repeats a fixed number of times, whatever was last worked out" in {
