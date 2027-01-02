@@ -124,6 +124,11 @@ final class EquipPlanTest extends AnyFreeSpec with Matchers {
         List.empty
     }
 
+    "swaps an unstackable item with another of the same" in {
+      displaced(equip(sword, 1, slot = EquipmentSlot.Weapon), (Kind.Inventory, sword, 1), (EquipmentSlot.Weapon, sword, 1)) shouldBe
+        List(unequip(sword, EquipmentSlot.Weapon))
+    }
+
     "takes nothing off for moves that can't equip the item" in {
       displaced(equip(sword, 1, slot = EquipmentSlot.Shield), (Kind.Inventory, sword, 1), (EquipmentSlot.Shield, shield, 1)) shouldBe
         List.empty

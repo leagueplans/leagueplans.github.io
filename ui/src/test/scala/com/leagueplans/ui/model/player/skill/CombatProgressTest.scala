@@ -30,6 +30,18 @@ final class CombatProgressTest extends AnyFreeSpec with Matchers {
       CombatProgress.levelsToNext(melee).toMap.get(Skill.Ranged) shouldBe Some(54 - 1)
     }
 
+    "counts a skill that has to reach 99" in {
+      // Combat 125.85, and only the last level of each of these brings it to 126
+      val nearlyMaxed = stats(Skill.combats.toList.map(_ -> 99)*).raw + (Skill.Defence -> Level.L98.bound)
+      CombatProgress.levelsToNext(Stats(nearlyMaxed)) shouldBe List(Skill.Defence -> 1)
+    }
+
+    "keeps skills that need as many levels in the game's order" in {
+      val levels = CombatProgress.levelsToNext(stats(Skill.Hitpoints -> 10))
+      levels.groupMap(_._2)(_._1).values.foreach(skills => skills shouldBe skills.sortBy(Skill.ordered.indexOf))
+      levels.count(_._2 == 2) should be > 1
+    }
+
     "has nothing to gain at the highest combat level" in {
       val maxed = stats(Skill.combats.toList.map(_ -> 99)*)
       CombatProgress.levelsToNext(maxed) shouldBe List.empty
