@@ -23,7 +23,7 @@ object ShopElement {
         L.cls(ShopStyles.scroller),
         L.children <-- stock.map {
           case Some(table) => contents(table, page, ctx)
-          case None => List(L.p(L.cls(ShopStyles.empty), "Choose your progress to see what's in stock."))
+          case None => List(L.p(L.cls(ShopStyles.empty), s"Choose ${StockChoice.whatToChoose(page)} to see what's in stock."))
         }
       )
     )

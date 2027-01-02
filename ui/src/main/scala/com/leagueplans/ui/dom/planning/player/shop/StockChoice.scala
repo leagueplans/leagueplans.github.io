@@ -18,7 +18,13 @@ object StockChoice {
   final case class Tier(goods: String, progress: String, table: Shop.ID)
 
   private val mostButtons = 3
-  private val explanation = "The app doesn't check this choice against your plan."
+  private val question = "Which should I choose?"
+  private val explanation =
+    "This shop's stock or prices depend on your progress, or on what you're wearing. Choose what will " +
+      "apply at this step, as the app doesn't work that out from your plan."
+
+  /** Labels for stalls that share a wiki page, rather than for what the player has done */
+  private val stalls = Set("east", "west")
 
   def apply(page: ShopPage, stock: Signal[Option[Shop]], ctx: ShopContext): List[L.HtmlElement] = {
     def choose(id: Shop.ID): Unit = ctx.navigation.chooseStock(page, id)
@@ -27,12 +33,18 @@ object StockChoice {
       case Some(tiers) => byProgress(tiers, stock.map(_.map(_.id)), choose, explained)
       case None => ShopElement.fact("Stock", one(page, stock.map(_.map(_.id)), choose, explained))
     }
-    rows :+ L.dd(
+    rows ++ Option.when(dependsOnPlayer(page))(L.dd(
       L.cls(Styles.explanation),
       L.display <-- explained.signal.map(if (_) "" else "none"),
       explanation
-    )
+    ))
   }
+
+  def whatToChoose(page: ShopPage): String =
+    if (dependsOnPlayer(page)) "your progress" else "a stall"
+
+  private[shop] def dependsOnPlayer(page: ShopPage): Boolean =
+    !page.tables.forall(_.label.exists(stalls.contains))
 
   private def one(page: ShopPage, chosen: Signal[Option[Shop.ID]], choose: Shop.ID => Unit, explained: Var[Boolean]): L.Div = {
     val options = page.tables.map(table => table.id -> ShopText.tableLabel(table))
@@ -42,7 +54,7 @@ object StockChoice {
         buttons(options, chosen, choose, "Stock")
       else
         menu(options, chosen, choose, "Stock"),
-      ExplainButton("About this choice", explained)
+      L.when(dependsOnPlayer(page))(ExplainButton(question, explained))
     )
   }
 
@@ -75,7 +87,7 @@ object StockChoice {
       L.child <-- shownGoods.distinct.map(goods =>
         menu(tiers.filter(_.goods == goods).map(tier => tier.table -> tier.progress), chosen, choose, "Progress")
       ),
-      ExplainButton("About this choice", explained)
+      ExplainButton(question, explained)
     )
     ShopElement.fact("Stock", goodsRow) ++ ShopElement.fact("Progress", progressRow)
   }
