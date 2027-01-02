@@ -4,12 +4,23 @@ import org.scalajs.dom.window
 
 import scala.scalajs.js
 
-/** The key that shortcuts like copy and undo use: Cmd on a Mac, iPhone or iPad, and Ctrl
-  * elsewhere. For naming the key in text; the shortcuts themselves accept either.
+/** The names of the keys that shortcuts use, which differ on a Mac, iPhone or iPad. For naming the
+  * keys in text; the shortcuts themselves don't depend on them.
   */
 object CommandKey {
+  /** The key for shortcuts like copy and undo, which accept either Cmd or Ctrl */
   lazy val name: String =
+    nameOn(platform)
+
+  /** The key that browsers report as Alt */
+  lazy val altName: String =
+    altNameOn(platform)
+
+  private[dom] def nameOn(platform: String): String =
     if (isApple(platform)) "Cmd" else "Ctrl"
+
+  private[dom] def altNameOn(platform: String): String =
+    if (isApple(platform)) "Option" else "Alt"
 
   /** Whether a platform name, as browsers report it, is one of Apple's */
   def isApple(platform: String): Boolean = {

@@ -29,9 +29,9 @@ object KeyboardShortcutsModal {
             toSection(
               "Moving steps",
               note = None,
-              List("Alt", "+", "↑", "/", "↓") -> "Move up or down",
-              List("Alt", "+", "→") -> "Make it a substep of the step above",
-              List("Alt", "+", "←") -> "Move it out of its superstep"
+              List(CommandKey.altName, "+", "↑", "/", "↓") -> "Move up or down",
+              List(CommandKey.altName, "+", "→") -> "Make it a substep of the step above",
+              List(CommandKey.altName, "+", "←") -> "Move it out of its superstep"
             ),
             toSection(
               "Moving items",
