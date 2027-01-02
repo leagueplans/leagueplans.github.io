@@ -4,6 +4,7 @@ import cats.data.NonEmptyList
 import com.leagueplans.common.model.{InfoboxKey, Item}
 import com.leagueplans.ui.model.player.item.Depository.Kind
 import com.leagueplans.ui.model.player.item.ItemActions.Holding
+import com.leagueplans.ui.model.player.item.ItemStack
 import com.leagueplans.ui.model.player.item.ItemTransfer.Quantity
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should.Matchers
@@ -24,6 +25,21 @@ final class ItemCardsTest extends AnyFreeSpec with Matchers {
   private val coins = logs.copy(stackable = true)
 
   "ItemCards" - {
+    "a stack's label for screen readers" - {
+      "says how many there are" in {
+        ItemCards.label(ItemStack(coins, noted = false, 12500)) shouldBe "12,500 × Logs: open its card"
+      }
+
+      "says that they're noted" in {
+        ItemCards.label(ItemStack(logs, noted = true, 5)) shouldBe "5 × Logs (noted): open its card"
+        ItemCards.label(ItemStack(logs, noted = true, 1)) shouldBe "Logs (noted): open its card"
+      }
+
+      "leaves out the number for a single item" in {
+        ItemCards.label(ItemStack(logs, noted = false, 1)) shouldBe "Logs: open its card"
+      }
+    }
+
     "a card's amount starts on" - {
       "the bank's quantity setting, for a stack in the bank" in {
         List(
