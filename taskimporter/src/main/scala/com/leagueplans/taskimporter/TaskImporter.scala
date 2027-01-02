@@ -11,6 +11,9 @@ object TaskImporter {
   def apply(): L.Div = {
     val (uploader, inputTasksSignal) = TaskUploader()
     val decisionStream = EventBus[DecisionMaker.Decision]()
+    // Shared between tasks, as each one gets a decision maker of its own
+    val pause = DecisionPause()
+    val decisionsMade = decisionStream.writer.filter(_ => pause.allows())
 
     L.div(
       uploader.amend(L.cls(Styles.uploader)),
@@ -23,7 +26,7 @@ object TaskImporter {
               val (finder, selectedExisting) = TaskFinder(newTask, state.remainingExistingTasks.values.toList)
               L.div(
                 finder.amend(L.cls(Styles.finder)),
-                DecisionMaker(selectedExisting, Val(newTask), decisionStream.writer).amend(L.cls(Styles.decisionMaker))
+                DecisionMaker(selectedExisting, Val(newTask), decisionsMade).amend(L.cls(Styles.decisionMaker))
               )
             }
           },
