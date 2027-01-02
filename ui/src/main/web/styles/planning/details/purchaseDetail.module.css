@@ -1,0 +1,59 @@
+.split {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Drawn like the amount, since both can be clicked to change them */
+.number {
+  padding: 0 5px;
+
+  border: 1px solid var(--navy-border);
+  border-radius: 4px;
+  background-color: var(--navy-bar);
+  color: var(--text-soft);
+  line-height: 16px;
+}
+
+.edit input {
+  width: 3.5rem;
+}
+
+.choice {
+  font-family: inherit;
+  font-size: inherit;
+}
+
+.edit button:hover .number, .edit button:focus-visible .number, .choice:hover, .choice:focus-visible {
+  border-color: var(--navy-accent);
+  color: var(--text-bright);
+}
+
+.edit button:focus-visible {
+  outline: none;
+}
+
+.edit button:focus-visible .number, .choice:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.explanation {
+  margin: 4px 0 2px;
+  padding-left: 8px;
+
+  border-left: 2px solid var(--navy-line);
+}
+
+.explanation p {
+  margin: 0 0 2px;
+}
+
+.price {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.price > span {
+  color: var(--text-soft);
+}

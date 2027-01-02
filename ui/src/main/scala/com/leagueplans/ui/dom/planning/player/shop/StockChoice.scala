@@ -3,6 +3,7 @@ package com.leagueplans.ui.dom.planning.player.shop
 import com.leagueplans.common.model.Shop
 import com.leagueplans.ui.dom.planning.player.card.Card
 import com.leagueplans.ui.model.player.shop.ShopPage
+import com.leagueplans.uicommon.dom.Tooltip
 import com.leagueplans.uicommon.dom.form.Select
 import com.raquo.airstream.core.{Observer, Signal}
 import com.raquo.airstream.state.Var
@@ -30,8 +31,8 @@ object StockChoice {
     def choose(id: Shop.ID): Unit = ctx.navigation.chooseStock(page, id)
     val explained = Var(false)
     val rows = tiers(page) match {
-      case Some(tiers) => byProgress(tiers, stock.map(_.map(_.id)), choose, explained)
-      case None => ShopElement.fact("Stock", one(page, stock.map(_.map(_.id)), choose, explained))
+      case Some(tiers) => byProgress(tiers, stock.map(_.map(_.id)), choose, explained, ctx.tooltip)
+      case None => ShopElement.fact("Stock", one(page, stock.map(_.map(_.id)), choose, explained, ctx.tooltip))
     }
     rows ++ Option.when(dependsOnPlayer(page))(L.dd(
       L.cls(Styles.explanation),
@@ -46,7 +47,7 @@ object StockChoice {
   private[shop] def dependsOnPlayer(page: ShopPage): Boolean =
     !page.tables.forall(_.label.exists(stalls.contains))
 
-  private def one(page: ShopPage, chosen: Signal[Option[Shop.ID]], choose: Shop.ID => Unit, explained: Var[Boolean]): L.Div = {
+  private def one(page: ShopPage, chosen: Signal[Option[Shop.ID]], choose: Shop.ID => Unit, explained: Var[Boolean], tooltip: Tooltip): L.Div = {
     val options = page.tables.map(table => table.id -> ShopText.tableLabel(table))
     L.div(
       L.cls(Styles.choice),
@@ -54,11 +55,11 @@ object StockChoice {
         buttons(options, chosen, choose, "Stock")
       else
         menu(options, chosen, choose, "Stock"),
-      L.when(dependsOnPlayer(page))(ExplainButton(question, explained))
+      L.when(dependsOnPlayer(page))(ExplainButton(question, explained, tooltip))
     )
   }
 
-  private def byProgress(tiers: List[Tier], chosen: Signal[Option[Shop.ID]], choose: Shop.ID => Unit, explained: Var[Boolean]): List[L.HtmlElement] = {
+  private def byProgress(tiers: List[Tier], chosen: Signal[Option[Shop.ID]], choose: Shop.ID => Unit, explained: Var[Boolean], tooltip: Tooltip): List[L.HtmlElement] = {
     val goods = tiers.map(_.goods).distinct
     val pickedGoods = Var(goods.head)
     val chosenTier = chosen.map(id => tiers.find(tier => id.contains(tier.table)))
@@ -87,7 +88,7 @@ object StockChoice {
       L.child <-- shownGoods.distinct.map(goods =>
         menu(tiers.filter(_.goods == goods).map(tier => tier.table -> tier.progress), chosen, choose, "Progress")
       ),
-      ExplainButton(question, explained)
+      ExplainButton(question, explained, tooltip)
     )
     ShopElement.fact("Stock", goodsRow) ++ ShopElement.fact("Progress", progressRow)
   }

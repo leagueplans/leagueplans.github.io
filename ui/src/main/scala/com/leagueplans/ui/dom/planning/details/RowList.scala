@@ -164,6 +164,7 @@ object RowList {
               ).amend(L.cls(Styles.amount))
             )
           ),
+          L.child.maybe <-- rowContent.map(_.price()),
           Option.when(showMet)(
             L.child.maybe <-- rowErrors.map(e => Option.when(e.isEmpty)(L.span(L.cls(Styles.met), "✓ met")))
           )

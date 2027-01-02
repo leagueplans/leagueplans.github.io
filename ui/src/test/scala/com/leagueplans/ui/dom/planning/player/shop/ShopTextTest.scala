@@ -74,6 +74,22 @@ final class ShopTextTest extends AnyFreeSpec with Matchers {
       }
     }
 
+    "says what the player does to buy everything" in {
+      def quote(refresh: ShopRefresh, quantity: Int, stock: Int = 5) =
+        ShopPricing.quote(shop.lines.head.copy(stock = Some(stock)), quantity, None, None, refresh)
+
+      ShopText.afterEach(quote(ShopRefresh.World, 12), ShopRefresh.World) shouldBe "a world, 3 worlds, the last 2"
+      ShopText.afterEach(quote(ShopRefresh.World, 10), ShopRefresh.World) shouldBe "a world, 2 worlds"
+      ShopText.afterEach(quote(ShopRefresh.World, 5), ShopRefresh.World) shouldBe "a world"
+      ShopText.afterEach(quote(ShopRefresh.Reopen, 12), ShopRefresh.Reopen) shouldBe "a time, opened 3 times, the last 2"
+      ShopText.afterEach(quote(ShopRefresh.Reopen, 5), ShopRefresh.Reopen) shouldBe "each time you open the shop"
+
+      ShopText.clicks(quote(ShopRefresh.Click, 12)) shouldBe "In 4 clicks: 5, 5, 1, and 1"
+      ShopText.clicks(quote(ShopRefresh.Click, 10)) shouldBe "In 2 clicks of 5"
+      ShopText.clicks(quote(ShopRefresh.Click, 5)) shouldBe "In 1 click"
+      ShopText.clicks(quote(ShopRefresh.Click, 107, stock = 10)) shouldBe "In 13 clicks: 10 × 10, 5, and 2 × 1"
+    }
+
     "says how to buy more than there's room for" in {
       ShopText.noRoom(40, 27) shouldBe
         "Your inventory has room for 27 of these 40. To buy them all, bank the first 27, then buy the rest in another step."
