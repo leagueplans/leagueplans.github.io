@@ -1,8 +1,8 @@
 import { defineConfig } from "vite";
 import { cpSync, createReadStream, readFileSync, statSync } from "fs";
 import { extname, resolve, sep } from "path";
-import { fileURLToPath } from "url";
 import { linkOutputDir, uicommonAliases } from "../vite.shared.js";
+import { licences } from "./src/main/licences/licences.js";
 
 // The map's tiles are published from their own repository, at map.leagueplans.com. In
 // development the app asks for them at /map-tiles, which is proxied there, unless MAP_TILES_DIR
@@ -41,14 +41,8 @@ const gameData = {
 
 const servedTypes = { ".png": "image/png", ".json": "application/json" };
 
-// The font's licence asks to go wherever its files do
-const fontLicence = {
-  name: "font-licence",
-  generateBundle() {
-    const file = fileURLToPath(import.meta.resolve("@fontsource-variable/ibm-plex-sans/LICENSE"));
-    this.emitFile({ type: "asset", fileName: "assets/ibm-plex-sans-licence.txt", source: readFileSync(file) });
-  }
-};
+// The footer links to this
+const libraryLicences = licences("licences.md", resolve(import.meta.dirname, "target/scala-libraries.json"));
 
 /** Serves the files in a directory, which is looked up for each request. */
 function serveFiles(directory) {
@@ -77,7 +71,7 @@ function findFile(directory, path) {
 
 export default defineConfig(({ command }) => ({
   root: "src/main/web",
-  plugins: [gameData, fontLicence, ...(mapTilesDir ? [localMapTiles] : [])],
+  plugins: [gameData, libraryLicences.page, ...(mapTilesDir ? [localMapTiles] : [])],
   publicDir: "dynamic",
   resolve: {
     alias: [
@@ -89,6 +83,7 @@ export default defineConfig(({ command }) => ({
   json: { stringify: true },
   worker: {
     format: "es",
+    plugins: () => [libraryLicences.worker],
     // Keeps each worker in one file. A part split off to load later would import the worker's own
     // file, and Safari's engine then runs that file a second time, which loses the worker's state.
     rolldownOptions: { output: { codeSplitting: false } }

@@ -220,10 +220,22 @@ lazy val gameDataSettings = List(
   Test / fastLinkJS := (Test / fastLinkJS).dependsOn(gameData).value
 )
 
+val scalaLibraries = taskKey[File]("Lists the Scala libraries that the app is linked with, and returns the file it's in")
+
+lazy val licenceSettings = List(
+  scalaLibraries := {
+    val output = target.value / "scala-libraries.json"
+    ScalaLibraries.write((Compile / externalDependencyClasspath).value, update.value, output)
+    output
+  },
+  // The site has to publish the libraries' licences. See ui/src/main/licences.
+  fullLinkOutputDir := fullLinkOutputDir.dependsOn(scalaLibraries).value
+)
+
 lazy val ui =
   project.in(file("ui"))
     .enablePlugins(ScalaJSPlugin)
-    .settings(scalaJSSettings, viteSettings, gameDataSettings)
+    .settings(scalaJSSettings, viteSettings, gameDataSettings, licenceSettings)
     .dependsOn(codec.js % "test->test", common.js, planformat, uicommon)
 
 /** A tool for reconciling a new league's task list against the one already published. */

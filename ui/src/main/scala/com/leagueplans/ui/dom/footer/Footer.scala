@@ -55,7 +55,9 @@ object Footer {
       link("https://oldschool.runescape.wiki/", "OSRS Wiki"),
       " (",
       link("https://creativecommons.org/licenses/by-nc-sa/3.0/", "CC BY-NC-SA 3.0"),
-      ")."
+      "). ",
+      // Made by the production build: see vite.config.js
+      link("/licences.md", "Licences")
     )
 
   private def preview(pullRequest: PullRequest): L.HtmlElement =

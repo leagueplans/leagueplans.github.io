@@ -27,3 +27,12 @@ sbt "scrapeapplierJVM/runMain com.leagueplans.scrapeapplier.items.Main ../game-d
 The first reads every item, which can send the wiki thousands of requests, so it needs `full=true`. To try the scraper on a few pages, replace that with their names, such as `pages=Coins|Logs`. It writes what changed to the checkout's `tmp`, which has to be deleted before the next scrape. The second applies what it can be sure of, and describes it in `tmp/item-changes.md`. If it leaves anything for a person to decide, run `npm run scrapereviewer`, with `sbt "~scrapereviewer/fastLinkJS"` alongside it, and pick the checkout there.
 
 The other data files, such as quests and league tasks, are in [`src/main/web/data`](src/main/web/data).
+
+## Licences
+
+A production build writes the licences of the libraries it used to `licences.md`, which the footer links to. It finds the libraries itself: the npm packages from what went into the bundles, and the Scala ones from `sbt ui/scalaLibraries`, which lists what the app is linked with.
+
+npm packages hold their licence, so they need nothing more. The Scala ones don't, so copies are in [`src/main/licences`](src/main/licences). After adding a Scala library, or if a new version adds another, the build fails until you do this:
+
+1. Copy the licence from the library's repository, unchanged, into a folder there, along with its `NOTICE` file if it has one.
+2. Add the library to the list in [`licences.js`](src/main/licences/licences.js).
