@@ -26,6 +26,8 @@ object ShopNavigation {
     val amount: Var[String] = Var("1")
     val cheapestFirst: Var[Boolean] = Var(true)
     val showAll: Var[Boolean] = Var(false)
+    /** An item whose card opens with the page, and how many of the item it starts on */
+    private[ShopNavigation] var card: Option[(Item.ID, Option[Int])] = None
   }
 
   /** Whether the text is a different search, rather than the same one being typed or corrected */
@@ -66,6 +68,32 @@ final class ShopNavigation {
   def open(view: View): Unit =
     visits.update(visits => if (visits.head.view == view) visits else Visit(view) :: visits)
 
+  /** Opens a shop at an item, with the card for buying it open
+    *
+    * @param amount how many the card starts on, or None for the fewest
+    */
+  def openAt(page: Int, item: Item.ID, amount: Option[Int]): Unit = {
+    val visit = Visit(View.OfShop(page))
+    visit.card = Some((item, amount))
+    visits.update(visits => visit :: visits)
+  }
+
+  /** Whether an item's card should open now, and how many it starts on. It only opens once, so that it
+    * doesn't open again when the page is come back to. */
+  def takeCard(item: Item.ID): Option[Option[Int]] = {
+    val visit = visits.now().head
+    val taken = visit.card.collect { case (`item`, amount) => amount }
+    if (taken.nonEmpty) visit.card = None
+    taken
+  }
+
+  /** Compares an item's sellers for an amount */
+  def openSellers(item: Item.ID, amount: Int): Unit = {
+    val visit = Visit(View.SellersOf(item))
+    visit.amount.set(amount.toString)
+    visits.update(visits => visit :: visits)
+  }
+
   def back(): Unit =
     visits.update(visits => if (visits.sizeIs > 1) visits.tail else visits)
 
@@ -74,6 +102,13 @@ final class ShopNavigation {
     stockChoices.signal.map(choices =>
       choices.get(page.id).flatMap(id => page.tables.find(_.id == id)).orElse(page.usual)
     ).distinct
+
+  /** Picks a stock table that sells an item, if the shop has usual stock that doesn't. A shop with no
+    * usual stock is left for the player to choose, as that depends on their progress. */
+  def chooseStockWith(page: ShopPage, sells: Shop => Boolean): Unit = {
+    val showing = stockChoices.now().get(page.id).flatMap(id => page.tables.find(_.id == id)).orElse(page.usual)
+    if (showing.exists(!sells(_))) page.tables.find(sells).foreach(table => chooseStock(page, table.id))
+  }
 
   def chooseStock(page: ShopPage, table: Shop.ID): Unit =
     stockChoices.update(_.updated(page.id, table))

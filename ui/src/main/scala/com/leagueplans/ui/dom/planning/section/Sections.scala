@@ -61,7 +61,14 @@ object Sections {
       visibleIn = _ == Plan.Settings.Deferred(GridMaster),
       Some(GridSection(_))
     ),
-    planned(SectionKey.Shops, "Shops", SectionGroup.Actions, () => image(coinsIcon)),
+    SectionDef(
+      SectionKey.Shops,
+      "Shops",
+      SectionGroup.Actions,
+      () => image(coinsIcon),
+      visibleIn = _ => true,
+      Some(ShopsSection(_))
+    ),
     planned(SectionKey.Recipes, "Recipes", SectionGroup.Actions, () => image(pestleAndMortarIcon)),
     planned(SectionKey.Combat, "Combat", SectionGroup.Actions, () => image(combatIcon)),
     SectionDef(

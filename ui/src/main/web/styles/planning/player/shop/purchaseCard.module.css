@@ -1,0 +1,156 @@
+/* The card that buys an item from a shop. Its frame and controls are the shared card's. */
+.source, .plain {
+  margin: 0;
+}
+
+.arrival {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+}
+
+.arrival > .small, .split .small {
+  width: 3.4rem;
+  padding: 1px 5px;
+}
+
+/* Which of the step's purchases to add to */
+.rowChoice {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.row {
+  padding: 4px 8px;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+
+  border: 1px solid var(--navy-border);
+  border-radius: 4px;
+  background-color: var(--navy-bar);
+  color: var(--text-bright);
+  font-family: inherit;
+  font-size: 0.78rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.row:hover {
+  background-color: var(--navy-bar-hover);
+}
+
+.row[aria-pressed="true"] {
+  border-color: var(--navy-accent);
+  background-color: #2f4679;
+}
+
+/* The price, with what's said about it in the same box */
+.price {
+  border: 1px solid var(--navy-border);
+  border-radius: 5px;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.priceFoot {
+  padding: 5px 8px;
+
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+
+  border-top: 1px solid var(--navy-border);
+}
+
+/* The arrow says that it opens */
+.priceFoot > .explain {
+  text-decoration: none;
+}
+
+.split {
+  width: 100%;
+  min-height: 27px;
+  padding: 3px 8px;
+  box-sizing: border-box;
+
+  display: grid;
+  grid-template-columns: 4.6rem minmax(0, 1fr) max-content;
+  align-items: center;
+  gap: 8px;
+
+  color: var(--text-bright);
+  font-family: inherit;
+  font-size: inherit;
+  text-align: left;
+}
+
+.split > :last-child {
+  text-align: right;
+}
+
+.split + .split, .split + .costHeading {
+  border-top: 1px solid var(--navy-border);
+}
+
+.headings {
+  min-height: 0;
+  color: var(--text-muted);
+  font-size: 0.72rem;
+}
+
+.choice {
+  border-width: 0;
+  border-style: solid;
+  background: none;
+  cursor: pointer;
+}
+
+.choice:hover {
+  background-color: var(--navy-bar-hover);
+}
+
+.choice[aria-pressed="true"], .chosen {
+  background-color: #2f4679;
+}
+
+.choice:focus-visible, .row:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.uneven {
+  color: var(--text-soft);
+  font-size: 0.72rem;
+}
+
+.cost, .costHeading {
+  padding: 4px 8px;
+}
+
+.cost {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.costHeading {
+  padding-bottom: 0;
+  color: var(--text-muted);
+  font-size: 0.72rem;
+}
+
+/* Only a wiki link keeps to the right */
+.foot > :last-child {
+  margin-left: 0;
+}
+
+/* The player's own amount, whose whole row leads to its box */
+.own {
+  cursor: text;
+}

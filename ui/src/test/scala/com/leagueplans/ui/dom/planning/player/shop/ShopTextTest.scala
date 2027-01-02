@@ -1,6 +1,6 @@
 package com.leagueplans.ui.dom.planning.player.shop
 
-import com.leagueplans.common.model.{Shop, ShopCurrency, ShopRefresh}
+import com.leagueplans.common.model.{Shop, ShopCurrency, ShopPricing, ShopRefresh}
 import com.leagueplans.ui.model.player.shop.ShopPage
 import com.leagueplans.ui.model.player.shop.TestShops.shop
 import org.scalatest.freespec.AnyFreeSpec
@@ -56,6 +56,31 @@ final class ShopTextTest extends AnyFreeSpec with Matchers {
       ShopText.times(3, ShopRefresh.Click) shouldBe "3 clicks"
       ShopText.times(1, ShopRefresh.Reopen) shouldBe "opened once"
       ShopText.times(3, ShopRefresh.Reopen) shouldBe "opened 3 times"
+    }
+
+    "uneven" - {
+      def quote(refresh: ShopRefresh, quantity: Int, stock: Int = 5) =
+        ShopPricing.quote(shop.lines.head.copy(stock = Some(stock)), quantity, None, None, refresh)
+
+      "says how many the last has" in {
+        ShopText.uneven(quote(ShopRefresh.World, 12), ShopRefresh.World) shouldBe Some("last has 2")
+        ShopText.uneven(quote(ShopRefresh.World, 10), ShopRefresh.World) shouldBe None
+      }
+
+      "lists clicks, counting them if there are many" in {
+        ShopText.uneven(quote(ShopRefresh.Click, 17, stock = 10), ShopRefresh.Click) shouldBe Some("10, 5, 1, 1")
+        ShopText.uneven(quote(ShopRefresh.Click, 107, stock = 10), ShopRefresh.Click) shouldBe Some("10 × 10, 5, 2 × 1")
+        ShopText.uneven(quote(ShopRefresh.Click, 20, stock = 10), ShopRefresh.Click) shouldBe None
+      }
+    }
+
+    "says how to buy more than there's room for" in {
+      ShopText.noRoom(40, 27) shouldBe
+        "Your inventory has room for 27 of these 40. To buy them all, bank the first 27, then buy the rest in another step."
+      ShopText.noRoom(500, 27) shouldBe
+        "Your inventory has room for 27 of these 500. To buy them all, use a step that buys 27 and banks them, and repeat it."
+      ShopText.noRoom(3, 1) should endWith("use a step that buys 1 and banks the item, and repeat it.")
+      ShopText.noRoom(3, 0) shouldBe "Your inventory is full. Make room before buying this."
     }
   }
 }

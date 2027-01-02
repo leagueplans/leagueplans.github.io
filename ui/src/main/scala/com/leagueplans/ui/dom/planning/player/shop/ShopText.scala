@@ -2,6 +2,7 @@ package com.leagueplans.ui.dom.planning.player.shop
 
 import com.leagueplans.common.model.ShopLine.Pricing
 import com.leagueplans.common.model.{Shop, ShopCurrency, ShopLine, ShopPricing, ShopRefresh}
+import com.leagueplans.ui.model.plan.Effect.BuyFromShop
 import com.leagueplans.ui.model.player.Cache
 import com.leagueplans.ui.model.player.item.BankSpace
 import com.leagueplans.ui.model.player.shop.{ShopPage, ShopSearch}
@@ -139,6 +140,70 @@ object ShopText {
       case ShopRefresh.World => count(times, "world")
       case ShopRefresh.Click => count(times, "click")
       case ShopRefresh.Reopen => if (times == 1) "opened once" else s"opened ${times.withCommas} times"
+    }
+
+  /** The heading over how many are bought each time the shop is full */
+  def eachHeading(refresh: ShopRefresh): String =
+    refresh match {
+      case ShopRefresh.World => "Per world"
+      case ShopRefresh.Click => "Per click"
+      case ShopRefresh.Reopen => "Each time"
+    }
+
+  /** The heading over how many times the shop is needed */
+  def timesHeading(refresh: ShopRefresh): String =
+    refresh match {
+      case ShopRefresh.World => "Worlds"
+      case ShopRefresh.Click => "Clicks"
+      case ShopRefresh.Reopen => "Times opened"
+    }
+
+  /** To follow an amount, such as "5 per world" */
+  def eachTime(refresh: ShopRefresh): String =
+    refresh match {
+      case ShopRefresh.World => "per world"
+      case ShopRefresh.Click => "per click"
+      case ShopRefresh.Reopen => "each time"
+    }
+
+  private val mostClicksListed = 6
+
+  /** How a purchase that doesn't split up evenly does, such as "last has 2" */
+  def uneven(quote: ShopPricing.Quote, refresh: ShopRefresh): Option[String] =
+    Option.when(quote.batches.sizeIs > 1)(
+      refresh match {
+        case ShopRefresh.Click if quote.times <= mostClicksListed =>
+          quote.batches.flatMap(batch => List.fill(batch.times)(batch.quantity.withCommas)).mkString(", ")
+        case ShopRefresh.Click =>
+          quote.batches.map(batch =>
+            if (batch.times == 1) batch.quantity.withCommas else s"${batch.times.withCommas} × ${batch.quantity.withCommas}"
+          ).mkString(", ")
+        case _ => s"last has ${quote.batches.last.quantity.withCommas}"
+      }
+    )
+
+  /** What tells apart two purchases of the same thing, such as "5 a world" */
+  def splitChoice(purchase: BuyFromShop, quote: ShopPricing.Quote, refresh: ShopRefresh): String = {
+    val each = quote.batches.headOption.fold(0)(_.quantity).withCommas
+    refresh match {
+      case ShopRefresh.World =>
+        s"$each a world${purchase.arrivalStock.fold("")(stock => s", ${stock.withCommas} in stock on arrival")}"
+      case ShopRefresh.Reopen => s"$each each time"
+      case ShopRefresh.Click => s"in ${count(quote.times, "click")}"
+    }
+  }
+
+  /** Why an amount can't be carried, and how else to buy all of it
+    *
+    * @param room how many of the amount there's room for
+    */
+  def noRoom(amount: Int, room: Int): String =
+    if (room <= 0) "Your inventory is full. Make room before buying this."
+    else {
+      val advice =
+        if (amount <= 2L * room) s"bank the first ${room.withCommas}, then buy the rest in another step"
+        else s"use a step that buys ${room.withCommas} and banks ${if (room == 1) "the item" else "them"}, and repeat it"
+      s"Your inventory has room for ${room.withCommas} of these ${amount.withCommas}. To buy them all, $advice."
     }
 
   def omittedTrades(n: Int): String =

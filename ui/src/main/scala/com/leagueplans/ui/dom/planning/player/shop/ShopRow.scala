@@ -43,11 +43,17 @@ object ShopRow {
       L.withResizeObserver(new ResizeObserverOptions { box = ResizeObserverBoxOption.`content-box` })(entry =>
         width.set(entry.contentRect.width)
       ),
-      L.children <-- showAll.signal.map(all =>
-        (if (all) shops else shops.take(pageSize)).map(row(_, ctx, width.signal, query, first, note))
-      ),
+      L.children <-- shownOf(shops, pageSize, showAll)(row(_, ctx, width.signal, query, first, note)),
       showAllButton(shops.size, pageSize, "shops", showAll)
     )
+  }
+
+  /** The start of a long list, and then the rest once it's asked for. The start keeps its elements, as
+    * the browser would otherwise scroll to stay with the button, at the end of the list. */
+  def shownOf[A](all: List[A], shown: Int, showAll: Var[Boolean])(draw: A => L.HtmlElement): Signal[List[L.HtmlElement]] = {
+    val (start, rest) = all.splitAt(shown)
+    val startElements = start.map(draw)
+    showAll.signal.map(if (_) startElements ++ rest.map(draw) else startElements)
   }
 
   /** Shows the rest of a long list */
@@ -113,7 +119,10 @@ object ShopRow {
       L.tpe("button"),
       L.aria.label(s"${item.fullName}, at ${page.name}"),
       ItemPicture.small(item),
-      L.onClick --> (_ => ctx.navigation.open(View.OfShop(page.id))),
+      L.onClick --> { _ =>
+        ctx.navigation.chooseStockWith(page, ctx.catalogue.stock(_).exists(_.item == item.id))
+        ctx.navigation.openAt(page.id, item.id, amount = None)
+      },
       ctx.tooltip.register(
         StockTile.tooltip(item, ctx.navigation.stockOf(page).map(stockFacts(_, item, page, ctx))),
         FloatingConfig.basicTooltip(Placement.bottom, offset = 6)

@@ -77,6 +77,11 @@ button.tile:hover, button.tile:focus-visible {
   background-color: rgba(255, 255, 255, 0.06);
 }
 
+/* Its card is open */
+.tile.selected {
+  border-color: #ff981f;
+}
+
 button.tile:focus-visible {
   outline-offset: -2px;
 }

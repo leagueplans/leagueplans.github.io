@@ -7,8 +7,11 @@ import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should.Matchers
 
 final class StockChoiceTest extends AnyFreeSpec with Matchers {
+  private def page(labels: Option[String]*) =
+    ShopPage(1, labels.toList.zipWithIndex.map((label, id) => shop.copy(id = Shop.ID(id), label = label)))
+
   private def tiers(labels: String*) =
-    StockChoice.tiers(ShopPage(1, labels.toList.zipWithIndex.map((label, id) => shop.copy(id = Shop.ID(id), label = Some(label)))))
+    StockChoice.tiers(page(labels.map(Some(_))*))
       .map(_.map(tier => (tier.goods, tier.progress, tier.table: Int)))
 
   "StockChoice" - {
@@ -24,6 +27,12 @@ final class StockChoiceTest extends AnyFreeSpec with Matchers {
 
     "leaves other stock as it is" in {
       tiers("Ring of Charos", "1 Subquest") shouldBe None
+    }
+
+    "depends on the player, unless the stock is that of separate stalls" in {
+      StockChoice.dependsOnPlayer(page(None, Some("Karamja gloves"))) shouldBe true
+      StockChoice.dependsOnPlayer(page(Some("Novice"), Some("Master"))) shouldBe true
+      StockChoice.dependsOnPlayer(page(Some("east"), Some("west"))) shouldBe false
     }
   }
 }

@@ -135,6 +135,7 @@ object PlanningPage {
           displayedState.baseline,
           focusContext.focusID,
           stepEditor.effectObserver,
+          stepEditor.effectEditor,
           stepEditor.requirementObserver,
           focusContext.focusID.changes.mapToUnit,
           settings,
