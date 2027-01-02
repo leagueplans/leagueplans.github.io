@@ -55,7 +55,7 @@ final class ConditionEntriesTest extends AnyFreeSpec with Matchers {
   }
 
   "ConditionEntries" - {
-    "gives the plan's conditions, then the drafts, each with an ID of its own" in withFixture(level) { fixture =>
+    "gives the plan's conditions, then new drafts, each with an ID of its own" in withFixture(level) { fixture =>
       fixture.entries.addDraft(step, slots)
       fixture.entries.addDraft(step, time)
       fixture.conditions shouldBe List((level, Some(0)), (slots, None), (time, None))
@@ -81,10 +81,23 @@ final class ConditionEntriesTest extends AnyFreeSpec with Matchers {
       val seenBefore = fixture.seen.size
 
       fixture.save(slots, as = fewerSlots)
-      fixture.conditions shouldBe List((level, Some(0)), (fewerSlots, Some(1)), (time, None))
+      fixture.conditions shouldBe List((level, Some(0)), (time, None), (fewerSlots, Some(1)))
       fixture.idOf(fewerSlots) shouldBe slotsID
       fixture.seen.size should be > seenBefore
-      all(fixture.seen.drop(seenBefore).map(_.map(_.id))) should contain theSameElementsAs ids
+      // In the same order too, as moving a row takes the focus from it
+      all(fixture.seen.drop(seenBefore).map(_.map(_.id))) shouldBe ids
+    }
+
+    "says where each condition is in the plan, when drafts are saved in another order" in withFixture() { fixture =>
+      fixture.entries.addDraft(step, slots)
+      fixture.entries.addDraft(step, time)
+      fixture.save(time, as = time)
+      fixture.save(slots, as = slots)
+      fixture.plan.now()(step) shouldBe List(time, slots)
+      fixture.conditions shouldBe List((slots, Some(1)), (time, Some(0)))
+
+      fixture.remove(0)
+      fixture.conditions shouldBe List((slots, Some(0)))
     }
 
     "keeps the IDs of the conditions after one that's removed" in withFixture(level, slots, time) { fixture =>

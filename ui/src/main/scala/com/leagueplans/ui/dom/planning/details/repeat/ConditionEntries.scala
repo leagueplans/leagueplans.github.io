@@ -23,11 +23,14 @@ object ConditionEntries {
   private final case class Draft(id: Int, condition: Leaf, savedAfter: Option[Int] = None)
 }
 
-/** The conditions that the repeat row lists: the plan's, then the drafts that wait for a number.
+/** The conditions that the repeat row lists: the plan's, and the drafts that wait for a number.
   *
   * The plan's conditions have no IDs of their own, so this gives each an ID, which goes with the
-  * condition from being a draft to being saved, and as others are removed. A row that's told apart by
-  * it stays in place, and so keeps the focus.
+  * condition from being a draft to being saved, and as others are removed.
+  *
+  * They're listed in the order that they were given IDs, which is usually the plan's, then the drafts'.
+  * A draft that's saved before one above it goes ahead of that one in the plan, but its row stays where
+  * it is, as a browser takes the focus from a box that's moved.
   *
   * Only one step has drafts at a time: adding one to another step drops them.
   */
@@ -38,7 +41,7 @@ final class ConditionEntries {
   private val savedIDs = mutable.Map.empty[Step.ID, List[Int]]
   private var lastID = 0
 
-  /** @param saved the conditions that the plan has for the step */
+  /** @param saved the conditions that the plan has for the step, in the plan's order */
   def of(step: Signal[Step.ID], saved: Signal[List[Leaf]]): Signal[List[Entry]] =
     Signal.combine(step, saved, drafts.signal).map { (step, saved, drafts) =>
       val inPlan = saved.zip(idsOf(step, saved.size)).zipWithIndex.map { case ((condition, id), index) =>
@@ -47,7 +50,7 @@ final class ConditionEntries {
       val waiting = drafts.filter(_._1 == step).fold(List.empty)(_._2)
         .filterNot(_.savedAfter.exists(_ < saved.size))
         .map(draft => Entry(step, draft.id, draft.condition, index = None))
-      inPlan ++ waiting
+      (inPlan ++ waiting).sortBy(_.id)
     }
 
   def addDraft(step: Step.ID, condition: Leaf): Unit = {
