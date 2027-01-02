@@ -42,9 +42,20 @@ object Item {
   }
 
   /** The name with the infobox version in brackets, such as "Coins (Mage Training Arena)". The
-    * versions on a page differ, so this tells apart items that share a page. */
+    * versions on a page differ, so this tells apart items that share a page. Some versions have
+    * brackets of their own, such as "(4)", which aren't repeated. */
   def fullName(name: String, version: List[String]): String =
-    if (version.isEmpty) name else s"$name (${version.mkString(", ")})"
+    if (version.isEmpty) name else s"$name (${version.map(withoutBrackets).mkString(", ")})"
+
+  private val bracketed = """\(([^()]+)\)""".r
+
+  /** An infobox version without the brackets that some have around them, such as "(4)". Brackets
+    * around only part of one stay, as in "Lit (black candle)". */
+  def withoutBrackets(version: String): String =
+    version match {
+      case bracketed(inside) => inside
+      case _ => version
+    }
 
   given Ordering[Item] = Ordering.by(item => (item.fullName, item.examine, item.id))
   given Codec[Item] = deriveCodec

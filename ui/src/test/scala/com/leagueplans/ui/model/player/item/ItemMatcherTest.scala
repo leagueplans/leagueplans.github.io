@@ -15,7 +15,9 @@ final class ItemMatcherTest extends AnyFreeSpec with Matchers {
     ("Logs", List.empty),
     ("Weapon poison", List.empty),
     ("Clue scroll (elite) (Fairy ring, north)", List.empty),
-    ("Clue scroll (elite) (Fairy ring, south)", List.empty)
+    ("Clue scroll (elite) (Fairy ring, south)", List.empty),
+    ("Waterskin", List("(3)")),
+    ("Waterskin", List("(4)"))
   )
 
   private val items = names.zipWithIndex.map { case ((name, version), i) =>
@@ -57,6 +59,10 @@ final class ItemMatcherTest extends AnyFreeSpec with Matchers {
 
     "matches a search spanning the name and a variant" in {
       rank("bronze arrow poison").headOption shouldBe Some("Bronze arrow (Poison)")
+    }
+
+    "matches a variant that has brackets of its own" in {
+      rank("waterskin (4)").headOption shouldBe Some("Waterskin (4)")
     }
 
     "forgives typos" in {

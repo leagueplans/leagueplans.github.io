@@ -27,6 +27,11 @@ final class ItemQueryTest extends AnyFreeSpec with Matchers {
       ItemQuery.matches(poisonedArrow, "iron arrow") shouldBe false
     }
 
+    "finds an item whose version has brackets of its own" in {
+      val waterskin = poisonedArrow.copy(name = "Waterskin", infobox = InfoboxKey(1, List("(4)")))
+      ItemQuery.matches(waterskin, "waterskin (4)") shouldBe true
+    }
+
     "counts a search of only spaces as empty" in {
       ItemQuery.isEmpty("  ") shouldBe true
       ItemQuery.isEmpty(" a ") shouldBe false
