@@ -47,7 +47,7 @@ final class UndoToasts(history: PlanHistory, toastPublisher: ToastHub.Publisher)
           ToastHub.Type.Info,
           duration,
           "Nothing changed",
-          detail = Some("The step already covers that"),
+          detail = Some("The step already covers that."),
           key = Some(UndoToasts.key)
         )
     }

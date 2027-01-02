@@ -70,6 +70,7 @@ final class UndoToastsTest extends AnyFreeSpec with Matchers {
     "says when a change made no difference, rather than offering to undo the one before" in {
       val (toasts, _) = report(require(20), describe("a"), require(10))
       toasts.map(_.title) shouldBe List("Change 1", "Change 2", "Nothing changed")
+      toasts.last.detail shouldBe Some("The step already covers that.")
       toasts.last.action shouldBe None
     }
 

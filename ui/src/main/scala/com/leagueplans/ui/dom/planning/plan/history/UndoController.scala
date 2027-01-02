@@ -78,12 +78,15 @@ final class UndoController(
   private def reportConflict(action: String, change: Change): Unit =
     toastPublisher.publish(
       ToastHub.Type.Warning,
-      10.seconds,
+      8.seconds,
       s"Couldn't $action: ${PlanChangeLabel.describe(change)}",
       detail = Some(change match {
         case _: Change.Steps => "Another tab has changed those steps since."
         case _: Change.Settings => "Another tab has changed the game mode since."
         case _: Change.Name => "Another tab has renamed the plan since."
-      })
+      }),
+      // Not shared with the other toasts about undoing, or holding down the shortcut would replace
+      // this with a report of the next change before anyone could read it
+      key = Some("undo-conflict")
     )
 }
