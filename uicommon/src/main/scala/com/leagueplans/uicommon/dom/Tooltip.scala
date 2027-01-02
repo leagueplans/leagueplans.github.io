@@ -171,7 +171,9 @@ final class Tooltip private[Tooltip] (
         .collect(targetExtractor)
         .map(isClosestListener(_, element)) --> isHovering,
       L.onMouseLeave.mapToStrict(false) --> isHovering,
-      L.onFocus.mapToStrict(true) --> isHovering,
+      // Only for focus that the browser shows, such as from Tab. Closing a dialog gives the focus back
+      // to the button that opened it, and the tooltip would stay up with the mouse elsewhere.
+      L.onFocus.filter(_ => element.matches(":focus-visible")).mapToStrict(true) --> isHovering,
       L.onBlur.mapToStrict(false) --> isHovering,
       // We may need more logic here for when to emit false, and
       // we may want to disable the mouseover checks until the mouse
