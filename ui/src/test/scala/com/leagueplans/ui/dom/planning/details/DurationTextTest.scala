@@ -28,6 +28,13 @@ final class DurationTextTest extends AnyFreeSpec with Matchers {
       DurationText.parse("0") shouldBe Right(Duration.seconds(0))
     }
 
+    "says what the limit is, and what to do instead" in {
+      DurationText.parse("7h") shouldBe
+        Left("A step can take 6h at most, as the game logs you out by then. Use several steps instead.")
+      DurationText.parse("40000t") shouldBe
+        Left("A step can take 36000 ticks (6h) at most, as the game logs you out by then. Use several steps instead.")
+    }
+
     "rejects text it can't read" in {
       DurationText.parse("soon").isLeft shouldBe true
       DurationText.parse("2m 30").isLeft shouldBe true
