@@ -17,7 +17,7 @@ import com.leagueplans.uicommon.wrappers.floatingui.FloatingConfig
 import com.raquo.airstream.core.{EventStream, Signal}
 import com.raquo.airstream.state.Var
 import com.raquo.laminar.api.{L, StringValueMapper, enrichSource, eventPropToProcessor, seqToModifier, textToTextNode}
-import org.scalajs.dom.{HTMLElement, HTMLTextAreaElement, KeyValue, document}
+import org.scalajs.dom.{EventTarget, HTMLElement, HTMLTextAreaElement, KeyValue, Node, document}
 
 import scala.concurrent.duration.DurationInt
 import scala.scalajs.js
@@ -92,6 +92,7 @@ object StepElement {
         header,
         L.div(L.cls(Styles.substepsSidebar)),
         toSubsteps(substepsSignal, showSubsteps.signal, newStepDraft.rowIn(Some(stepID)), isDraggingSignal, animationController),
+        toClickListeners(stepID, header, focusController),
         tooltip.register(
           L.span(L.cls(Styles.tooltip), "Click to focus or unfocus"),
           FloatingConfig.basicAnchoredTooltip(anchor = header, Placement.left, includeArrow = true)
@@ -235,7 +236,6 @@ object StepElement {
           js.timers.setTimeout(0)(takeFocus(ctx.thisNode.ref, header.ref)): Unit
         }
       },
-      L.onClick.handledAs(stepID) --> focusController.toggle,
       L.onKey(KeyValue.Enter).handledAs(stepID) --> focusController.toggle,
       L.inContext[L.HtmlElement](ctx =>
         // Deferred until the DOM has settled, so that a step inside a collapsed superstep can
@@ -259,6 +259,23 @@ object StepElement {
         step.focus()
         KeepInView(step, header)
     }
+
+  /** Selecting text by dragging from one step to another, or out of a new step's box, ends in a click
+    * on whatever holds both ends, which is part of the step that they're in. So a click outside the
+    * step's header only counts if the button was pressed in the same place. */
+  private def toClickListeners(
+    stepID: Step.ID,
+    header: L.Div,
+    focusController: FocusController
+  ): L.Modifier[L.HtmlElement] = {
+    var pressed = Option.empty[EventTarget]
+    List(
+      L.onMouseDown --> (event => pressed = Some(event.target)),
+      L.onClick
+        .filter(event => header.ref.contains(event.target.asInstanceOf[Node]) || pressed.contains(event.target))
+        .handledAs(stepID) --> focusController.toggle
+    )
+  }
 
   private def toHoverListeners(isHovering: Var[Boolean]): L.Modifier[L.HtmlElement] =
     List(
