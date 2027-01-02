@@ -22,9 +22,10 @@ object CollapseButton {
     CollapseButton(
       chevron.amend(
         iconModifiers,
-        L.svg.transform <-- controller.statusSignal.map {
-          case InvertibleAnimationController.Status.Open => "rotate(90)"
-          case _ => "rotate(0)"
+        // A style, as Safari ignores the attribute of the same name on a whole <svg>
+        L.svg.style <-- controller.statusSignal.map {
+          case InvertibleAnimationController.Status.Open => "transform: rotate(90deg)"
+          case _ => "transform: rotate(0deg)"
         },
         controller(
           toOpen = rotate(_, from = 0, to = 90),
