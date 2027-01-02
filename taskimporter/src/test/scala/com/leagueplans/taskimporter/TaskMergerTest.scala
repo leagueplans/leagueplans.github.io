@@ -68,6 +68,33 @@ final class TaskMergerTest extends AnyFreeSpec with Matchers {
         )
       }
 
+      "leaves out a task with different details for a league that the existing one is already in" in {
+        val imported = existing.copy(leagues6Props = Some(easy))
+        TaskMerger.mergeExact(List(imported), List(scraped(id = 2, hard))) shouldBe List.empty
+      }
+
+      "pairs tasks that already have the same details, whatever order they're listed in" in {
+        val first = existing.copy(leagues6Props = Some(easy))
+        val second = existing.copy(id = 41, leagues6Props = Some(hard))
+        val merged = TaskMerger.mergeExact(
+          List(first, second),
+          List(scraped(id = 1, hard), scraped(id = 2, easy))
+        ).map(_.mergedTask)
+
+        merged shouldBe List(first, second)
+      }
+
+      "pairs a new task with an existing one that isn't in its league yet" in {
+        val imported = existing.copy(leagues6Props = Some(easy))
+        val other = existing.copy(id = 41)
+        val merged = TaskMerger.mergeExact(
+          List(imported, other),
+          List(scraped(id = 1, easy), scraped(id = 2, hard))
+        ).map(_.mergedTask)
+
+        merged shouldBe List(imported, other.copy(leagues6Props = Some(hard)))
+      }
+
       "uses each new task once" in {
         val decisions = TaskMerger.mergeExact(
           List(existing, existing.copy(id = 41)),
