@@ -4,32 +4,28 @@ import com.leagueplans.common.model.LeagueTask
 import com.leagueplans.uicommon.dom.form.JsonFileInput
 import com.raquo.airstream.core.Signal
 import com.raquo.airstream.state.Var
-import com.raquo.laminar.api.{L, enrichSource, textToTextNode}
+import com.raquo.laminar.api.{L, enrichSource, seqToModifier, textToTextNode}
 
 object TaskUploader {
-  def apply(): (L.Div, Signal[(List[LeagueTask], List[LeagueTask])]) = {
-    val (existingTasksInput, existingTasksLabel, rawExistingTasksSignal) =
-      JsonFileInput[List[LeagueTask]]("existing-tasks-input")
-    val (newTasksInput, newTasksLabel, rawNewTasksSignal) =
-      JsonFileInput[List[LeagueTask]]("new-tasks-input")
+  /** @return the existing tasks and the new ones, once both have been loaded */
+  def apply(): (L.Div, Signal[Option[(List[LeagueTask], List[LeagueTask])]]) = {
+    val (existingTasksNode, existingTasks) = input("existing-tasks-input", "Existing tasks:")
+    val (newTasksNode, newTasks) = input("new-tasks-input", "Tasks to merge in:")
 
-    val tasksVar = Var((List.empty[LeagueTask], List.empty[LeagueTask]))
+    val tasks = existingTasks.combineWith(newTasks).map((existing, toMerge) => existing.zip(toMerge))
+    (L.div(existingTasksNode, newTasksNode), tasks)
+  }
 
-    val node = L.div(
-      existingTasksLabel.amend("Existing tasks:"),
-      existingTasksInput,
-      newTasksLabel.amend("Tasks to merge in:"),
-      newTasksInput,
-      rawExistingTasksSignal --> {
-        case Some(tasks) => tasksVar.update((_, newTasks) => (tasks, newTasks))
-        case None => ()
-      },
-      rawNewTasksSignal --> {
-        case Some(tasks) => tasksVar.update((existingTasks, _) => (existingTasks, tasks))
-        case None => ()
-      }
+  private def input(id: String, description: String): (List[L.Modifier[L.Div]], Signal[Option[List[LeagueTask]]]) = {
+    val file = Var(TaskFile.none)
+    val (input, label, tasks) =
+      JsonFileInput[List[LeagueTask]](id, onError = error => file.update(_.failed(error)))
+
+    val nodes = List[L.Modifier[L.Div]](
+      label.amend(description),
+      input.amend(tasks.changes.collectSome --> file.updater[List[LeagueTask]](_.read(_))),
+      L.child.maybe <-- file.signal.map(_.problem.map(L.p(L.role("alert"), _)))
     )
-
-    (node, tasksVar.signal)
+    (nodes, file.signal.map(_.tasks).distinct)
   }
 }
