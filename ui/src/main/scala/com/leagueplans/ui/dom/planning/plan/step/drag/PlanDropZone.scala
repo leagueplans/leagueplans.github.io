@@ -8,10 +8,8 @@ import com.leagueplans.ui.dom.planning.plan.step.drag.StepDraggingStatus.DropTar
 import com.leagueplans.ui.dom.planning.plan.step.drag.StepDraggingStatus.DropTarget.RelativePosition
 import com.leagueplans.ui.model.plan.Step
 import com.raquo.airstream.core.Observer
-import com.raquo.laminar.api.{L, enrichSource, eventPropToProcessor, seqToModifier}
+import com.raquo.laminar.api.{L, eventPropToProcessor, seqToModifier}
 import org.scalajs.dom.{DOMRect, DataTransferDropEffectKind, DragEvent, Element, Node}
-
-import scala.collection.mutable
 
 /** Lets things be dropped on the plan's steps: another step, to move it before, into or after
   * the one it's dropped on, or an effect or requirement from the step details, to move it into
@@ -41,17 +39,9 @@ object PlanDropZone {
     stepEditor: StepEditor,
     draggingStatusObserver: Observer[StepDraggingStatus]
   ): L.Modifier[L.HtmlElement] = {
-    // Measured on dragenter, which fires once per element, rather than on every dragover, which
-    // fires at the rate the mouse moves
-    val cachedBounds = mutable.Map.empty[Element, DOMRect]
-    def measure(fresh: Boolean)(element: Element): DOMRect = {
-      if (fresh) cachedBounds -= element
-      cachedBounds.getOrElseUpdate(element, element.getBoundingClientRect())
-    }
-
-    def onEnterOver(fresh: Boolean)(event: DragEvent): Unit =
+    def onEnterOver(event: DragEvent): Unit =
       if (session.now().nonEmpty)
-        toDropTarget(event, session, forester, measure(fresh)) match {
+        toDropTarget(event, session, forester) match {
           case Some((_, target)) =>
             event.preventDefault()
             event.dataTransfer.dropEffect = DataTransferDropEffectKind.move
@@ -61,8 +51,8 @@ object PlanDropZone {
         }
 
     List(
-      L.onDragEnter --> onEnterOver(fresh = true),
-      L.onDragOver --> onEnterOver(fresh = false),
+      L.onDragEnter --> onEnterOver,
+      L.onDragOver --> onEnterOver,
       L.inContext(zone =>
         L.onDragLeave.filter(event => session.now().nonEmpty && !isWithin(event.relatedTarget, zone.ref)) -->
           (_ => draggingStatusObserver.onNext(StepDraggingStatus.Dragging(currentDropTarget = None)))
@@ -70,23 +60,23 @@ object PlanDropZone {
       L.onDrop --> { event =>
         for {
           dragged <- session.now()
-          (stepID, target) <- toDropTarget(event, session, forester, _.getBoundingClientRect())
+          (stepID, target) <- toDropTarget(event, session, forester)
         } {
           event.preventDefault()
           session.dropped(() => resolveDrop(stepID, dragged, target.relativePosition, forester, stepEditor))
         }
-      },
-      // The cached bounds would be stale by the next drag
-      session.current.changes --> (_ => cachedBounds.clear())
+      }
     )
   }
 
-  /** The step under the pointer, and where the dragged thing would land on it, if it can */
+  /** The step under the pointer, and where the dragged thing would land on it, if it can.
+    *
+    * Steps are measured each time, since they move under a pointer that stays on the same one: the
+    * plan can scroll, and a dragged step's substeps collapse as the drag starts. */
   private def toDropTarget(
     event: DragEvent,
     session: DragSession,
-    forester: Forester[Step.ID, Step],
-    measure: Element => DOMRect
+    forester: Forester[Step.ID, Step]
   ): Option[(Step.ID, DropTarget)] =
     for {
       dragged <- session.now()
@@ -97,17 +87,17 @@ object PlanDropZone {
     } yield {
       val target = dragged match {
         case _: Dragged.DraggedStep =>
-          val bounds = measure(stepElement)
+          val bounds = stepElement.getBoundingClientRect()
           val hasSubsteps = forest.toChildren.get(stepID).exists(_.nonEmpty)
           DropTarget(bounds, toRelativePosition(event, bounds, hasSubsteps))
 
         case _: Dragged.DraggedStepContent =>
           val header = Option(stepElement.querySelector(s":scope > [data-$headerAttribute]")).getOrElse(stepElement)
-          DropTarget(measure(header), RelativePosition.Into)
+          DropTarget(header.getBoundingClientRect(), RelativePosition.Into)
 
         // Unreachable: DropRules rules out dropping items on steps
         case _: Dragged.DraggedItem =>
-          DropTarget(measure(stepElement), RelativePosition.Into)
+          DropTarget(stepElement.getBoundingClientRect(), RelativePosition.Into)
       }
       (stepID, target)
     }
