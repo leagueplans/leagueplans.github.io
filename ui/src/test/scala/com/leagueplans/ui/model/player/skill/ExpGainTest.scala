@@ -132,6 +132,12 @@ final class ExpGainTest extends AnyFreeSpec with Matchers with EitherValues {
         val result = gain(target = "200000000", kind = TargetKind.Exp, multiplier = 3).value
         result.gained shouldBe Exp.max
       }
+
+      "reaches 200M with whole actions, though they come to more than that" in {
+        val result = gain(each = "35", target = "200000000", kind = TargetKind.Exp).value
+        result.actionsToTarget shouldBe Some(5714286)
+        result.gained shouldBe Exp.max
+      }
     }
 
     "refuses a gain that would pass 200M exp" in {
