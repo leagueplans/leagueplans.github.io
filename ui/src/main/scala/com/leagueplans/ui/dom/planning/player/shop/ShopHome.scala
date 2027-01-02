@@ -203,7 +203,7 @@ object ShopHome {
     "Hunter" -> Item.ID(1214), // Bird snare
     "Slayer" -> Item.ID(4015), // Enchanted gem
     "Woodcutting" -> Item.ID(8386), // Rune axe
-    "Building" -> Item.ID(8733) // Saw
+    "Construction" -> Item.ID(8733) // Saw
   )
 
   @js.native @JSImport("/styles/planning/player/shop/shopHome.module.css", JSImport.Default)

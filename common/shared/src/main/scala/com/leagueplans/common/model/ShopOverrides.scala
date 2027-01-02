@@ -11,8 +11,8 @@ object ShopOverrides {
     Set(
       "Archery",
       "Armour",
-      "Building",
       "Clothes, silk, and fur",
+      "Construction",
       "Crafting",
       "Farming",
       "Fishing",

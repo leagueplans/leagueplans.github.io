@@ -73,7 +73,7 @@ private[shops] object ShopKinds {
       "Mining" -> List("Mining shop"),
       "Farming" -> List("Farming shop", "Garden supplier"),
       "Crafting" -> List("Crafting shop", "Gem shop", "Silver shop", "Jewellery shop"),
-      "Building" -> List("Stonemason", "Sawmill"),
+      "Construction" -> List("Stonemason", "Sawmill"),
       "Herblore" -> List("Herbalist", "Apothecary"),
       "Hunter" -> List("Hunter shop"),
       "Slayer" -> List("Slayer Master"),
