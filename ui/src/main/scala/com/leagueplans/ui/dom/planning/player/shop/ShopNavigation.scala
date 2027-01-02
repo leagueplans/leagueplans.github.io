@@ -78,17 +78,25 @@ final class ShopNavigation {
   def chooseStock(page: ShopPage, table: Shop.ID): Unit =
     stockChoices.update(_.updated(page.id, table))
 
-  /** Which of a shop's locations to show, by its index. It starts on the one that was searched for. */
+  /** Which of a shop's locations to show, by its index. It starts on the one that was searched for, and
+    * is always somewhere that has the stock being shown. */
   def locationOf(page: ShopPage): Signal[Int] =
-    Signal.combine(locationChoices.signal, queryState.signal).map((choices, query) =>
-      choices.getOrElse(page.id,
-        page.locations.zipWithIndex
+    Signal.combine(locationChoices.signal, queryState.signal, stockOf(page)).map { (choices, query, stock) =>
+      val available = page.locationsOf(stock)
+      choices.get(page.id).filter(index => available.exists(_._2 == index)).getOrElse(
+        available
           .flatMap((location, index) => ShopSearch.matching(location.name, query).map(_ -> index))
           .minOption
-          .fold(0)(_._2)
+          .map(_._2)
+          .orElse(available.headOption.map(_._2))
+          .getOrElse(0)
       )
-    ).distinct
+    }.distinct
 
-  def chooseLocation(page: ShopPage, index: Int): Unit =
+  /** Shows the stock at the location too, if that varies */
+  def chooseLocation(page: ShopPage, index: Int): Unit = {
     locationChoices.update(_.updated(page.id, index))
+    if (page.stockVariesByLocation)
+      page.tables.find(_.locations.contains(page.locations(index))).foreach(table => chooseStock(page, table.id))
+  }
 }

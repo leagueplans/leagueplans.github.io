@@ -38,7 +38,7 @@ object ShopElement {
         L.div(L.cls(Styles.title), L.h4(page.name), wikiLink(page)),
         L.dl(
           L.cls(Styles.facts),
-          fact("Location", locations(page, ctx)),
+          fact("Location", L.child <-- stock.map(page.locationsOf).distinct.map(locations(_, page, ctx))),
           // How the stock works, once it's known which it is
           L.children <-- stock.map(_.toList.flatMap(table => pricingFacts(ctx.catalogue.stock(table), ctx))),
           L.when(page.tables.sizeIs > 1)(StockChoice(page, stock, ctx))
@@ -65,21 +65,24 @@ object ShopElement {
   def fact(name: String, value: L.Modifier[L.HtmlElement]): List[L.HtmlElement] =
     List(L.dt(name), L.dd(value))
 
-  /** With several locations, a menu that chooses which one the map shows */
-  private def locations(page: ShopPage, ctx: ShopContext): L.Modifier[L.HtmlElement] =
-    if (page.locations.sizeIs <= 1)
-      page.locations.headOption.fold("Unknown")(_.name)
+  /** With several locations, a menu that chooses which one the map shows
+    *
+    * @param available where the shop has the stock being shown, with their indices
+    */
+  private def locations(available: List[(Shop.Location, Int)], page: ShopPage, ctx: ShopContext): L.Span =
+    if (available.sizeIs <= 1)
+      L.span(available.headOption.fold("Unknown")(_._1.name))
     else {
       val chosen = ctx.navigation.locationOf(page)
       L.span(
         L.cls(Styles.locations),
         Select.dropdown[Int](
-          Signal.fromValue(List(Select.Group(None, numbered(page.locations.map(_.name)).zipWithIndex.map((name, index) => Select.Opt(index, name))))),
+          Signal.fromValue(List(Select.Group(None, numbered(available.map(_._1.name)).zip(available).map { case (name, (_, index)) => Select.Opt(index, name) }))),
           chosen,
           Observer(ctx.navigation.chooseLocation(page, _)),
           ariaLabel = Some("Which location to show on the map")
         ).amend(L.cls(Styles.locationMenu)),
-        L.span(L.cls(Styles.locationCount), L.text <-- chosen.map(index => s"${index + 1} of ${page.locations.size}"))
+        L.span(L.cls(Styles.locationCount), L.text <-- chosen.map(index => s"${available.indexWhere(_._2 == index) + 1} of ${available.size}"))
       )
     }
 
