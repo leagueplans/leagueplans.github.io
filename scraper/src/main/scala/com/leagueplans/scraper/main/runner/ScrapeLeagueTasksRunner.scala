@@ -3,10 +3,11 @@ package com.leagueplans.scraper.main.runner
 import com.leagueplans.common.model.LeagueTask
 import com.leagueplans.scraper.dumper.JsonDumper
 import com.leagueplans.scraper.main.CommandLineArgs
+import com.leagueplans.scraper.reporter.RunResult
 import com.leagueplans.scraper.wiki.http.WikiClient
 import com.leagueplans.scraper.wiki.scraper.leagues.*
-import com.leagueplans.scraper.wiki.streaming.{PageStream, pageRun}
-import zio.{Chunk, Task, Trace, ZIO}
+import com.leagueplans.scraper.wiki.streaming.pageRun
+import zio.{Task, Trace, ZIO}
 
 import java.nio.file.{Files, Path}
 import scala.util.{Failure, Success, Try}
@@ -47,11 +48,11 @@ final class ScrapeLeagueTasksRunner(
   scraper: LeagueTasksScraper,
   dumper: JsonDumper[Vector[LeagueTask]]
 ) extends ScrapeRunner {
-  def run(using Trace): Task[Chunk[PageStream.Error]] =
+  def run(using Trace): Task[RunResult] =
     for {
       (errors, tasks) <- scraper.scrape.pageRun
       _ <- ZIO.fromTry(dumper.dump(
         tasks.map((_, task) => task).toVector.sorted
       ))
-    } yield errors
+    } yield RunResult(errors)
 }

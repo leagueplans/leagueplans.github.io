@@ -34,6 +34,7 @@ lazy val root =
       common.jvm, common.js,
       scrapeapplier.jvm, scrapeapplier.js,
       appdatabuilder,
+      gamecache,
       scraper,
       maprenderer,
       uicommon,
@@ -84,6 +85,24 @@ lazy val appdatabuilder =
     .dependsOn(scrapeapplier.jvm % "compile->compile;test->test")
 
 val logbackVersion = "1.6.4"
+
+/** Downloads the game's cache, and reads the items in it, for the tools that make the app's data.
+  *
+  * A JVM library. Nothing in it reaches the app's bundle.
+  */
+lazy val gamecache =
+  project.in(file("gamecache"))
+    .settings(
+      resolvers += "RuneLite" at "https://repo.runelite.net",
+      libraryDependencies ++= List(
+        // Pinned: a game update can change the cache format, so this is bumped deliberately.
+        // Its slf4j-simple is left out, as the tools log with logback.
+        ("net.runelite" % "cache" % "1.13.6").exclude("org.slf4j", "slf4j-simple"),
+        "ch.qos.logback" % "logback-classic" % logbackVersion % "test"
+      )
+    )
+    .dependsOn(common.jvm % "compile->compile;test->test")
+
 val zioVersion = "2.1.26"
 val zioLoggingVersion = "2.5.3"
 
@@ -107,7 +126,7 @@ lazy val scraper =
       // Prints the output as it is, rather than as sbt's own log messages
       run / outputStrategy := Some(StdoutOutput)
     )
-    .dependsOn(common.jvm % "compile->compile;test->test")
+    .dependsOn(common.jvm % "compile->compile;test->test", gamecache % "compile->compile;test->test")
 
 /** Renders the map's tiles from the game cache, for publishing to the map-tiles repository.
   *
@@ -116,15 +135,10 @@ lazy val scraper =
 lazy val maprenderer =
   project.in(file("maprenderer"))
     .settings(
-      resolvers += "RuneLite" at "https://repo.runelite.net",
-      libraryDependencies ++= List(
-        // Pinned: a game update can change the cache format, so this is bumped deliberately.
-        // Its slf4j-simple is swapped for logback, which can filter out its noisiest warning.
-        ("net.runelite" % "cache" % "1.13.6").exclude("org.slf4j", "slf4j-simple"),
-        "ch.qos.logback" % "logback-classic" % logbackVersion
-      )
+      // Logback can filter out the cache library's noisiest warning
+      libraryDependencies += "ch.qos.logback" % "logback-classic" % logbackVersion
     )
-    .dependsOn(common.jvm % "compile->compile;test->test")
+    .dependsOn(common.jvm % "compile->compile;test->test", gamecache % "compile->compile;test->test")
 
 val fullLinkOutputDir = taskKey[String]("output directory for `npm run build`")
 

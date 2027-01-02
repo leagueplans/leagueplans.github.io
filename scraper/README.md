@@ -1,6 +1,6 @@
 # scraper
 
-Reads game data from the [Old School RuneScape Wiki](https://oldschool.runescape.wiki), and writes it as files for the app or for the tools that maintain the app's data. It never changes the app's data itself.
+Reads game data from the [Old School RuneScape Wiki](https://oldschool.runescape.wiki), and some of each item's from the game itself, and writes it as files for the app or for the tools that maintain the app's data. It never changes the app's data itself.
 
 ## Running it
 
@@ -45,9 +45,26 @@ Logs go to `logs/run.log` in the folder that sbt runs in, and each run replaces 
 
 - **A page that can't be read doesn't stop a scrape.** Whatever couldn't be read is left out of the files. For league tasks that can be a single task, reported under the page that holds the whole league's.
 - **An item on a page that couldn't be read isn't reported as removed.** The changeset lists it as withheld instead.
+- **An `items` scrape also says which of the game's caches it used,** and lists the items whose game IDs differ in it: see below.
 - **If a request failed, treat the changeset's removals with suspicion.** The scraper can't tell which pages the request would have returned.
 
 A scrape stops at once if the target directory already has a `scrape-report.md`, so that two scrapes' files don't mix. Clear the directory first.
+
+## What comes from the game
+
+The wiki decides which items there are, and gives their names, their icons, and whether they can be banked or equipped. The rest comes from the game's own data, its cache, which [`gamecache`](../gamecache) reads. Editors make mistakes and leave fields blank, and the game doesn't.
+
+| Field | From the game | If the game can't say |
+|---|---|---|
+| Stacking in the inventory | Yes for a `stackable` of 1, and no for 0 | A `stackable` of 2 leaves it to the wiki |
+| Stacking in the bank | Yes for a `stackable` of 0 or 1, and no for 2 | |
+| Whether it can be noted | Yes if it has a noted form | |
+| Examine text | The game's text | The wiki's, if the game's has no letters in it |
+| Equipment slot | Its position when worn, if the wiki says that it can be equipped | The wiki's |
+
+- **An item that the game's data doesn't have takes every field from the wiki.** That includes items with no game ID, and those that the game names "Null", as it has removed them.
+- **A page can give one item several game IDs.** If they differ on a field, the wiki's value is used, and the report lists the item.
+- **If the game's data can't be read, the scrape stops before it asks the wiki for anything.** Going on would put the wiki's mistakes back.
 
 ## Changing it
 

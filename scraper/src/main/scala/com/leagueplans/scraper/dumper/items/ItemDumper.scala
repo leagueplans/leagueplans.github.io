@@ -1,7 +1,8 @@
 package com.leagueplans.scraper.dumper.items
 
 import cats.data.NonEmptyList
-import com.leagueplans.common.model.{InfoboxKey, ItemChangeset, ItemData}
+import com.leagueplans.common.model.{InfoboxKey, Item, ItemChangeset, ItemData}
+import com.leagueplans.gamecache.GameItem
 import com.leagueplans.scraper.dumper.{ImageDumper, JsonDumper}
 import com.leagueplans.scraper.telemetry.Metric
 import com.leagueplans.scraper.wiki.model.WikiItem.GameID
@@ -15,7 +16,15 @@ import java.nio.file.{Files, Path}
 import scala.util.Try
 
 object ItemDumper {
-  private type PipelineOutput = (key: InfoboxKey, item: ItemData, images: Chunk[(Path, Array[Byte])])
+  /** @param disputes the items whose game IDs differ in the game's data */
+  final case class Scraped(items: Map[InfoboxKey, ItemData], disputes: List[GameDataReport.Dispute])
+
+  private type PipelineOutput = (
+    key: InfoboxKey,
+    item: ItemData,
+    maybeDispute: Option[GameDataReport.Dispute],
+    images: Chunk[(Path, Array[Byte])]
+  )
 
   private type DescribedImage = (image: ItemData.Image, maybeData: Option[Array[Byte]])
 
@@ -48,6 +57,32 @@ object ItemDumper {
       imagesDirectory <- ZIO.attempt(dumpDirectory.resolve("dynamic/assets/images/items"))
       imageDumper <- ImageDumper.make("items", imagesDirectory)
     } yield imageDumper
+
+  private[items] def toItemData(
+    item: WikiItem,
+    images: NonEmptyList[ItemData.Image],
+    gameItems: Map[Int, GameItem]
+  ): (ItemData, Option[GameDataReport.Dispute]) = {
+    val WikiItem.Infoboxes(pageName, version, infobox, maybeBonuses) = item.infoboxes
+    val liveIDs = infobox.ids.collect { case GameID.Live(raw) => raw }
+    val fields = GameFields.resolve(infobox, maybeBonuses.map(_.equipmentType), gameItems)
+
+    val data = ItemData(
+      liveIDs.headOption,
+      // The infobox version is kept apart, in the item's InfoboxKey
+      pageName.wikiName,
+      fields.examine,
+      images,
+      fields.bankable,
+      fields.stackable,
+      fields.noteable,
+      fields.equipmentType
+    )
+    val maybeDispute = Option.when(fields.disputed.nonEmpty)(
+      GameDataReport.Dispute(Item.fullName(pageName.wikiName, version.raw), liveIDs, fields.disputed)
+    )
+    (data, maybeDispute)
+  }
 }
 
 final class ItemDumper(
@@ -56,9 +91,12 @@ final class ItemDumper(
   iconDumper: ImageDumper,
   itemCounter: Metric.Counter[Long]
 ) {
-  /** Writes out the icons, and collects the items for [[dumpChangeset]]. */
-  def sink(using Trace): ZSink[Any, Throwable, Page[WikiItem], Nothing, Map[InfoboxKey, ItemData]] =
-    pipeline.tap(_ => itemCounter.increment) >>> (itemSink <&> iconSink)
+  /** Writes out the icons, and collects the items for [[dumpChangeset]].
+    *
+    * @param gameItems the game's own data for its items, by their IDs in the game
+    */
+  def sink(gameItems: Map[Int, GameItem])(using Trace): ZSink[Any, Throwable, Page[WikiItem], Nothing, ItemDumper.Scraped] =
+    pipeline(gameItems).tap(_ => itemCounter.increment) >>> (itemSink <&> iconSink)
 
   /** Written only once the scrape's errors are known as well as its items, since a page
     * that failed to parse must not be reported as removed.
@@ -79,7 +117,7 @@ final class ItemDumper(
     ZIO.fromTry(changesetDumper.dump(changeset))
   }
 
-  private def pipeline(using Trace): ZPipeline[Any, Nothing, Page[WikiItem], ItemDumper.PipelineOutput] =
+  private def pipeline(gameItems: Map[Int, GameItem])(using Trace): ZPipeline[Any, Nothing, Page[WikiItem], ItemDumper.PipelineOutput] =
     ZPipeline.map((page, wikiItem) =>
       val infoboxKey = InfoboxKey(page.id, wikiItem.infoboxes.version.raw)
       // Hashed once and kept alongside its bytes, so that the description of an image and
@@ -95,39 +133,23 @@ final class ItemDumper(
           }
         )
 
-      (infoboxKey, toItemData(wikiItem, images.map(_.image)), toImages(infoboxKey, images))
+      val (item, maybeDispute) = ItemDumper.toItemData(wikiItem, images.map(_.image), gameItems)
+      (infoboxKey, item, maybeDispute, toImages(infoboxKey, images))
     )
 
-  private def itemSink(using Trace): ZSink[Any, Nothing, ItemDumper.PipelineOutput, Nothing, Map[InfoboxKey, ItemData]] =
+  private def itemSink(using Trace): ZSink[Any, Nothing, ItemDumper.PipelineOutput, Nothing, ItemDumper.Scraped] =
     ZSink
-      .collectAll[(InfoboxKey, ItemData)]
-      .contramap[ItemDumper.PipelineOutput](data => data.key -> data.item)
-      .map(_.toMap)
+      .collectAll[(InfoboxKey, ItemData, Option[GameDataReport.Dispute])]
+      .contramap[ItemDumper.PipelineOutput](data => (data.key, data.item, data.maybeDispute))
+      .map(items =>
+        ItemDumper.Scraped(items.map((key, item, _) => key -> item).toMap, items.flatMap((_, _, dispute) => dispute).toList)
+      )
 
   private def iconSink(using Trace): ZSink[Any, Throwable, ItemDumper.PipelineOutput, Nothing, Unit] =
     ZSink
       .foreach[Any, Throwable, (Path, Array[Byte])]((path, icon) => iconDumper.dump(path, icon))
       .contramapChunks[Chunk[(Path, Array[Byte])]](_.flatten)
       .contramap[ItemDumper.PipelineOutput](data => Chunk.fromIterator(data.images.iterator))
-
-  private def toItemData(item: WikiItem, images: NonEmptyList[ItemData.Image]): ItemData =
-    ItemData(
-      toLiveID(item.infoboxes.item.id),
-      // The infobox version is kept apart, in the item's InfoboxKey
-      item.infoboxes.pageName.wikiName,
-      item.infoboxes.item.examine,
-      images,
-      item.infoboxes.item.bankable,
-      item.infoboxes.item.stackable,
-      item.infoboxes.item.noteable,
-      item.infoboxes.maybeBonuses.map(_.equipmentType)
-    )
-
-  private def toLiveID(id: Option[WikiItem.GameID]): Option[Int] =
-    id match {
-      case Some(GameID.Live(raw)) => Some(raw)
-      case _ => None
-    }
 
   /** The images to write out for this item, which is only those that have actually
     * changed.

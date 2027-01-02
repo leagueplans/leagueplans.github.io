@@ -15,7 +15,8 @@ Only `ui`, and the projects it's built from, reach the site. The rest are tools 
 | [`common`](common) | Models of the game's data, such as items and skills, shared by nearly every project |
 | [`codec`](codec/README.md) | The binary format that plans are saved in |
 | [`planformat`](planformat) | A saved plan's name and date, and the versions of the format, apart from the app so that a server can read them |
-| [`scraper`](scraper) | Reads items, league tasks, skill icons, and the names of places from the [Old School RuneScape Wiki](https://oldschool.runescape.wiki) |
+| [`gamecache`](gamecache) | Downloads the game's own data files, called its cache, and reads the items in them, for `scraper` and `maprenderer` |
+| [`scraper`](scraper) | Reads items, league tasks, skill icons, and the names of places from the [Old School RuneScape Wiki](https://oldschool.runescape.wiki), and fills in items from the game's cache |
 | [`scrapereviewer`](scrapereviewer) | A page for reviewing what an item scrape changed, before any of it reaches the app |
 | [`scrapeapplier`](scrapeapplier) | Works out what accepting those changes does to the items and their IDs |
 | [`appdatabuilder`](appdatabuilder) | Turns the accepted items into the files that the app loads, as part of building it |

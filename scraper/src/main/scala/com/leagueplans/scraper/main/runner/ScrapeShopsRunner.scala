@@ -3,11 +3,11 @@ package com.leagueplans.scraper.main.runner
 import com.leagueplans.common.model.{AcceptedItems, ShopOverrides}
 import com.leagueplans.scraper.dumper.shops.ShopDumper
 import com.leagueplans.scraper.main.CommandLineArgs
+import com.leagueplans.scraper.reporter.RunResult
 import com.leagueplans.scraper.wiki.http.WikiClient
-import com.leagueplans.scraper.wiki.streaming.PageStream
 import io.circe.Decoder
 import io.circe.parser.decode
-import zio.{Chunk, RIO, Scope, Task, Trace, ZIO}
+import zio.{RIO, Scope, Task, Trace, ZIO}
 
 import java.nio.file.{Files, Path}
 import scala.util.Try
@@ -35,6 +35,6 @@ object ScrapeShopsRunner {
 }
 
 final class ScrapeShopsRunner(dumper: ShopDumper) extends ScrapeRunner {
-  def run(using Trace): RIO[Scope, Chunk[PageStream.Error]] =
-    dumper.dump
+  def run(using Trace): RIO[Scope, RunResult] =
+    dumper.dump.map(RunResult(_))
 }

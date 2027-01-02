@@ -10,7 +10,7 @@ import com.leagueplans.scraper.wiki.parser.Term
 object ItemInfoboxDecoder {
   def decode(obj: Term.Template.Object): DecoderResult[ItemInfobox] =
     for {
-      id <- obj.decodeOpt("id")(asID).map(_.flatten)
+      maybeIDs <- obj.decodeOpt("id")(asIDs)
       imageBins <- obj.decode("image")(asImageBins)
       examine <- obj.decode("examine")(_.collapse(_.simplifiedText).as[Term.Unstructured])
       maybeBankable <- obj.decodeOpt("bankable")(_.asBoolean)
@@ -18,12 +18,12 @@ object ItemInfoboxDecoder {
       stackable <- obj.decode("stackable")(_.asBoolean)
       maybeNoteable <- obj.decodeOpt("noteable")(asNoteable)
     } yield ItemInfobox(
-      id,
+      maybeIDs.getOrElse(List.empty),
       imageBins,
       examine.raw,
       asBankable(maybeBankable, maybeStacksInBank),
       stackable,
-      maybeNoteable.getOrElse(true)
+      maybeNoteable.getOrElse(false)
     )
 
   /** Placeholders editors write in place of an ID the wiki does not know. A blank or missing
@@ -32,14 +32,14 @@ object ItemInfoboxDecoder {
     */
   private val unknownIDs = Set("n/a", "undefined")
 
-  private def asID(raw: List[Term]): DecoderResult[Option[WikiItem.GameID]] =
+  private def asIDs(raw: List[Term]): DecoderResult[List[WikiItem.GameID]] =
     raw.as[Term.Unstructured].flatMap {
-      case blob if unknownIDs.contains(blob.raw.toLowerCase) => Right(None)
-      case blob => asKnownID(blob).map(Some(_))
+      case blob if unknownIDs.contains(blob.raw.toLowerCase) => Right(List.empty)
+      case blob => asKnownIDs(blob)
     }
 
-  private def asKnownID(blob: Term.Unstructured): DecoderResult[WikiItem.GameID] =
-    blob
+  private def asKnownIDs(blob: Term.Unstructured): DecoderResult[List[WikiItem.GameID]] = {
+    val ids = blob
       .raw
       .split(',')
       .map(raw => parseID(raw.trim))
@@ -53,8 +53,10 @@ object ItemInfoboxDecoder {
         case (_: WikiItem.GameID.Beta, _: WikiItem.GameID.Historic) => true
         case (_: WikiItem.GameID.Historic, _: WikiItem.GameID.Beta) => false
       }
-      .headOption
-      .toRight(left = DecoderException(s"Unexpected format - [${blob.raw}]"))
+      .toList
+
+    Either.cond(ids.nonEmpty, ids, left = DecoderException(s"Unexpected format - [${blob.raw}]"))
+  }
 
   private def parseID(raw: String): DecoderResult[WikiItem.GameID] = {
     val (constructor, intPartOfID) =
@@ -112,9 +114,12 @@ object ItemInfoboxDecoder {
       Item.Bankable.No
   }
 
+  /** A blank or missing value nearly always turns out to be an item that can't be noted, though the
+    * wiki's own guide says that it means one that can.
+    */
   private def asNoteable(terms: List[Term]): DecoderResult[Boolean] =
     terms.asOpt[Term.Unstructured].flatMap {
       case Some(term) => term.asBoolean
-      case None => Right(true)
+      case None => Right(false)
     }
 }

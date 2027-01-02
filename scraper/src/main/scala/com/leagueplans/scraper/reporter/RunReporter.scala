@@ -15,18 +15,18 @@ object RunReporter {
 }
 
 final class RunReporter(baseURL: URL, target: Path) {
-  def report(result: Exit[Throwable, Chunk[PageStream.Error]]): Try[Unit] =
+  def report(result: Exit[Throwable, RunResult]): Try[Unit] =
     Try {
       Files.write(target, format(result).getBytes(StandardCharsets.UTF_8))
       ()
     }
 
-  private def format(result: Exit[Throwable, Chunk[PageStream.Error]]): String = {
+  private def format(result: Exit[Throwable, RunResult]): String = {
     val contents = result match {
-      case Exit.Success(errors) =>
+      case Exit.Success(RunResult(errors, maybeNotes)) =>
         s"""✅ **COMPLETE**
            |
-           |${formatFailureSections(errors)}""".stripMargin
+           |${maybeNotes.fold("")(notes => s"$notes\n\n")}${formatFailureSections(errors)}""".stripMargin
 
       case Exit.Failure(cause) =>
         s"""❌ **ERROR**

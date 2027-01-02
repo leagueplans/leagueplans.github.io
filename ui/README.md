@@ -17,7 +17,7 @@ The items come from a checkout of [game-data](https://github.com/leagueplans/gam
 
 The checkout is used as it is, so pull it from time to time. The build says which commit it's on, and a production build records it in `game-data.json`.
 
-[A workflow in game-data](https://github.com/leagueplans/game-data/blob/main/.github/workflows/update-items.yml) updates the items from the wiki every week. To do it yourself, run these from the repository's root, giving the path to the checkout:
+[A workflow in game-data](https://github.com/leagueplans/game-data/blob/main/.github/workflows/update-items.yml) updates the items from the wiki and the game's own data every week. To do it yourself, run these from the repository's root, giving the path to the checkout:
 
 ```bash
 sbt "scraper/run scraper=items full=true target-directory=../game-data/tmp original-items=../game-data/items/items.json"
