@@ -47,6 +47,26 @@ final class ShopPageDecoderTest extends AnyFreeSpec with Matchers with EitherVal
         ShopPage(icon = None, Vector(pin(2933, 3440)))
     }
 
+    "reads a shop's infobox that's inside a switch between infoboxes" in {
+      decode(
+        """{{Switch infobox
+          ||text1 = Before the quest
+          ||item1 =
+          |{{Infobox Location
+          ||name = Ruined inn
+          ||map = {{Map|x=1111|y=1111}}
+          |}}
+          ||text2 = After the quest
+          ||item2 =
+          |{{Infobox Shop
+          ||name = Inn
+          ||icon = [[File:Pub icon.png]]
+          ||map = {{Map|x=2222|y=2222}}
+          |}}
+          |}}""".stripMargin
+      ) shouldBe ShopPage(Some("Pub"), Vector(pin(2222, 2222)))
+    }
+
     "gives nothing for a page without either" in {
       decode("Just text") shouldBe ShopPage(icon = None, Vector.empty)
     }
