@@ -5,7 +5,7 @@ import com.leagueplans.ui.model.common.forest.Forest
 import com.leagueplans.ui.model.plan.*
 import com.leagueplans.ui.model.player.diary.{DiaryRegion, DiaryTask, DiaryTier}
 import com.leagueplans.ui.model.player.league.LeagueStatus
-import com.leagueplans.ui.model.player.mode.{LeaguesI, MainGame, Mode}
+import com.leagueplans.ui.model.player.mode.{GridMaster, LeaguesI, MainGame, Mode}
 import com.leagueplans.ui.model.player.skill.{Level, Stats}
 import com.leagueplans.ui.model.player.{Cache, GridStatus, Player, Quest}
 import com.leagueplans.ui.projection.model.StepError
@@ -69,15 +69,15 @@ final class StepErrorFinderTest extends AsyncFreeSpec with Matchers {
 
     "completing a task or tile" - {
       val completions = List(
-        "diary task" -> Effect.CompleteDiaryTask(diaryTask.id),
-        "league task" -> Effect.CompleteLeagueTask(leagueTask.id),
-        "grid tile" -> Effect.CompleteGridTile(gridTile.id)
+        ("diary task", LeaguesI, Effect.CompleteDiaryTask(diaryTask.id)),
+        ("league task", LeaguesI, Effect.CompleteLeagueTask(leagueTask.id)),
+        ("grid tile", GridMaster, Effect.CompleteGridTile(gridTile.id))
       )
 
-      completions.foreach((name, effect) =>
+      completions.foreach((name, mode, effect) =>
         s"isn't a problem when the step that completes a $name repeats, but is in a later step" in {
           val later = step("b", reps = 1, effect)
-          errors(LeaguesI, step("a", reps = 3, effect), later).map(_.keySet shouldBe Set(later.id))
+          errors(mode, step("a", reps = 3, effect), later).map(_.keySet shouldBe Set(later.id))
         }
       )
     }

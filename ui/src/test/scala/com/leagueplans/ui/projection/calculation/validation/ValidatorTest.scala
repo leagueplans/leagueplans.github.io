@@ -13,13 +13,13 @@ import com.leagueplans.common.model.{
   TrailblazerTaskProperties
 }
 import com.leagueplans.ui.model.plan.Effect.{AddItem, DepositSource, MoveItem}
-import com.leagueplans.ui.model.plan.{ExpTarget, ItemChange}
 import com.leagueplans.ui.model.plan.ItemQuantity.{Exact, Max}
+import com.leagueplans.ui.model.plan.{ExpTarget, ItemChange, Plan}
 import com.leagueplans.ui.model.player.item.{BankSpace, Depository}
 import com.leagueplans.ui.model.player.item.Depository.Kind
 import com.leagueplans.ui.model.player.item.Depository.Kind.EquipmentSlot
 import com.leagueplans.ui.model.player.league.LeagueStatus
-import com.leagueplans.ui.model.player.mode.Mode
+import com.leagueplans.ui.model.player.mode.{MainGame, Mode}
 import com.leagueplans.ui.model.player.skill.{Exp, Level, Stats}
 import com.leagueplans.ui.model.player.{Cache, GridStatus, Player}
 import org.scalatest.freespec.AnyFreeSpec
@@ -70,8 +70,10 @@ final class ValidatorTest extends AnyFreeSpec with Matchers {
       GridStatus(Set.empty)
     )
 
+  private val settings = Plan.Settings.Deferred(MainGame)
+
   private def error(validator: Validator, player: Player): String =
-    validator(player, None, cache).left.getOrElse(fail("Expected a problem"))
+    validator(player, settings, cache).left.getOrElse(fail("Expected a problem"))
 
   "Validator" - {
     "says how many of an item a place holds when it's short" in {
@@ -124,20 +126,20 @@ final class ValidatorTest extends AnyFreeSpec with Matchers {
       val bank = Depository(fillers.map(i => (i.id, false) -> 1).toMap, Kind.Bank)
       val full = player().copy(depositories = Map(Kind.Bank -> bank))
       def bankError(player: Player): String =
-        Validator.depositorySize(Kind.Bank)(player, None, bigCache).left.getOrElse(fail("Expected a problem"))
+        Validator.depositorySize(Kind.Bank)(player, settings, bigCache).left.getOrElse(fail("Expected a problem"))
 
       bankError(full) shouldBe "This would fill 951 bank slots, but there are only 900"
       bankError(full.copy(bankSpace = BankSpace(Set(BankSpace.Unlock.JagexAccount, BankSpace.Unlock.Authenticator), 0))) shouldBe
         "This would fill 951 bank slots, but there are only 940 (900, and 40 from your account)"
-      Validator.depositorySize(Kind.Bank)(full.copy(bankSpace = BankSpace(Set(BankSpace.Unlock.Pin), blocksBought = 1)), None, bigCache) shouldBe Right(())
+      Validator.depositorySize(Kind.Bank)(full.copy(bankSpace = BankSpace(Set(BankSpace.Unlock.Pin), blocksBought = 1)), settings, bigCache) shouldBe Right(())
     }
 
     "says when bank space can't be unlocked or bought" in {
       val withPin = player().copy(bankSpace = BankSpace(Set(BankSpace.Unlock.Pin), blocksBought = 2))
       error(Validator.bankPinUnset, withPin) shouldBe "A bank PIN is already set"
-      Validator.bankPinUnset(player(), None, cache) shouldBe Right(())
+      Validator.bankPinUnset(player(), settings, cache) shouldBe Right(())
 
-      Validator.nextBankBlock(3)(withPin, None, cache) shouldBe Right(())
+      Validator.nextBankBlock(3)(withPin, settings, cache) shouldBe Right(())
       error(Validator.nextBankBlock(2), withPin) shouldBe "Block 2 of bank space is already bought"
       error(Validator.nextBankBlock(5), withPin) shouldBe "Block 3 of bank space has to be bought before block 5"
       error(Validator.nextBankBlock(10), withPin) shouldBe "There are only 9 blocks of bank space to buy"
@@ -148,11 +150,11 @@ final class ValidatorTest extends AnyFreeSpec with Matchers {
       val goldCache = cache.copy(items = cache.items + (gold.id -> gold))
       def coins(inventory: Int, bank: Int): Player = player(((Kind.Inventory, gold, false), inventory), ((Kind.Bank, gold, false), bank))
 
-      Validator.coinsForBankBlock(1)(coins(600000, 600000), None, goldCache).left.toOption shouldBe
+      Validator.coinsForBankBlock(1)(coins(600000, 600000), settings, goldCache).left.toOption shouldBe
         Some("Block 1 costs 1,000,000 coins, and the cost cannot be split between the inventory and the bank")
-      Validator.coinsForBankBlock(1)(coins(600000, 300000), None, goldCache).left.toOption shouldBe
+      Validator.coinsForBankBlock(1)(coins(600000, 300000), settings, goldCache).left.toOption shouldBe
         Some("Block 1 costs 1,000,000 coins, but you can't afford that")
-      Validator.coinsForBankBlock(1)(coins(0, 1000000), None, goldCache) shouldBe Right(())
+      Validator.coinsForBankBlock(1)(coins(0, 1000000), settings, goldCache) shouldBe Right(())
     }
 
     "gives the reason an item can't be moved somewhere" in {
@@ -178,7 +180,7 @@ final class ValidatorTest extends AnyFreeSpec with Matchers {
         "Attack is already level 1 at this step, so this gains no xp"
       error(Validator.belowTarget(Skill.Attack, ExpTarget.AtExp(Exp(0))), player()) shouldBe
         "Attack already has 0 xp at this step, so this gains no xp"
-      Validator.belowTarget(Skill.Attack, ExpTarget.AtLevel(Level(2)))(player(), None, cache) shouldBe Right(())
+      Validator.belowTarget(Skill.Attack, ExpTarget.AtLevel(Level(2)))(player(), settings, cache) shouldBe Right(())
     }
 
     "accepts a league task only in the leagues that have it" in {
@@ -196,7 +198,7 @@ final class ValidatorTest extends AnyFreeSpec with Matchers {
       val taskCache = cache.copy(leagueTasks = tasks.map(task => task.id -> task).toMap)
       // A league added without a case here fails, as none of its tasks would be accepted
       val accepted = Mode.League.all.map(league =>
-        tasks.map(_.id).filter(Validator.leagueTaskIsPartOfLeague(_)(player(), Some(league), taskCache).isRight)
+        tasks.map(_.id).filter(Validator.leagueTaskIsPartOfLeague(_)(player(), Plan.Settings.Deferred(league), taskCache).isRight)
       )
       accepted shouldBe tasks.map(task => List(task.id))
     }

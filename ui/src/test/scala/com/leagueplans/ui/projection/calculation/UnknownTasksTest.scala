@@ -6,7 +6,7 @@ import com.leagueplans.ui.model.plan.*
 import com.leagueplans.ui.model.plan.Effect.*
 import com.leagueplans.ui.model.player.diary.{DiaryRegion, DiaryTask, DiaryTier}
 import com.leagueplans.ui.model.player.league.LeagueStatus
-import com.leagueplans.ui.model.player.mode.LeaguesI
+import com.leagueplans.ui.model.player.mode.{GridMaster, LeaguesI, Mode}
 import com.leagueplans.ui.model.player.skill.{Exp, Stats}
 import com.leagueplans.ui.model.player.{Cache, GridStatus, Player, Quest, UnknownTask}
 import com.leagueplans.ui.projection.model.StepError
@@ -28,30 +28,29 @@ final class UnknownTasksTest extends AsyncFreeSpec with Matchers {
     Set(LeagueTask(1, "Task", "Do a task", leagues1Props = Some(LeagueTaskTier.Easy))),
     Set(GridTile(1, "Fill a tile", row = 0, column = 0))
   )
-  private val settings = Plan.Settings.Deferred(LeaguesI)
-  private val resolver = EffectResolver(settings, cache)
+  private val resolver = EffectResolver(Plan.Settings.Deferred(LeaguesI), cache)
   private val player =
     Player(Stats(), Map.empty, Set.empty, Set.empty, LeagueStatus(0, Set.empty, Skill.values.toSet), GridStatus(Set.empty))
 
   private def step(effects: Effect*): Step =
     Step(Step.ID.fromString("step"), StepDetails("step").copy(directEffects = EffectList(effects.toList)))
 
-  private def errors(step: Step): Future[List[StepError]] =
-    new StepErrorFinder(settings, player, resolver, cache)
+  private def errors(mode: Mode, step: Step): Future[List[StepError]] =
+    new StepErrorFinder(Plan.Settings.Deferred(mode), player, resolver, cache)
       .findAsync(Forest.from(Map(step.id -> step), Map.empty, List(step.id)), new AbortController().signal)
       .map(_.get.errors.getOrElse(step.id, List.empty))
 
   private def replay(effects: Effect*): Player =
     effects.foldLeft(player)(resolver.resolve)
 
-  private val kinds: List[(String, Int => Effect, Player => Set[Int])] = List(
-    ("quest", CompleteQuest(_), _.completedQuests),
-    ("diary task", CompleteDiaryTask(_), _.completedDiaryTasks),
-    ("league task", CompleteLeagueTask(_), _.leagueStatus.completedTasks),
-    ("grid tile", CompleteGridTile(_), _.gridStatus.completedTiles)
+  private val kinds: List[(String, Mode, Int => Effect, Player => Set[Int])] = List(
+    ("quest", LeaguesI, CompleteQuest(_), _.completedQuests),
+    ("diary task", LeaguesI, CompleteDiaryTask(_), _.completedDiaryTasks),
+    ("league task", LeaguesI, CompleteLeagueTask(_), _.leagueStatus.completedTasks),
+    ("grid tile", GridMaster, CompleteGridTile(_), _.gridStatus.completedTiles)
   )
 
-  "An unknown" - kinds.foreach { (kind, complete, completed) =>
+  "An unknown" - kinds.foreach { (kind, mode, complete, completed) =>
     val problem = s"This plan uses a $kind that this version of the planner doesn't know"
 
     kind - {
@@ -62,17 +61,17 @@ final class UnknownTasksTest extends AsyncFreeSpec with Matchers {
       }
 
       "is the only problem with completing it, and leaves the rest alone" in {
-        errors(step(complete(1), complete(99))).map(_ shouldBe List(
+        errors(mode, step(complete(1), complete(99))).map(_ shouldBe List(
           StepError(StepError.Source.Effect(1, complete(99)), problem)
         ))
       }
 
       "is a problem once for a step that repeats" in {
-        errors(step(complete(99)).deepCopy(repetitions = Repetitions.Fixed(3))).map(_.map(_.message) shouldBe List(problem))
+        errors(mode, step(complete(99)).deepCopy(repetitions = Repetitions.Fixed(3))).map(_.map(_.message) shouldBe List(problem))
       }
 
       "still can't be completed twice" in {
-        errors(step(complete(99), complete(99))).map(_.map(_.message) shouldBe List(
+        errors(mode, step(complete(99), complete(99))).map(_.map(_.message) shouldBe List(
           problem,
           problem,
           s"${if (kind == "quest") s"Unknown $kind #99" else s"\"Unknown $kind #99\""} has already been completed"
