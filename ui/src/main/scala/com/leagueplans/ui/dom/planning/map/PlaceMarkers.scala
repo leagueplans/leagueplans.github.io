@@ -226,7 +226,7 @@ final class PlaceMarkers(map: LeafletMap, handler: PlaceMarkers.Handler, tooltip
         place,
         index,
         List(phaseClass(stairsBadge.follow.phase)),
-        if (stairsBadge.follow.up) "The route goes up from here" else "The route goes down from here",
+        s"The route ${if (stairsBadge.follow.leaves) "goes" else "comes"} ${if (stairsBadge.follow.up) "up" else "down"} ${if (stairsBadge.follow.leaves) "from" else "to"} here",
         () => handler.followed(place.side.view, stairsBadge.follow.other)
       )(stairsBadge.ways.map(stairs)*)
     )
