@@ -1,5 +1,6 @@
 package com.leagueplans.uicommon.dom.collapse
 
+import com.leagueplans.uicommon.dom.collapse.InvertibleAnimationController.Status
 import com.leagueplans.uicommon.dom.{Button, IconButtonModifiers, Tooltip}
 import com.leagueplans.uicommon.facades.animation.{FillMode, KeyframeAnimationOptions}
 import com.leagueplans.uicommon.facades.floatingui.Placement
@@ -46,6 +47,10 @@ object CollapseButton {
   ): L.Button =
     Button(_.handled --> controller.toggle()).amend(
       icon,
+      L.aria.expanded <-- controller.statusSignal.map {
+        case Status.Open | Status.Opening => true
+        case Status.Closed | Status.Closing => false
+      }.distinct,
       IconButtonModifiers(
         tooltipContents,
         screenReaderDescription,
