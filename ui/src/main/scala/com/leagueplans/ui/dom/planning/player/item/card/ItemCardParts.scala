@@ -9,7 +9,7 @@ import com.leagueplans.ui.model.player.Player
 import com.leagueplans.ui.model.player.item.Depository.Kind
 import com.leagueplans.ui.model.player.item.Depository.Kind.EquipmentSlot
 import com.leagueplans.ui.model.player.item.{ItemIdentity, ItemStack, ItemWikiPage}
-import com.leagueplans.uicommon.dom.Tooltip
+import com.leagueplans.uicommon.dom.{Popover, Tooltip}
 import com.leagueplans.uicommon.dom.form.SelectOnClick
 import com.leagueplans.uicommon.facades.fontawesome.freesolid.FreeSolid
 import com.leagueplans.uicommon.utils.laminar.FontAwesome
@@ -114,6 +114,7 @@ object ItemCardParts {
     val identity = ItemIdentity(item)
     L.div(
       L.cls(Card.Styles.head),
+      Popover.handle,
       L.div(L.cls(Card.Styles.icon), StackIcon(iconStack)),
       L.div(
         L.cls(Card.Styles.titles),

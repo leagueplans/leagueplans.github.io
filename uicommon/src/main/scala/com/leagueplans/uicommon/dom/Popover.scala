@@ -6,7 +6,7 @@ import com.leagueplans.uicommon.wrappers.floatingui.{Floating, FloatingConfig}
 import com.raquo.airstream.core.{Observer, Signal}
 import com.raquo.airstream.state.Var
 import com.raquo.laminar.api.{L, enrichSource, eventPropToProcessor, seqToModifier}
-import org.scalajs.dom.{Element, FocusOptions, HTMLElement, KeyValue, document}
+import org.scalajs.dom.{Element, FocusOptions, HTMLElement, KeyValue, PointerEvent, ResizeObserver, document, window}
 
 import scala.scalajs.js
 import scala.scalajs.js.JSConverters.JSRichOption
@@ -51,10 +51,77 @@ object Popover {
   ): Boolean =
     anchor.end + size <= boundary.end || anchor.start - size >= boundary.start
 
+  /** Add to a card's heading, so that dragging the heading moves the card. A card that's been moved
+    * stays where it was left until it closes. */
+  def handle: L.Modifier[L.HtmlElement] =
+    L.inContext { node =>
+      var drag = Option.empty[Drag]
+      var moved = Option.empty[MovedCard]
+      // A moved card near the bottom of the window can grow, such as when an explanation in it opens
+      val observer = new ResizeObserver((_, _) => moved.foreach(_.stayInWindow()))
+      List(
+        L.cls(Styles.handle),
+        L.onPointerDown.filter(event => event.button == 0 && !isOnControl(event)) --> { event =>
+          drag = Option(node.ref.closest(s".${Styles.card}")).collect { case card: HTMLElement => Drag(card, event) }
+          if (drag.nonEmpty) node.ref.setPointerCapture(event.pointerId)
+        },
+        L.onPointerMove --> (event => drag.foreach { drag =>
+          if (moved.isEmpty) observer.observe(drag.card.element)
+          moved = Some(drag.card)
+          drag.moveTo(event)
+        }),
+        L.onUnmountCallback(_ => observer.disconnect()),
+        L.onPointerUp --> (_ => drag = None),
+        L.onPointerCancel --> (_ => drag = None),
+        // The browser would drag a picture in the heading instead
+        L.onDragStart.preventDefault --> (_ => ())
+      )
+    }
+
+  private def isOnControl(event: PointerEvent): Boolean =
+    event.target match {
+      case element: Element => element.closest("a, button, input") != null
+      case _ => false
+    }
+
+  /** A card being dragged, from where the pointer took hold of it */
+  private final class Drag(element: HTMLElement, start: PointerEvent) {
+    val card: MovedCard = MovedCard(element)
+    private val (grabbedX, grabbedY) = (start.clientX - card.x, start.clientY - card.y)
+
+    def moveTo(pointer: PointerEvent): Unit =
+      card.moveTo(pointer.clientX - grabbedX, pointer.clientY - grabbedY)
+  }
+
+  /** A card that's placed in the window, rather than beside its anchor */
+  private final class MovedCard(val element: HTMLElement) {
+    private val area = element.getBoundingClientRect()
+    // The card's position is measured from its container, which needn't be at the window's corner
+    private val (containerX, containerY) = (area.left - element.offsetLeft, area.top - element.offsetTop)
+    var (x, y) = (area.left, area.top)
+
+    def moveTo(newX: Double, newY: Double): Unit = {
+      x = keepWithin(newX, element.offsetWidth, window.innerWidth)
+      y = keepWithin(newY, element.offsetHeight, window.innerHeight)
+      // Takes over from the position beside the anchor, which carries on being worked out
+      element.classList.add(Styles.moved)
+      element.style.setProperty("--moved-x", s"${x - containerX}px")
+      element.style.setProperty("--moved-y", s"${y - containerY}px")
+    }
+
+    def stayInWindow(): Unit = moveTo(x, y)
+  }
+
+  /** Where to put a card's edge so that all of the card is in the window, or as much as fits */
+  private[dom] def keepWithin(edge: Double, size: Double, window: Double): Double =
+    edge.min(window - size).max(0)
+
   @js.native @JSImport("/styles/common/popover.module.css", JSImport.Default)
   private object Styles extends js.Object {
     val container: String = js.native
     val card: String = js.native
+    val moved: String = js.native
+    val handle: String = js.native
   }
 }
 

@@ -9,7 +9,7 @@ import com.leagueplans.ui.model.player.Player
 import com.leagueplans.ui.model.player.skill.ExpGain.{Problem, TargetKind}
 import com.leagueplans.ui.model.player.skill.{Exp, ExpGain, Level, LevelProgress}
 import com.leagueplans.uicommon.dom.form.SelectOnClick
-import com.leagueplans.uicommon.dom.{ArrowText, Button, Tooltip}
+import com.leagueplans.uicommon.dom.{ArrowText, Button, Popover, Tooltip}
 import com.leagueplans.uicommon.utils.laminar.EventProcessorOps.{handled, handledAs}
 import com.leagueplans.uicommon.utils.laminar.LaminarOps.onKey
 import com.leagueplans.uicommon.utils.scala.IntOps.withCommas
@@ -78,6 +78,7 @@ object SkillCard {
       L.cls(Styles.headWrap),
       L.div(
         L.cls(Card.Styles.head),
+        Popover.handle,
         L.div(L.cls(Styles.disc), SkillIcon(skill)),
         L.div(
           L.cls(Card.Styles.titles),

@@ -8,6 +8,7 @@ import com.leagueplans.ui.dom.planning.player.shop.ShopBuying.Bought
 import com.leagueplans.ui.model.plan.ItemQuantity
 import com.leagueplans.ui.model.player.Player
 import com.leagueplans.ui.model.player.shop.{PurchaseDraft, PurchaseSplits}
+import com.leagueplans.uicommon.dom.Popover
 import com.leagueplans.uicommon.dom.form.SelectOnClick
 import com.leagueplans.uicommon.utils.scala.IntOps.withCommas
 import com.raquo.airstream.core.{Observer, Signal}
@@ -79,6 +80,7 @@ object PurchaseCard {
       target.changes --> (entry.startFrom(_)),
       L.div(
         L.cls(Card.Styles.head),
+        Popover.handle,
         L.div(L.cls(Card.Styles.icon), ItemPicture.full(item)),
         L.div(
           L.cls(Card.Styles.titles),
