@@ -69,5 +69,25 @@ final class ShopNavigationTest extends AnyFreeSpec with Matchers {
       now(navigation.stockOf(page)) shouldBe Some(other)
       now(navigation.stockOf(ShopPage(2, List(other, other)))) shouldBe None
     }
+
+    "keeps the location and the stock together where each stall has its own" in {
+      def stall(id: Int, label: String) =
+        shop.copy(
+          id = Shop.ID(id),
+          label = Some(label),
+          locations = List(Shop.Location("Ardougne", None, Some(Shop.Point(id, 0, plane = 0))))
+        )
+      val (east, west) = (stall(1, "east"), stall(2, "west"))
+      val page = ShopPage(1, List(east, west))
+      val navigation = ShopNavigation()
+      now(navigation.stockOf(page)) shouldBe Some(east)
+      now(navigation.locationOf(page)) shouldBe 0
+      navigation.chooseStock(page, west.id)
+      now(navigation.locationOf(page)) shouldBe 1
+      navigation.chooseLocation(page, 0)
+      now(navigation.stockOf(page)) shouldBe Some(east)
+      navigation.chooseStock(page, west.id)
+      now(navigation.locationOf(page)) shouldBe 1
+    }
   }
 }
